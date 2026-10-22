@@ -226,7 +226,11 @@ def selftest_command(*, write: bool, keep: bool, pid: int | None) -> int:
         print(json.dumps({"error": exc.to_dict()}, indent=2))
         return 1
     client.client_name = "rift-selftest"
-    report = anyio.run(lambda: selftest(client, write=write, keep=keep))
+    try:
+        report = anyio.run(lambda: selftest(client, write=write, keep=keep))
+    finally:
+        # ADR-004: the MCP session that comes next gets Revit at once.
+        client.release_lease_sync()
     print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
     return 1 if report.failed else 0
 

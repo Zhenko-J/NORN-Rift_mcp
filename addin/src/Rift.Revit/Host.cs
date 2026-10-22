@@ -124,7 +124,9 @@ public sealed class Host : IDisposable, IUiHost
         int purged = _discovery.PurgeDeadPids(IsAlive);
         _secrets = new SecretStore(_discovery.KeyPathFor(pid), _log);
 
-        _lease = new LeaseManager(TimeSpan.FromSeconds(60));
+        // ADR-004: a lease whose holder quit (release) or whose process exited is free at once, not after 60 s.
+        _lease = new LeaseManager(TimeSpan.FromSeconds(60), processAlive: IsAlive);
+        _lease.Ended += (holder, reason) => _log.Write("lease of " + holder.Name + " " + holder.Version + " ended: " + reason);
         _lease.Granted += holder =>
         {
             _log.Write("lease granted to " + holder.Name + " " + holder.Version);

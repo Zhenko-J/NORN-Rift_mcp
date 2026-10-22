@@ -192,4 +192,78 @@ public sealed class LeaseManagerTests
         Assert.Equal("ok", Send(router, "ping", "b").Status);
         Assert.Equal("n-b", lease.Holder!.Name);
     }
+
+    // ── 2026-10-22: a client that quit or crashed must not block the next one for a minute ──
+
+    [Fact]
+    public void A_holder_that_releases_lets_the_next_client_in_at_once()
+    {
+        LeaseManager lease = NewLease();
+        var ended = new List<(string, string)>();
+        lease.Ended += (h, reason) => ended.Add((h.ClientId, reason));
+        lease.Acquire(Candidate("a"));
+
+        Assert.False(lease.Release("b"));            // only the holder can release
+        Assert.True(lease.Release("a"));
+        Assert.False(lease.Release("a"));            // already released
+        Assert.Null(lease.Holder);
+        Assert.True(lease.Acquire(Candidate("b")).Granted);
+        Assert.Equal(new[] { ("a", "released") }, ended);
+    }
+
+    [Fact]
+    public void A_holder_whose_process_exited_loses_the_lease_to_the_next_client()
+    {
+        var alive = new HashSet<int> { 100, 200 };
+        var lease = new LeaseManager(TimeSpan.FromSeconds(60), () => _now, alive.Contains);
+        var ended = new List<(string, string)>();
+        lease.Ended += (h, reason) => ended.Add((h.ClientId, reason));
+        lease.Acquire(Candidate("a") with { Pid = 100 });
+
+        _now = T0.AddSeconds(5);
+        Assert.False(lease.Acquire(Candidate("b") with { Pid = 200 }).Granted);   // holder alive: refused
+
+        alive.Remove(100);                                                       // the first client quit
+        LeaseResult b = lease.Acquire(Candidate("b") with { Pid = 200 });
+        Assert.True(b.Granted);
+        Assert.Equal("b", b.Holder!.ClientId);
+        Assert.Equal(T0.AddSeconds(5), b.Holder.Since);
+        Assert.Equal(new[] { ("a", "holder_exited") }, ended);
+    }
+
+    [Fact]
+    public void Without_a_pid_or_a_process_check_the_lease_waits_for_its_expiry()
+    {
+        var lease = new LeaseManager(TimeSpan.FromSeconds(60), () => _now, _ => false);
+        lease.Acquire(Candidate("a"));                                           // no pid declared
+        Assert.False(lease.Acquire(Candidate("b")).Granted);
+
+        var noCheck = new LeaseManager(TimeSpan.FromSeconds(60), () => _now);
+        noCheck.Acquire(Candidate("a") with { Pid = 100 });
+        Assert.False(noCheck.Acquire(Candidate("b")).Granted);
+
+        var failing = new LeaseManager(TimeSpan.FromSeconds(60), () => _now, _ => throw new InvalidOperationException("access denied"));
+        failing.Acquire(Candidate("a") with { Pid = 100 });
+        Assert.False(failing.Acquire(Candidate("b")).Granted);                   // in doubt, the holder keeps it
+    }
+
+    [Fact]
+    public void Router_takes_the_pid_from_the_client_and_lease_op_releases()
+    {
+        var alive = new HashSet<int> { 4242 };
+        var lease = new LeaseManager(TimeSpan.FromSeconds(60), () => _now, alive.Contains);
+        var router = new RequestRouter(new IOperationHandler[] { new LeaseOp(lease), new Ping() }, new JobTable(TimeSpan.FromMinutes(1)), new NoRunner(),
+            () => new TargetInfo(1, 1, null), FileLog.Null, lease: lease);
+
+        ResponseEnvelope leased = Send(router, "lease", "a", "{\"client_id\":\"a\",\"client\":{\"name\":\"n-a\",\"version\":\"1\",\"pid\":4242}}");
+        Assert.Equal("ok", leased.Status);
+        Assert.Equal(4242, lease.Holder!.Pid);
+        Assert.Equal(4242, leased.Result!["holder"]!["pid"]!.GetValue<int>());
+        Assert.Equal("refused", Send(router, "ping", "b").Status);
+
+        ResponseEnvelope released = Send(router, "lease", "a", "{\"client_id\":\"a\",\"release\":true}");
+        Assert.True(released.Result!["released"]!.GetValue<bool>());
+        Assert.Equal("ok", Send(router, "ping", "b").Status);
+        Assert.False(Send(router, "lease", "a", "{\"client_id\":\"a\",\"release\":true}").Result!["released"]!.GetValue<bool>());
+    }
 }

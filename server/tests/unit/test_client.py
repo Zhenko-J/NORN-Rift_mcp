@@ -189,6 +189,59 @@ def test_envelope_carries_the_lease_identity() -> None:
     assert addin.calls[1]["client"]["version"] == "9.9"
 
 
+def test_lease_and_envelope_declare_the_client_process() -> None:
+    # ADR-004 (2026-10-22): the add-in frees a lease whose holder process has exited.
+    import os
+
+    addin = FakeAddin()
+    addin.answer("lease", dict(LEASE_OK))
+    addin.answer("context", {"status": "ok", "result": {}})
+    client = _client(addin)
+    client.call_sync("context")
+    assert addin.calls[0]["args"]["client"]["pid"] == os.getpid()
+    assert addin.calls[1]["client"]["pid"] == os.getpid()
+
+
+def test_release_ends_the_lease_and_never_raises() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", dict(LEASE_OK), {"status": "ok", "result": {"released": True}})
+    addin.answer("context", {"status": "ok", "result": {}})
+    client = _client(addin)
+
+    assert client.release_lease_sync() is False  # no lease yet: nothing is sent
+    assert addin.calls == []
+
+    client.call_sync("context")
+    assert client.release_lease_sync() is True
+    release = addin.calls[-1]
+    assert release["op"] == "lease"
+    assert release["args"] == {"client_id": client.client_id, "release": True}
+    assert not client.leased
+    assert client.release_lease_sync() is False  # already released: nothing more is sent
+    assert len(addin.calls) == 3
+
+    failing = FakeAddin()
+    failing.answer("lease", dict(LEASE_OK), OSError("pipe gone"))
+    failing.answer("context", {"status": "ok", "result": {}})
+    gone = _client(failing)
+    gone.call_sync("context")
+    assert gone.release_lease_sync() is False  # Revit already closed: no exception
+
+
+def test_the_pool_releases_every_lease_when_the_server_stops() -> None:
+    from rift_mcp.server import ClientPool
+
+    addin = FakeAddin()
+    addin.answer("lease", dict(LEASE_OK), {"status": "ok", "result": {"released": True}})
+    addin.answer("context", {"status": "ok", "result": {}})
+    client = _client(addin)
+    pool = ClientPool(lambda _pid: client)
+    pool.get().call_sync("context")
+    assert pool.close() == 1
+    assert addin.calls[-1]["args"]["release"] is True
+    assert pool.close() == 0  # the pool is empty afterwards
+
+
 def test_lease_is_taken_again_after_an_idle_period() -> None:
     now = [1000.0]
     addin = FakeAddin()

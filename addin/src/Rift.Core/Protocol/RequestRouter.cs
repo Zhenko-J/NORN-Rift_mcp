@@ -170,7 +170,8 @@ public sealed class RequestRouter : IRequestHandler
         }
         if (_lease is not null && !string.Equals(request.Op, "lease", StringComparison.Ordinal))
         {
-            LeaseResult admitted = _lease.Admit(ClientString(request, "session_id"), ClientString(request, "name"), ClientString(request, "version"));
+            LeaseResult admitted = _lease.Admit(ClientString(request, "session_id"), ClientString(request, "name"), ClientString(request, "version"),
+                LeaseOp.Pid(request.Client));
             if (!admitted.Granted)
             {
                 JsonObject? details = admitted.Holder is null ? null : new JsonObject { ["holder"] = LeaseOp.ToJson(admitted.Holder) };

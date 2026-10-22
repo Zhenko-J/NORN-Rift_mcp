@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- A client that quit kept Revit for up to a minute: the next client (a `rift-mcp selftest`, a script, another session) got `LEASE_HELD` (found by a test session on 2026-10-22). The client now declares its process (`client.pid`) and the add-in frees a lease whose holder exited as soon as another client asks; `op: lease {release: true}` ends the caller's own lease, and `rift-mcp serve` and `rift-mcp selftest` release theirs on the way out (ADR-004 revised). Tests: `LeaseManagerTests` (release, exited holder, no pid, failing check, router), `test_client.py`, PipeHost integration.
+
 ## [1.0.0] - 2026-10-19
 
 First release. Milestones M1 to M5 are implemented and accepted in Revit 2026.3: read-only access end to end over a signed named pipe, guarded writes on SANDBOX copies (dry run by default, one undo entry, change receipts, history), 80 typed tools, C# scripts, baked commands, exports and the document life cycle, the session question and the ribbon UI in Revit. Every P1 item of the 2026-10-16 benchmark is closed, the last two by the script policy of ADR-036. Add-in 1.0.0, `rift-mcp` 1.0.0, wire protocol 2.0, Revit 2026 only. Known limits are listed in the README (security status) and SECURITY.md.

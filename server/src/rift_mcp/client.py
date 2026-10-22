@@ -168,6 +168,8 @@ class RevitClient:
             "session_id": self.client_id,
             "name": self.client_name,
             "version": self.client_version,
+            # ADR-004: the add-in frees the lease at once when this process has exited.
+            "pid": os.getpid(),
         }
         if tool:
             # MCP tool name, shown by the in-Revit activity card instead of the op (ADR-023).
@@ -214,7 +216,11 @@ class RevitClient:
             "lease",
             {
                 "client_id": self.client_id,
-                "client": {"name": self.client_name, "version": self.client_version},
+                "client": {
+                    "name": self.client_name,
+                    "version": self.client_version,
+                    "pid": os.getpid(),
+                },
             },
             10,
         )
@@ -224,6 +230,19 @@ class RevitClient:
         self.holder = result.get("holder")
         self._lease_deadline = self._clock() + LEASE_S - LEASE_MARGIN_S
         return result
+
+    def release_lease_sync(self) -> bool:
+        """Ends the lease when this client holds it, so that the next client does not wait for
+        its expiry (ADR-004). Never raises: a client that quits must not fail on the way out."""
+        if self._lease_until is None:
+            return False
+        self._lease_until = None
+        body = self._envelope("lease", {"client_id": self.client_id, "release": True}, 5)
+        try:
+            response = self._check(self._raw_call(body))
+        except (RiftError, OSError):
+            return False
+        return bool((response.get("result") or {}).get("released"))
 
     # -- calls ----------------------------------------------------------------------------
 

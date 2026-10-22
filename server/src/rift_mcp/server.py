@@ -88,6 +88,17 @@ class ClientPool:
         if self._clients.get(client.instance.pid) is client:
             del self._clients[client.instance.pid]
 
+    def close(self) -> int:
+        """Releases the lease of every client when the server stops (ADR-004): the next MCP client
+        (another session, rift-mcp selftest) gets Revit at once instead of LEASE_HELD for a minute.
+        Returns how many leases were released."""
+        released = 0
+        for client in list(self._clients.values()):
+            if client.release_lease_sync():
+                released += 1
+        self._clients.clear()
+        return released
+
 
 def default_client_factory(pid: int | None) -> RevitClient:
     """Only live records count (pid alive and created when the discovery file says, ADR-002)."""
@@ -495,5 +506,9 @@ def annotations(spec: ToolSpec) -> ToolAnnotations:
 
 
 def main_serve() -> int:
-    build_server().run(transport="stdio")
+    pool = ClientPool()
+    try:
+        build_server(pool).run(transport="stdio")
+    finally:
+        pool.close()
     return 0

@@ -125,6 +125,18 @@ def test_health_lease_context_second_client_and_oversize(host: dict[str, Any]) -
         pipe.call(host["PIPE"], first._secret, {"blob": "x" * (1024 * 1024 + 10)})
 
 
+def test_a_client_that_quits_releases_the_lease_for_the_next_one(host: dict[str, Any]) -> None:
+    # 2026-10-22: a short-lived client (selftest, a script) used to block the next one for 60 s.
+    first = _client(host, "pytest-a")
+    assert first.call_sync("context")["status"] == "ok"
+    assert first.holder["pid"] == os.getpid()
+    assert first.release_lease_sync() is True
+
+    second = _client(host, "pytest-b")
+    assert second.call_sync("context")["status"] == "ok"
+    assert second.holder["name"] == "pytest-b"
+
+
 def test_unsigned_and_forged_requests_are_refused_without_execution(
     host: dict[str, Any],
 ) -> None:
