@@ -46,6 +46,8 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         // P2 coverage of the 2026-10-16 benchmark (template domain, schedules, families).
         "create_view_template_from_view", "get_category_visibility", "set_category_visibility", "remove_filter_from_view",
         "get_schedulable_fields", "set_schedule_sort_filter", "format_schedule_field", "load_family", "replace_family_type",
+        // P2 tools that delete: always Keep/Discard in Revit.
+        "remove_parameter_binding", "unload_family",
     };
 
     private readonly EngineFixture _fixture;
@@ -133,10 +135,35 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
             "clear_element_overrides", "create_material", "create_project_parameter", "create_schedule", "create_shared_parameter",
             "create_sheet", "create_view_filter", "create_view_template_from_view", "delete_elements", "delete_view_template",
             "duplicate_family_type", "duplicate_view_template", "format_schedule_field", "load_family", "override_element_graphics",
-            "place_view_on_sheet", "purge_unused", "remove_filter_from_view", "rename_family_type", "renumber_sheets",
-            "replace_family_type", "set_category_visibility", "set_element_parameters", "set_filter_overrides",
-            "set_schedule_sort_filter", "set_type_parameters",
+            "place_view_on_sheet", "purge_unused", "remove_filter_from_view", "remove_parameter_binding", "rename_family_type",
+            "renumber_sheets", "replace_family_type", "set_category_visibility", "set_element_parameters", "set_filter_overrides",
+            "set_schedule_sort_filter", "set_type_parameters", "unload_family",
         }, writes);
+    }
+
+    [Fact]
+    public void Only_the_writes_that_delete_always_ask()
+    {
+        string[] ask = TypedToolCatalog.Default.All.Where(t => t.AlwaysAsk).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "remove_parameter_binding", "unload_family" }, ask);
+        Assert.All(TypedToolCatalog.Default.All.Where(t => t.AlwaysAsk), t => Assert.True(t.Writes, t.Name));
+    }
+
+    [Fact]
+    public void The_deleting_tools_count_what_they_touch_before_deleting()
+    {
+        static string Body(string name) => TypedToolCatalog.Default.Find(name)!.Source.Split("# ---- tool body", 2)[1];
+
+        string binding = Body("remove_parameter_binding");
+        Assert.Contains("\"elements_with_value\"", binding, StringComparison.Ordinal);
+        Assert.True(binding.IndexOf("elements[c.Name]", StringComparison.Ordinal) < binding.IndexOf("with tx(", StringComparison.Ordinal));
+        // Revit 2026: a rebinding drops schedule columns, so a partial removal compares the schedules and refuses.
+        Assert.Contains("unexpected", binding, StringComparison.Ordinal);
+        string family = Body("unload_family");
+        Assert.Contains("IsInPlace", family, StringComparison.Ordinal);
+        Assert.Contains("expected_instances", family, StringComparison.Ordinal);
+        Assert.Contains("SubTransaction", family, StringComparison.Ordinal);
+        Assert.Contains("\"deleted_by_category\"", family, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -172,6 +199,21 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         public IRunGuard CreateGuard() => Read;
 
         public IWriteGuard CreateWriteGuard() => Write;
+
+        public Asker AskDialog { get; } = new();
+
+        public IAskDialog? Ask => AskDialog;
+    }
+
+    private sealed class Asker : IAskDialog
+    {
+        public int Asked { get; private set; }
+
+        public AskResult Ask(string title, ChangeReceipt changes)
+        {
+            Asked++;
+            return AskResult.Keep;
+        }
     }
 
     private sealed class Runner : IJobRunner
@@ -201,6 +243,7 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         new TypedTool("touch", true, "# rift-tool: write\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'touched': inputs['id']}\n"),
         new TypedTool("make", true, "# rift-tool: write\ndoc.Add(int(inputs['id']), 'Sheets')\nresult = {'made': inputs['id']}\n"),
         new TypedTool("boom", true, "# rift-tool: write\ndoc.Add(1, 'Views')\nraise ValueError('template not found')\n"),
+        new TypedTool("drop", true, "# rift-tool: write ask\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'dropped': inputs['id']}\n", AlwaysAsk: true),
     });
 
     private RequestRouter Router(Host host)
@@ -262,6 +305,43 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         ResponseEnvelope kept = Tool(router, "touch", new JsonObject { ["id"] = 6 }, new JsonObject { ["dry_run"] = false });
         Assert.Equal("committed", kept.Result!["run"]!["outcome"]!.GetValue<string>());
         Assert.True(host.Write.KeepAsked);
+    }
+
+    [Theory]
+    [InlineData("drop")]
+    [InlineData("batch")]
+    public void A_tool_that_deletes_always_asks_keep_or_discard_even_when_auto_is_requested(string name)
+    {
+        var host = new Host();
+        JsonObject inputs = name == "batch"
+            ? new JsonObject
+            {
+                ["items"] = new JsonArray
+                {
+                    new JsonObject { ["tool"] = "touch", ["inputs"] = new JsonObject { ["id"] = 1 } },
+                    new JsonObject { ["tool"] = "drop", ["inputs"] = new JsonObject { ["id"] = 2 } },
+                },
+            }
+            : new JsonObject { ["id"] = 2 };
+        RequestRouter router = Router(host);
+        ResponseEnvelope dry = Tool(router, name, (JsonObject)inputs.DeepClone(), new JsonObject { ["policy"] = "auto" });
+        Assert.Equal("rolled_back", dry.Result!["run"]!["outcome"]!.GetValue<string>());
+        Assert.Equal(0, host.AskDialog.Asked);
+
+        ResponseEnvelope kept = Tool(router, name, inputs, new JsonObject { ["dry_run"] = false, ["policy"] = "auto" });
+        Assert.Equal("ask", kept.Result!["run"]!["policy_applied"]!.GetValue<string>());
+        Assert.Equal("ask", kept.Result["run"]!["policy_requested"]!.GetValue<string>());
+        Assert.Equal(1, host.AskDialog.Asked);
+        Assert.Equal("committed", kept.Result["run"]!["outcome"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_write_tool_that_does_not_delete_keeps_the_requested_policy()
+    {
+        var host = new Host();
+        ResponseEnvelope kept = Tool(Router(host), "touch", new JsonObject { ["id"] = 3 }, new JsonObject { ["dry_run"] = false });
+        Assert.Equal("auto", kept.Result!["run"]!["policy_applied"]!.GetValue<string>());
+        Assert.Equal(0, host.AskDialog.Asked);
     }
 
     [Fact]

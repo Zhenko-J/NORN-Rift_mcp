@@ -154,6 +154,16 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("binding", Literal["instance", "type"], "instance", "instance or type"),
         ("group", str, "Data", "GroupTypeId member"),
     ],
+    "remove_parameter_binding": [
+        ("parameter", str, REQUIRED, "project or shared parameter name, or shared parameter GUID"),
+        (
+            "categories",
+            list[str] | None,
+            None,
+            "only remove these categories (default: the whole binding, values and schedule "
+            "columns included); refused when a schedule of a kept category would lose its column",
+        ),
+    ],
     # schedules
     "list_schedules": [],
     "get_schedule_data": [
@@ -275,6 +285,21 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("element_ids", Ids | None, None, "only these instances (default: every instance)"),
         ("limit_listed", int, 200, "instance ids listed in the result"),
     ],
+    "unload_family": [
+        (
+            "family",
+            Ref,
+            REQUIRED,
+            "loadable family id or name (deleted with its types and instances)",
+        ),
+        ("category", str | None, None, "family category, to disambiguate a name"),
+        (
+            "expected_instances",
+            int | None,
+            None,
+            "refuse unless the family has exactly this many placed instances",
+        ),
+    ],
     # elements
     "list_levels": [],
     "list_views": [("view_type", str | None, None, "FloorPlan, CeilingPlan, Section, Elevation…")],
@@ -358,10 +383,38 @@ WRITE_ARGS: list[tuple[str, Any, Any, str]] = [
     ("allow_reference", bool, False, "allow a reference document (then Keep/Discard)"),
 ]
 
+#: Typed writes that delete: their runs always ask Keep/Discard in Revit. The add-in forces
+#: ``policy: ask`` for them (``# rift-tool: write ask``), alone or in a ``batch``; the schema
+#: offers no other value and the server sends ``ask`` too.
+ALWAYS_ASK = frozenset({"remove_parameter_binding", "unload_family"})
+
+ASK_POLICY = (
+    "policy",
+    Literal["ask"],
+    "ask",
+    "always ask: this tool deletes, Keep/Discard in Revit whatever the session",
+)
+
+
+def write_args(name: str) -> list[tuple[str, Any, Any, str]]:
+    if name not in ALWAYS_ASK:
+        return WRITE_ARGS
+    return [ASK_POLICY if a[0] == "policy" else a for a in WRITE_ARGS]
+
+
+def asks_always(name: str, kwargs: dict[str, Any]) -> bool:
+    """Whether a call must run with ``policy: ask``: a tool that deletes, or a batch holding one."""
+    if name in ALWAYS_ASK:
+        return True
+    if name != "batch":
+        return False
+    items = kwargs.get("items") or []
+    return any(isinstance(i, dict) and i.get("tool") in ALWAYS_ASK for i in items)
+
 
 def signature(name: str, writes: bool) -> inspect.Signature:
     params = []
-    for arg, kind, default, description in ARGS[name] + (WRITE_ARGS if writes else []):
+    for arg, kind, default, description in ARGS[name] + (write_args(name) if writes else []):
         annotation = Annotated[kind, Field(description=description)]
         params.append(
             inspect.Parameter(
@@ -413,9 +466,12 @@ async def call_typed(
             f"{name} changes the model: pass expected_document (the SANDBOX copy's path or title)",
         )
     args: dict[str, Any] = {"name": name, "timeout_s": timeout_s}
+    ask = writes and asks_always(name, kwargs)
     for key in WRITE_KEYS:
         if key in kwargs:
             args[key] = kwargs.pop(key)
+    if ask:
+        args["policy"] = "ask"
     args["inputs"] = {k: v for k, v in kwargs.items() if v is not None}
     try:
         response = await client.call(

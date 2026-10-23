@@ -529,6 +529,23 @@
       "description": "Bind a shared parameter to categories."
     },
     {
+      "name": "remove_parameter_binding",
+      "wave": "M3",
+      "toolset": "parameters",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:remove_parameter_binding",
+      "origin": [
+        "rvt-mcp:revit_remove_parameter_binding"
+      ],
+      "description": "Remove a project or shared parameter from its categories (values and schedule columns go with it); counts in the receipt, always Keep/Discard in Revit."
+    },
+    {
       "name": "list_schedules",
       "wave": "M3",
       "toolset": "schedules",
@@ -954,6 +971,23 @@
         "rvt-mcp:revit_replace_family_type"
       ],
       "description": "Give the instances of one type another type of the same category."
+    },
+    {
+      "name": "unload_family",
+      "wave": "M3",
+      "toolset": "families",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:unload_family",
+      "origin": [
+        "rvt-mcp:revit_unload_family"
+      ],
+      "description": "Unload a family: delete it with its types and placed instances; counts in the receipt, always Keep/Discard in Revit."
     },
     {
       "name": "list_levels",
