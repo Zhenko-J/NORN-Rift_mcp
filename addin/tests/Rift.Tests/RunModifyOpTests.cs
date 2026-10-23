@@ -346,12 +346,15 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
     [Fact]
     public void Every_change_waits_for_the_session_answer()
     {
-        var host = new Host("sandbox", @"C:\w\PLAN_SANDBOX.rvt", session: new SessionPolicy(false, false, false, null));
+        // ADR-033 (revised 2026-10-23): the refusal is what opens the question in Revit, a dry run included.
+        int asked = 0;
+        var host = new Host("sandbox", @"C:\w\PLAN_SANDBOX.rvt", session: new SessionPolicy(false, false, false, null, () => asked++));
         ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject());
         Assert.Equal(ResponseEnvelope.Refused, r.Status);
         Assert.Equal(ErrorCodes.SessionPending, r.Error!.Code);
         Assert.Contains("session window", r.Error.Message, StringComparison.Ordinal);
         Assert.Equal(0, host.Guard.Armed);
+        Assert.Equal(1, asked);
     }
 
     [Fact]

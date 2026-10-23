@@ -21,7 +21,9 @@ public sealed record PolicyDecision(string? Applied, string? RefusalCode, string
 /// <param name="InProject">The target is the project the user chose with "active project" (any class of document).</param>
 /// <param name="Supervised">Every kept change shows Keep/Discard in Revit.</param>
 /// <param name="Text">"sandbox copies · supervised", for the run result.</param>
-public sealed record SessionPolicy(bool Chosen, bool InProject, bool Supervised, string? Text);
+/// <param name="OnPending">Called when a change is refused because the question is unanswered: the host asks it in Revit
+/// (ADR-033: the question is asked at the first change of a session, not when its client connects).</param>
+public sealed record SessionPolicy(bool Chosen, bool InProject, bool Supervised, string? Text, Action? OnPending = null);
 
 /// <summary>
 /// ADR-009, as a pure function of the document class (from its file name, <c>DocumentClassifier</c>) and the request:
@@ -70,7 +72,7 @@ public static class WritePolicy
     /// <summary>The message of a <c>SANDBOX_REQUIRED</c> refusal, without the document name (it reaches the activity card).</summary>
     public static string RefusalMessage(PolicyDecision decision) => decision.Reason switch
     {
-        "session_pending" => "the user has not answered the RIFT session window in Revit yet (sandbox copies or the active project, full auto or supervised): ask them to answer it, then call again",
+        "session_pending" => "the user has not answered the RIFT session window yet; it opens in Revit at the first change of a session (sandbox copies or the active project, full auto or supervised): ask them to answer it, then call again",
         "reference_document" => "the active document is a reference file: writes need allow_reference (then Keep/Discard in Revit) or a SANDBOX copy",
         _ => "the active document is not a SANDBOX copy (no marker in its file name): work on a copy whose name contains SANDBOX, JETABLE, COPIE…",
     };

@@ -137,7 +137,8 @@ GETTING_STARTED_PROMPT = """You are connected to RIFT, an MCP server for the Rev
 2. Reading is free: the typed read tools (list_*, get_*, find_*, audit_model, survey) and
    run_query (IronPython 3.4, assign the answer to `result`) run under a transaction group that is
    always rolled back. They are allowed without asking in the recommended permission rules.
-3. At the start of the session the user answers a window in Revit: where you may change the model
+3. At your first change the user answers a window in Revit, once per session: where you may
+   change the model
    (SANDBOX copies only, or the active project) and how (full auto, or supervised: Revit shows
    Keep/Discard before a change is kept). get_context.session gives the answer; while it is
    "pending", changes answer SESSION_PENDING: ask the user to answer the window. Once answered, do

@@ -201,6 +201,10 @@ public sealed class RunQueryOp : IOperationHandler
         PolicyDecision policy = WritePolicy.Decide(target.DocumentClass, requested, allowReference, target.Session);
         if (policy.Refused)
         {
+            if (policy.RefusalCode == ErrorCodes.SessionPending)
+            {
+                target.Session?.OnPending?.Invoke();
+            }
             throw new OperationException(policy.RefusalCode!, WritePolicy.RefusalMessage(policy),
                 new JsonObject { ["document_class"] = target.DocumentClass, ["reason"] = policy.Reason, ["policy_requested"] = requested }, refused: true);
         }
