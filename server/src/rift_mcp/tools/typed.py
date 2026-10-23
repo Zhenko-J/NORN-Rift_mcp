@@ -35,8 +35,35 @@ Ids = list[int]
 #: by ``write_args``; ``timeout_s`` and ``pid`` by ``common_args``.
 ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     # view templates
-    "list_view_templates": [],
+    "list_view_templates": [
+        (
+            "include_parameters",
+            bool,
+            True,
+            "list the names of the parameters each template controls (false: only their count)",
+        ),
+    ],
     "get_view_template": [("template", Ref, REQUIRED, "view template id or name")],
+    "create_view_template_from_view": [
+        ("view", Ref | None, None, "view id or name (default: active view)"),
+        ("new_name", str, REQUIRED, "name of the new view template"),
+    ],
+    "get_category_visibility": [
+        ("view", Ref | None, None, "view or view template id or name (default: active view)"),
+        ("category", str | None, None, "only this category ('Category: Subcategory' allowed)"),
+        ("hidden_only", bool, False, "only the hidden categories"),
+        ("subcategories", bool, False, "also list the subcategories"),
+    ],
+    "set_category_visibility": [
+        ("view", Ref | None, None, "view or view template id or name (default: active view)"),
+        (
+            "categories",
+            list[str],
+            REQUIRED,
+            "category names (or OST_ names); a subcategory is written 'Category: Subcategory'",
+        ),
+        ("visible", bool, REQUIRED, "true shows the categories, false hides them"),
+    ],
     "apply_view_template": [
         ("template", Ref, REQUIRED, "view template id or name"),
         ("views", Refs, REQUIRED, "view ids or names"),
@@ -65,6 +92,10 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("filter", Ref, REQUIRED, "filter id or name"),
         ("view", Ref, REQUIRED, "view or view template id or name"),
         ("visible", bool, True, "filter visibility in the view"),
+    ],
+    "remove_filter_from_view": [
+        ("filter", Ref, REQUIRED, "filter id or name (the filter itself is kept)"),
+        ("view", Ref, REQUIRED, "view or view template id or name"),
     ],
     "set_filter_overrides": [
         ("filter", Ref, REQUIRED, "filter id or name"),
@@ -140,6 +171,41 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("fields", list[str], REQUIRED, "schedulable field names"),
         ("hidden", bool, False, "add them hidden"),
     ],
+    "get_schedulable_fields": [
+        ("schedule", Ref, REQUIRED, "schedule id or name"),
+        ("contains", str | None, None, "name filter"),
+        ("include_present", bool, False, "also list the fields already in the schedule"),
+    ],
+    "set_schedule_sort_filter": [
+        ("schedule", Ref, REQUIRED, "schedule id or name"),
+        (
+            "sort",
+            list[dict[str, Any]] | None,
+            None,
+            "[{field, order: ascending|descending, header?, footer?, blank_line?}] replaces the "
+            "sorting/grouping; [] clears it; fields by name or column heading",
+        ),
+        (
+            "filters",
+            list[dict[str, Any]] | None,
+            None,
+            "[{field, operator, value, unit?}] replaces the filters; [] clears them; operators "
+            "equals, not_equals, greater, greater_or_equal, less, less_or_equal, contains, "
+            "not_contains, begins_with, not_begins_with, ends_with, not_ends_with, has_value, "
+            "has_no_value; lengths in mm, other numbers in project units, unit raw for internal",
+        ),
+        ("itemized", bool | None, None, "itemize every instance"),
+    ],
+    "format_schedule_field": [
+        ("schedule", Ref, REQUIRED, "schedule id or name"),
+        (
+            "fields",
+            list[dict[str, Any]],
+            REQUIRED,
+            "[{field, heading?, hidden?, alignment?: left|center|right, width_mm?, display?: "
+            "standard|totals|min|max|min_max, accuracy?}]; only the keys given change",
+        ),
+    ],
     # sheets
     "list_sheets": [],
     "list_titleblocks": [],
@@ -190,6 +256,24 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("type", Ref, REQUIRED, "type id or name"),
         ("family", Ref | None, None, "family, to disambiguate a type name"),
         ("new_name", str, REQUIRED, "new name"),
+    ],
+    "load_family": [
+        ("path", str, REQUIRED, "absolute path of the .rfa file"),
+        ("overwrite", bool, False, "reload a family already in the model"),
+        (
+            "overwrite_parameters",
+            bool,
+            False,
+            "when reloading, also replace the parameter values of existing types",
+        ),
+    ],
+    "replace_family_type": [
+        ("from_type", Ref, REQUIRED, "type id or name whose instances change"),
+        ("to_type", Ref, REQUIRED, "type id or name they get (same category)"),
+        ("family", Ref | None, None, "family of from_type, to disambiguate a type name"),
+        ("to_family", Ref | None, None, "family of to_type (default: family)"),
+        ("element_ids", Ids | None, None, "only these instances (default: every instance)"),
+        ("limit_listed", int, 200, "instance ids listed in the result"),
     ],
     # elements
     "list_levels": [],

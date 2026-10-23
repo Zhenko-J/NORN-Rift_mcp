@@ -1,12 +1,14 @@
 # rift-tool: read
-# View templates with their view type, how many parameters they control, and their filters.
+# View templates with their view type, the parameters they control (names, or only their count), their filters and how
+# many views use them. inputs: include_parameters=true
+names = bool(arg("include_parameters", True))
 out = []
 for v in views(True):
     d = {"id": iid(v.Id), "name": v.Name, "view_type": str(v.ViewType)}
-    try:
-        d["controlled_parameters"] = v.GetTemplateParameterIds().Count - v.GetNonControlledTemplateParameterIds().Count
-    except Exception:
-        pass
+    controlled = template_parameter_names(v)
+    d["controlled_count"] = len(controlled)
+    if names:
+        d["controlled_parameters"] = controlled
     try:
         d["filters"] = sorted([name_of(doc.GetElement(f)) for f in v.GetFilters()], key=str)
     except Exception:

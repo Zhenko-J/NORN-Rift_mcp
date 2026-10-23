@@ -7,21 +7,7 @@ for attr in ("Scale", "DetailLevel", "Discipline", "DisplayStyle"):
         d[attr.lower() if attr == "Scale" else re.sub(r"(?<!^)(?=[A-Z])", "_", attr).lower()] = str(getattr(t, attr)) if attr != "Scale" else t.Scale
     except Exception:
         pass
-controlled = []
-try:
-    non = set(iid(i) for i in t.GetNonControlledTemplateParameterIds())
-    for pid in t.GetTemplateParameterIds():
-        if iid(pid) in non:
-            continue
-        label = None
-        try:
-            label = LabelUtils.GetLabelFor(System.Enum.ToObject(BuiltInParameter, iid(pid))) if iid(pid) < 0 else name_of(doc.GetElement(pid))
-        except Exception:
-            label = str(iid(pid))
-        controlled.append(label)
-except Exception:
-    pass
-d["controlled_parameters"] = sorted([c for c in controlled if c], key=str)
+d["controlled_parameters"] = template_parameter_names(t)
 filters = []
 try:
     for fid in t.GetFilters():

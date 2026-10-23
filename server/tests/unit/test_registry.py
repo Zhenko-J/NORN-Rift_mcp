@@ -133,9 +133,10 @@ def test_the_catalogue_lists_prompts_resources_and_exclusions() -> None:
 
 
 def test_writes_that_overwrite_are_annotated_destructive() -> None:
-    """F-A1: the 11 typed writes that overwrite existing state carry destructiveHint."""
+    """F-A1: the 17 typed writes that overwrite existing state carry destructiveHint (11, then 6
+    of the P2 coverage lot)."""
     by_name = {t.name: t for t in registry.TOOLS}
-    assert len(registry.OVERWRITING_WRITES) == 11
+    assert len(registry.OVERWRITING_WRITES) == 17
     for name in registry.OVERWRITING_WRITES:
         spec = by_name[name]
         assert spec.destructive, name

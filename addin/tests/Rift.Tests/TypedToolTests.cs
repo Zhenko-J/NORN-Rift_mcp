@@ -43,6 +43,9 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         "get_element_parameters", "find_elements", "get_view_elements", "set_element_parameters", "set_type_parameters",
         "delete_elements", "get_warnings_summary", "find_untagged_elements", "audit_model", "purge_unused", "survey",
         "select_elements", "show_element", "activate_view",
+        // P2 coverage of the 2026-10-16 benchmark (template domain, schedules, families).
+        "create_view_template_from_view", "get_category_visibility", "set_category_visibility", "remove_filter_from_view",
+        "get_schedulable_fields", "set_schedule_sort_filter", "format_schedule_field", "load_family", "replace_family_type",
     };
 
     private readonly EngineFixture _fixture;
@@ -128,9 +131,11 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         {
             "add_schedule_field", "apply_filter_to_view", "apply_view_template", "assign_material_to_element", "bind_shared_parameter",
             "clear_element_overrides", "create_material", "create_project_parameter", "create_schedule", "create_shared_parameter",
-            "create_sheet", "create_view_filter", "delete_elements", "delete_view_template", "duplicate_family_type",
-            "duplicate_view_template", "override_element_graphics", "place_view_on_sheet", "purge_unused", "rename_family_type",
-            "renumber_sheets", "set_element_parameters", "set_filter_overrides", "set_type_parameters",
+            "create_sheet", "create_view_filter", "create_view_template_from_view", "delete_elements", "delete_view_template",
+            "duplicate_family_type", "duplicate_view_template", "format_schedule_field", "load_family", "override_element_graphics",
+            "place_view_on_sheet", "purge_unused", "remove_filter_from_view", "rename_family_type", "renumber_sheets",
+            "replace_family_type", "set_category_visibility", "set_element_parameters", "set_filter_overrides",
+            "set_schedule_sort_filter", "set_type_parameters",
         }, writes);
     }
 

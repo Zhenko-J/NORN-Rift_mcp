@@ -115,6 +115,46 @@ async def test_a_write_tool_carries_dry_run_policy_and_relays_the_receipt() -> N
     assert call["expected_document"] == {"title": "PLAN_SANDBOX"}
 
 
+async def test_the_p2_coverage_tools_have_their_schemas_and_keep_false_arguments() -> None:
+    """Benchmark 2026-10-16, P2 coverage and F-A3: V/G by category, template from a view, filter
+    removal, schedule fields, sort/filter and formatting, family load and type replacement."""
+    tools = {t.name: t for t in await _server(FakeAddin()).list_tools()}
+    reads = {"get_category_visibility", "get_schedulable_fields"}
+    writes = {
+        "set_category_visibility",
+        "create_view_template_from_view",
+        "remove_filter_from_view",
+        "set_schedule_sort_filter",
+        "format_schedule_field",
+        "load_family",
+        "replace_family_type",
+    }
+    for name in reads | writes:
+        assert tools[name].annotations.readOnlyHint is (name in reads), name
+    assert set(tools["set_category_visibility"].inputSchema["required"]) == {
+        "categories",
+        "visible",
+        "expected_document",
+    }
+    assert tools["load_family"].inputSchema["properties"]["overwrite"]["default"] is False
+    assert tools["create_view_template_from_view"].annotations.destructiveHint is False
+    assert tools["replace_family_type"].annotations.destructiveHint is True
+    props = tools["list_view_templates"].inputSchema["properties"]
+    assert props["include_parameters"]["default"] is True
+
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {"status": "ok", "result": {"tool": "set_category_visibility", "result": {}, "run": {}}},
+    )
+    await _server(addin).call_tool(
+        "set_category_visibility",
+        {"categories": ["Furniture"], "visible": False, "expected_document": "PLAN_SANDBOX"},
+    )
+    assert addin.calls[1]["args"]["inputs"] == {"categories": ["Furniture"], "visible": False}
+
+
 async def test_batch_is_a_write_tool_with_items() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)

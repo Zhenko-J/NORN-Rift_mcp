@@ -184,7 +184,7 @@
       "origin": [
         "rvt-mcp:revit_list_view_templates"
       ],
-      "description": "View templates with their controlled parameters."
+      "description": "View templates with the names of the parameters they control, filters and use."
     },
     {
       "name": "get_view_template",
@@ -255,6 +255,57 @@
       "description": "Delete a view template."
     },
     {
+      "name": "create_view_template_from_view",
+      "wave": "M3",
+      "toolset": "view templates",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_view_template_from_view",
+      "origin": [
+        "rvt-mcp:revit_create_view_template_from_view"
+      ],
+      "description": "Create a view template from the settings of a view."
+    },
+    {
+      "name": "get_category_visibility",
+      "wave": "M3",
+      "toolset": "view templates",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_category_visibility",
+      "origin": [
+        "rvt-mcp:revit_get_view_visibility"
+      ],
+      "description": "Visibility/Graphics by category of a view or template, and what its template governs."
+    },
+    {
+      "name": "set_category_visibility",
+      "wave": "M3",
+      "toolset": "view templates",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_category_visibility",
+      "origin": [
+        "rvt-mcp:revit_set_category_visibility"
+      ],
+      "description": "Show or hide categories or subcategories in a view or template."
+    },
+    {
       "name": "list_view_filters",
       "wave": "M3",
       "toolset": "filters and graphics",
@@ -304,6 +355,23 @@
         "rvt-mcp:revit_apply_filter_to_view"
       ],
       "description": "Add a filter to a view or template."
+    },
+    {
+      "name": "remove_filter_from_view",
+      "wave": "M3",
+      "toolset": "filters and graphics",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:remove_filter_from_view",
+      "origin": [
+        "rvt-mcp:revit_remove_filter_from_view"
+      ],
+      "description": "Remove a filter from a view or template; the filter is kept."
     },
     {
       "name": "set_filter_overrides",
@@ -544,6 +612,57 @@
         "rvt-mcp:revit_add_schedule_field"
       ],
       "description": "Add a field to a schedule."
+    },
+    {
+      "name": "get_schedulable_fields",
+      "wave": "M3",
+      "toolset": "schedules",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_schedulable_fields",
+      "origin": [
+        "rvt-mcp:revit_get_schedulable_fields"
+      ],
+      "description": "Fields that can be added to a schedule."
+    },
+    {
+      "name": "set_schedule_sort_filter",
+      "wave": "M3",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_schedule_sort_filter",
+      "origin": [
+        "rvt-mcp:revit_apply_schedule_filter_sort"
+      ],
+      "description": "Set the sorting, filters and itemization of a schedule."
+    },
+    {
+      "name": "format_schedule_field",
+      "wave": "M3",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:format_schedule_field",
+      "origin": [
+        "rvt-mcp:revit_update_schedule_field"
+      ],
+      "description": "Format schedule columns: heading, hidden, alignment, width, totals, rounding."
     },
     {
       "name": "list_sheets",
@@ -801,6 +920,40 @@
         "rvt-mcp:revit_rename_family_type"
       ],
       "description": "Rename a family type."
+    },
+    {
+      "name": "load_family",
+      "wave": "M3",
+      "toolset": "families",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:load_family",
+      "origin": [
+        "rvt-mcp:revit_load_family_from_path"
+      ],
+      "description": "Load a family file (.rfa), or reload one already in the model."
+    },
+    {
+      "name": "replace_family_type",
+      "wave": "M3",
+      "toolset": "families",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:replace_family_type",
+      "origin": [
+        "rvt-mcp:revit_replace_family_type"
+      ],
+      "description": "Give the instances of one type another type of the same category."
     },
     {
       "name": "list_levels",

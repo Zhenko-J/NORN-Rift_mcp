@@ -103,6 +103,39 @@ def category(ref):
     raise ValueError("category '%s' not found" % text)
 
 
+def category_or_sub(ref):
+    """A category, or a subcategory written 'Category: Subcategory' (or 'Category/Subcategory')."""
+    try:
+        return category(ref)
+    except ValueError:
+        text = str(ref)
+        for sep in (":", "/"):
+            if sep in text:
+                parent, sub = [s.strip() for s in text.split(sep, 1)]
+                c = category(parent)
+                for s in c.SubCategories:
+                    if s.Name == sub or s.Name.lower() == sub.lower():
+                        return s
+                raise ValueError("subcategory '%s' of '%s' not found" % (sub, c.Name))
+        raise
+
+
+def category_label(c):
+    try:
+        if c.Parent is not None:
+            return c.Parent.Name + ": " + c.Name
+    except Exception:
+        pass
+    return c.Name
+
+
+def vg_parameter(c):
+    """The template parameter that governs the visibility of category c (model, annotation or analytical V/G)."""
+    kind = str(c.CategoryType)
+    name = {"Annotation": "VIS_GRAPHICS_ANNOTATION", "AnalyticalModel": "VIS_GRAPHICS_ANALYTICAL_MODEL"}.get(kind, "VIS_GRAPHICS_MODEL")
+    return getattr(BuiltInParameter, name, None)
+
+
 def views(templates=False):
     return [v for v in collect(View) if v.IsTemplate == templates]
 
@@ -118,6 +151,76 @@ def view(ref=None):
 
 def template(ref):
     return find_one(views(True), ref, "view template")
+
+
+def view_or_template(ref=None):
+    """A view by id or name (default: the active view), else a view template."""
+    if ref is None or ref == "":
+        return view()
+    try:
+        return view(ref)
+    except ValueError:
+        return template(ref)
+
+
+def governing_template(v):
+    """The view template applied to view v, or None (a template governs nothing)."""
+    try:
+        if not v.IsTemplate and iid(v.ViewTemplateId) > 0:
+            return doc.GetElement(v.ViewTemplateId)
+    except Exception:
+        pass
+    return None
+
+
+def template_controls(t, bip):
+    """Whether view template t controls the built-in parameter bip (VIS_GRAPHICS_MODEL, VIS_GRAPHICS_FILTERS…)."""
+    if t is None or bip is None:
+        return False
+    try:
+        want = iid(ElementId(bip))
+        non = set(iid(i) for i in t.GetNonControlledTemplateParameterIds())
+        return want not in non and any(iid(i) == want for i in t.GetTemplateParameterIds())
+    except Exception:
+        return False
+
+
+def template_parameter_names(t):
+    """Display names of the parameters view template t controls (built-in labels, or the parameter element's name)."""
+    names = []
+    try:
+        non = set(iid(i) for i in t.GetNonControlledTemplateParameterIds())
+        for pid in t.GetTemplateParameterIds():
+            if iid(pid) in non:
+                continue
+            try:
+                label = LabelUtils.GetLabelFor(System.Enum.ToObject(BuiltInParameter, iid(pid))) if iid(pid) < 0 else name_of(doc.GetElement(pid))
+            except Exception:
+                label = str(iid(pid))
+            if label:
+                names.append(label)
+    except Exception:
+        pass
+    return sorted(names, key=str)
+
+
+def schedule(ref):
+    return find_one([s for s in collect(ViewSchedule) if not s.IsTemplate], ref, "schedule")
+
+
+def schedule_field(vs, ref):
+    """A field already in schedule vs, by name or column heading (exact, then case-insensitive); hidden ones count."""
+    defn = vs.Definition
+    fields = [defn.GetField(i) for i in range(defn.GetFieldCount())]
+    text = str(ref or "")
+    for match in (lambda f: f.GetName() == text, lambda f: f.ColumnHeading == text,
+                  lambda f: (f.GetName() or "").lower() == text.lower() or (f.ColumnHeading or "").lower() == text.lower()):
+        found = [f for f in fields if match(f)]
+        if len(found) == 1:
+            return found[0]
+        if len(found) > 1:
+            raise ValueError("field '%s' is ambiguous in schedule '%s'" % (text, vs.Name))
+    raise ValueError("field '%s' is not in schedule '%s' (add_schedule_field first)" % (text, vs.Name))
 
 
 def cat_name(el):
