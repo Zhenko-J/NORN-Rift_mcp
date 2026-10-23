@@ -504,8 +504,8 @@ The direction is set by ADR-026: one server that combines a typed, annotated too
 2. **Next (P2):**
    - rewrite the server instructions and the `change` prompt for the typed library;
    - add enums and parameter descriptions on the M1/M2 tools;
-   - make `list_view_templates` return the controlled parameter names;
-   - fill the template-domain gaps: visibility/graphics by category, template from a view, removing a filter from a view, schedulable fields and schedule formatting, removing a parameter binding, loading, replacing and unloading families;
+   - ~~make `list_view_templates` return the controlled parameter names~~ (done 2026-10-23);
+   - ~~fill the template-domain gaps: visibility/graphics by category, template from a view, removing a filter from a view, schedulable fields and schedule formatting, loading and replacing families~~ (nine typed tools, exercised in Revit on 2026-10-23); removing a parameter binding and unloading families delete and are still open;
    - add pipe read timeouts and a rotation rate limit;
    - rediscover within the same call on `TARGET_LOST`.
 3. **M4:**
