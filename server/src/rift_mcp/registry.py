@@ -473,6 +473,15 @@ TOOLS: tuple[ToolSpec, ...] = (
         "Bind a shared parameter to categories.",
         "rvt-mcp:revit_bind_shared_parameter",
     ),
+    _write(
+        "remove_parameter_binding",
+        "M3",
+        "parameters",
+        "Remove a project or shared parameter from its categories (values and schedule columns "
+        "go with it); counts in the receipt, always Keep/Discard in Revit.",
+        "rvt-mcp:revit_remove_parameter_binding",
+        destructive=True,
+    ),
     _read(
         "list_schedules",
         "M3",
@@ -633,6 +642,15 @@ TOOLS: tuple[ToolSpec, ...] = (
         "families",
         "Give the instances of one type another type of the same category.",
         "rvt-mcp:revit_replace_family_type",
+    ),
+    _write(
+        "unload_family",
+        "M3",
+        "families",
+        "Unload a family: delete it with its types and placed instances; counts in the receipt, "
+        "always Keep/Discard in Revit.",
+        "rvt-mcp:revit_unload_family",
+        destructive=True,
     ),
     _read("list_levels", "M3", "elements", "Levels with elevation.", "pyrevit:list_levels"),
     _read(

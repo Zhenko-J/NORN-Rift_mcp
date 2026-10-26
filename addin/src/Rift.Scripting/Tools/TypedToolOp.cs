@@ -61,6 +61,10 @@ result = {'items': _rift_out}
         }
         TypedTool tool = _catalog.Find(name)
             ?? throw new OperationException(ErrorCodes.BadRequest, "tool " + Sanitizer.Sanitize(name, 64) + " is not available", refused: true);
+        if (tool.AlwaysAsk)
+        {
+            request = AskAlways(request);
+        }
         TimeSpan timeout = Timeout(request);
         JsonObject run = tool.Writes
             ? _runner.RunFixedModify(request, "tool:" + tool.Name, tool.Source, tool.Name, inputs, timeout, DryRunExtra(request), progress, cancellation)
@@ -86,6 +90,7 @@ result = {'items': _rift_out}
             throw new OperationException(ErrorCodes.BadRequest, "batch is limited to " + MaxBatchItems + " items", refused: true);
         }
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
+        bool ask = false;
         foreach (JsonNode? item in items)
         {
             string tool = item?["tool"] is JsonValue v && v.TryGetValue(out string? s) ? s : string.Empty;
@@ -95,6 +100,11 @@ result = {'items': _rift_out}
                 throw new OperationException(ErrorCodes.BadRequest, "batch items must be typed write tools; '" + Sanitizer.Sanitize(tool, 64) + "' is not one", refused: true);
             }
             sources[t.Name] = t.Source;
+            ask |= t.AlwaysAsk;
+        }
+        if (ask)
+        {
+            request = AskAlways(request);
         }
         string title = "batch: " + string.Join(", ", items.Select(i => i?["tool"]?.GetValue<string>()).Distinct().Take(4));
         var extras = new Dictionary<string, object?>(StringComparer.Ordinal) { ["rift_tool_sources"] = sources, ["rift_dry_run"] = RunArgs.DryRun(request) };
@@ -102,6 +112,17 @@ result = {'items': _rift_out}
         JsonNode? value = run["result"]?.DeepClone();
         run.Remove("result");
         return new JsonObject { ["tool"] = BatchName, ["writes"] = true, ["result"] = value, ["run"] = run };
+    }
+
+    /// <summary>
+    /// The request with <c>policy: ask</c>, for a tool that deletes (<see cref="TypedTool.AlwaysAsk"/>) or a batch holding
+    /// one: the document policy can only make a run stricter, so Keep/Discard is shown whatever the session or the client.
+    /// </summary>
+    private static RequestEnvelope AskAlways(RequestEnvelope request)
+    {
+        JsonObject args = request.Args is JsonObject a ? (JsonObject)a.DeepClone() : new JsonObject();
+        args["policy"] = WritePolicy.Ask;
+        return request with { Args = args };
     }
 
     /// <summary>

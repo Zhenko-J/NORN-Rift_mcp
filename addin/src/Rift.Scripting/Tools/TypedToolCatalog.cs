@@ -9,11 +9,14 @@ using System.Text;
 namespace Rift.Scripting.Tools;
 
 /// <summary>One typed tool (M3, ADR-032): its name, whether it writes, and its embedded Python source (prelude included).</summary>
-public sealed record TypedTool(string Name, bool Writes, string Source);
+/// <param name="AlwaysAsk">A write that deletes (<c># rift-tool: write ask</c>): its runs always ask Keep/Discard in Revit,
+/// whatever policy the client requested and whatever the session (<c>TypedToolOp</c> forces <c>policy: ask</c>).</param>
+public sealed record TypedTool(string Name, bool Writes, string Source, bool AlwaysAsk = false);
 
 /// <summary>
 /// The typed tools shipped with the add-in, embedded as <c>Rift.Scripting.Tools.&lt;name&gt;.py</c> resources. The first line
-/// of each script declares <c># rift-tool: read</c> or <c># rift-tool: write</c>; <c>_common.py</c> is prepended to every
+/// of each script declares <c># rift-tool: read</c>, <c># rift-tool: write</c> or <c># rift-tool: write ask</c> (a write that
+/// deletes, always Keep/Discard in Revit); <c>_common.py</c> is prepended to every
 /// source (helpers: ids, names, categories, parameters in millimetres, <c>tx()</c>). Built once, read-only.
 /// </summary>
 public sealed class TypedToolCatalog
@@ -56,13 +59,14 @@ public sealed class TypedToolCatalog
             }
             string body = Read(assembly, resource)!;
             string head = body.Split('\n', 2)[0].Trim();
-            bool writes = head switch
+            (bool writes, bool ask) = head switch
             {
-                "# rift-tool: write" => true,
-                "# rift-tool: read" => false,
-                _ => throw new InvalidOperationException("typed tool " + name + " must start with '# rift-tool: read' or '# rift-tool: write'"),
+                "# rift-tool: write ask" => (true, true),
+                "# rift-tool: write" => (true, false),
+                "# rift-tool: read" => (false, false),
+                _ => throw new InvalidOperationException("typed tool " + name + " must start with '# rift-tool: read', '# rift-tool: write' or '# rift-tool: write ask'"),
             };
-            tools.Add(new TypedTool(name, writes, common + "\n" + body));
+            tools.Add(new TypedTool(name, writes, common + "\n" + body, ask));
         }
         return new TypedToolCatalog(tools);
     }
