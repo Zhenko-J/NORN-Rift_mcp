@@ -36,8 +36,7 @@ async def test_every_operation_is_registered_with_its_schema_and_risk() -> None:
         assert "pid" in props and "timeout_s" in props
     for name in ("save_document", "close_document", "sync_with_central"):
         assert (
-            get(name).risk == "never_auto"
-            and "confirmed by the user in Revit" in get(name).description
+            get(name).risk == "never_auto" and "nothing is asked in Revit" in get(name).description
         )
     for name in ("export_pdf", "export_ifc", "open_document"):
         assert get(name).risk == "ask"

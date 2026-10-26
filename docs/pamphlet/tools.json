@@ -116,7 +116,7 @@
         "pyrevit:execute_revit_code",
         "rvt-mcp:revit_send_code_to_revit"
       ],
-      "description": "Run an IronPython 3.4 script that modifies the model inside a transaction group named 'Agent: <title>': dry run by default (rolled back, receipt returned), SANDBOX copies only (expected_document required; unsaved or allowed reference documents ask Keep/Discard in Revit), lint before sending, one undo entry when kept, change receipt and history id on every run. language csharp runs a C# method body under the same guard."
+      "description": "Run an IronPython 3.4 script that modifies the model inside a transaction group named 'Agent: <title>': dry run by default (rolled back, receipt returned), in the document named by expected_document; the working mode governs (Heimdall: keep only after the same dry run; Loki: dry_run false keeps at once). Lint before sending, one undo entry when kept, change receipt and history id on every run. language csharp runs a C# method body under the same guard."
     },
     {
       "name": "record_change",
@@ -543,7 +543,7 @@
       "origin": [
         "rvt-mcp:revit_remove_parameter_binding"
       ],
-      "description": "Remove a project or shared parameter from its categories (values and schedule columns go with it); counts in the receipt, always Keep/Discard in Revit."
+      "description": "Remove a project or shared parameter from its categories (values and schedule columns go with it); counts in the receipt; in Heimdall the user agrees before it is kept."
     },
     {
       "name": "list_schedules",
@@ -987,7 +987,7 @@
       "origin": [
         "rvt-mcp:revit_unload_family"
       ],
-      "description": "Unload a family: delete it with its types and placed instances; counts in the receipt, always Keep/Discard in Revit."
+      "description": "Unload a family: delete it with its types and placed instances; counts in the receipt; in Heimdall the user agrees before it is kept."
     },
     {
       "name": "list_levels",
@@ -1242,7 +1242,7 @@
       "origin": [
         "rvt-mcp:revit_batch_execute"
       ],
-      "description": "Run several typed write tools in order as one undo entry (SANDBOX copies only, dry run by default, one change receipt); the first failure rolls everything back."
+      "description": "Run several typed write tools in order as one undo entry (dry run by default, one change receipt); the first failure rolls everything back."
     },
     {
       "name": "result_ref",
@@ -1310,7 +1310,7 @@
       "origin": [
         "rvt-mcp:revit_run_baked_tool"
       ],
-      "description": "Run a command the user accepted, only while its script still has the SHA-256 recorded at acceptance; through the run_query path (mode query) or the run_modify path (mode modify: expected_document, session, dry run by default, one undo entry)."
+      "description": "Run a command the user accepted, only while its script still has the SHA-256 recorded at acceptance; through the run_query path (mode query) or the run_modify path (mode modify: expected_document, working mode, dry run by default, one undo entry)."
     },
     {
       "name": "list_targets",
@@ -1346,6 +1346,40 @@
         "rvt-mcp:revit_switch_target"
       ],
       "description": "Pin the Revit instance every later call goes to (pid from list_targets; no pid unpins) and return its context."
+    },
+    {
+      "name": "choose_mode",
+      "wave": "M4",
+      "toolset": "session",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:choose_mode",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set the working mode the user chose for this session (ADR-037): heimdall (almost full auto: every change dry-run first, the user's agreement before deleting, closing or synchronising) or loki (minimum guards: changes kept at once, scripts trusted). Ask the user first and pass their own answer; when the client can show a form, the user picks there. Until a mode is chosen, changes answer MODE_REQUIRED and reads go on."
+    },
+    {
+      "name": "confirm_change",
+      "wave": "M4",
+      "toolset": "session",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:confirm_change",
+      "origin": [
+        "rift"
+      ],
+      "description": "Heimdall: after CONFIRM_IN_CHAT, record that the user agreed in the chat to the change of this token; then call the same tool again with the same arguments. Never call it without the user's explicit yes."
     },
     {
       "name": "export_pdf",
@@ -1467,7 +1501,7 @@
         "pyrevit:open_document",
         "rvt-mcp:revit_open_model"
       ],
-      "description": "Open a .rvt, .rte, .rfa or .rft file and make it active (the document policy and the session then apply to it)."
+      "description": "Open a .rvt, .rte, .rfa or .rft file and make it active; changes then go to it."
     },
     {
       "name": "save_document",
@@ -1484,7 +1518,7 @@
       "origin": [
         "pyrevit:save_document"
       ],
-      "description": "Save a document to disk (the active one by default). Always confirmed by the user in Revit first, whatever the session; no answers USER_DECLINED."
+      "description": "Save a document to disk (the active one by default). Needs a working mode; saved at once, nothing is asked in Revit."
     },
     {
       "name": "close_document",
@@ -1501,7 +1535,7 @@
       "origin": [
         "pyrevit:close_document"
       ],
-      "description": "Close an open document that is not the active one, saving it or not. Always confirmed by the user in Revit first; no answers USER_DECLINED."
+      "description": "Close an open document that is not the active one, saving it or not. In Heimdall the user agrees first (a form, or CONFIRM_IN_CHAT); nothing is asked in Revit."
     },
     {
       "name": "sync_with_central",
@@ -1518,7 +1552,7 @@
       "origin": [
         "pyrevit:sync_with_central"
       ],
-      "description": "Synchronise a workshared document with central. Always confirmed by the user in Revit first; no answers USER_DECLINED."
+      "description": "Synchronise a workshared document with central. In Heimdall the user agrees first (a form, or CONFIRM_IN_CHAT); nothing is asked in Revit."
     },
     {
       "name": "launch_revit",
@@ -1535,7 +1569,7 @@
       "origin": [
         "pyrevit:launch_revit"
       ],
-      "description": "Start an installed Revit (the newest by default); the RIFT add-in then asks its session question in Revit."
+      "description": "Start an installed Revit (the newest by default); call get_context once the RIFT add-in is loaded."
     },
     {
       "name": "show_element",
@@ -1624,7 +1658,7 @@
       "origin": [
         "rvt-mcp:revit_getting_started"
       ],
-      "description": "What RIFT can do in this Revit session, which tools are automatic and which ask, and how to work on a SANDBOX copy."
+      "description": "What RIFT can do in this Revit session, which tools are automatic and which ask, and how to choose the working mode (Heimdall or Loki)."
     }
   ],
   "resources": [

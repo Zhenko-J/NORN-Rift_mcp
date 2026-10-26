@@ -14,6 +14,7 @@ using Rift.Core.Jobs;
 using Rift.Core.Journal;
 using Rift.Core.Logging;
 using Rift.Core.Policy;
+using Rift.Core.Control;
 using Rift.Core.Protocol;
 using Rift.Core.Protocol.Ops;
 using Rift.Scripting;
@@ -129,11 +130,10 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
 
     private sealed class Host : IRunHost
     {
-        public Host(string? documentClass, string? path, bool canAsk = true, CoexistenceReport? coexistence = null, bool coexistAllowed = false,
-            SessionPolicy? session = null)
+        public Host(string? documentClass, string? path, bool canAsk = true, CoexistenceReport? coexistence = null, bool coexistAllowed = false)
         {
             Doc = new FakeDocument(Guard);
-            Target = new RunTarget(new object(), new object(), null, Doc, "PLAN_SANDBOX", path, documentClass, coexistence, coexistAllowed, session);
+            Target = new RunTarget(new object(), new object(), null, Doc, "PLAN_SANDBOX", path, documentClass, coexistence, coexistAllowed);
             AskDialog = canAsk ? new FakeAsk() : null;
         }
 
@@ -191,7 +191,9 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         return (router, journal);
     }
 
-    private static ResponseEnvelope Modify(RequestRouter router, string script, JsonObject? extra = null, bool expected = true, int timeoutS = 30, int waitS = 60)
+    /// <param name="mode">The working mode the client declares (ADR-037); Heimdall unless a test says otherwise.</param>
+    private static ResponseEnvelope Modify(RequestRouter router, string script, JsonObject? extra = null, bool expected = true, int timeoutS = 30, int waitS = 60,
+        string? mode = WorkMode.Heimdall)
     {
         var args = new JsonObject { ["script"] = script, ["mode"] = "modify", ["title"] = "rename templates", ["timeout_s"] = timeoutS };
         foreach (KeyValuePair<string, JsonNode?> kv in extra ?? new JsonObject())
@@ -202,6 +204,7 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         {
             ["v"] = "2.0", ["id"] = "m", ["op"] = "run", ["timeout_s"] = waitS, ["args"] = args,
             ["expected_document"] = expected ? new JsonObject { ["title"] = "PLAN_SANDBOX" } : null,
+            ["client"] = mode is null ? null : new JsonObject { ["mode"] = mode },
         };
         return router.Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
     }
@@ -213,7 +216,11 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         {
             args[kv.Key] = kv.Value?.DeepClone();
         }
-        var body = new JsonObject { ["v"] = "2.0", ["id"] = "t", ["op"] = "tool", ["timeout_s"] = 30, ["args"] = args };
+        var body = new JsonObject
+        {
+            ["v"] = "2.0", ["id"] = "t", ["op"] = "tool", ["timeout_s"] = 30, ["args"] = args,
+            ["client"] = new JsonObject { ["mode"] = WorkMode.Heimdall },
+        };
         return router.Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
     }
 
@@ -231,18 +238,30 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(0, host.Guard.Armed);
     }
 
+    [Fact]
+    public void Without_a_working_mode_no_change_runs_not_even_a_dry_run()
+    {
+        var host = new Host("sandbox", @"C:\w\PLAN_SANDBOX.rvt");
+        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject(), mode: null);
+        Assert.Equal(ResponseEnvelope.Refused, r.Status);
+        Assert.Equal(ErrorCodes.ModeRequired, r.Error!.Code);
+        Assert.Contains("choose_mode", r.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, host.Guard.Armed);
+    }
+
     [Theory]
-    [InlineData("unmarked", @"C:\w\PLAN.rvt")]
-    [InlineData("reference", @"C:\w\TEMPLATE.rte")]
-    public void Outside_a_sandbox_the_run_is_refused_before_the_guard(string documentClass, string path)
+    [InlineData("unmarked", @"C:\w\PLAN.rvt", WorkMode.Heimdall)]
+    [InlineData("reference", @"C:\w\TEMPLATE.rte", WorkMode.Heimdall)]
+    [InlineData("unsaved", null, WorkMode.Heimdall)]
+    [InlineData("unmarked", @"C:\w\PLAN.rvt", WorkMode.Loki)]
+    public void With_a_mode_the_document_shown_is_changed_whatever_its_name_and_without_a_dialog(string documentClass, string? path, string mode)
     {
         var host = new Host(documentClass, path);
-        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = false });
-        Assert.Equal("refused", r.Status);
-        Assert.Equal(ErrorCodes.SandboxRequired, r.Error!.Code);
-        Assert.Equal(documentClass, r.Result!["document_class"]!.GetValue<string>());
-        Assert.Equal(0, host.Guard.Armed);
-        Assert.DoesNotContain(path, r.Error.Message ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = false }, mode: mode);
+        Assert.Equal("committed", r.Result!["outcome"]!.GetValue<string>());
+        Assert.Equal("auto", r.Result["policy_applied"]!.GetValue<string>());
+        Assert.Equal(mode, r.Result["mode"]!.GetValue<string>());
+        Assert.Equal(0, host.AskDialog!.Asked);
     }
 
     // ── (c) (d) dry run by default, then a kept run ──────────────────────────────────────────
@@ -341,57 +360,6 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(answer == AskResult.Keep, host.Guard.KeepAsked);
     }
 
-    // ── ADR-033: the session chosen in Revit ─────────────────────────────────────────────────
-
-    [Fact]
-    public void Every_change_waits_for_the_session_answer()
-    {
-        // ADR-033 (revised 2026-10-23): the refusal is what opens the question in Revit, a dry run included.
-        int asked = 0;
-        var host = new Host("sandbox", @"C:\w\PLAN_SANDBOX.rvt", session: new SessionPolicy(false, false, false, null, () => asked++));
-        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject());
-        Assert.Equal(ResponseEnvelope.Refused, r.Status);
-        Assert.Equal(ErrorCodes.SessionPending, r.Error!.Code);
-        Assert.Contains("session window", r.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(0, host.Guard.Armed);
-        Assert.Equal(1, asked);
-    }
-
-    [Fact]
-    public void The_chosen_active_project_is_changed_in_full_auto_without_a_dialog()
-    {
-        var host = new Host("unmarked", @"C:\w\PLAN.rvt", session: new SessionPolicy(true, true, false, "active project · full auto"));
-        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = false });
-        Assert.Equal("committed", r.Result!["outcome"]!.GetValue<string>());
-        Assert.Equal("auto", r.Result["policy_applied"]!.GetValue<string>());
-        Assert.Equal("active project · full auto", r.Result["session"]!.GetValue<string>());
-        Assert.Equal(0, host.AskDialog!.Asked);
-    }
-
-    [Fact]
-    public void A_supervised_session_asks_keep_or_discard_before_keeping_but_not_for_a_dry_run()
-    {
-        var host = new Host("unmarked", @"C:\w\PLAN.rvt", session: new SessionPolicy(true, true, true, "active project · supervised"));
-        (RequestRouter router, _) = Router(host);
-        ResponseEnvelope dry = Modify(router, ThreeChanges, new JsonObject());
-        Assert.Equal("dry_run", dry.Result!["reason"]!.GetValue<string>());
-        Assert.Equal(0, host.AskDialog!.Asked);
-        host.AskDialog.Answer = AskResult.Discard;
-        ResponseEnvelope kept = Modify(router, ThreeChanges, new JsonObject { ["dry_run"] = false });
-        Assert.Equal(1, host.AskDialog.Asked);
-        Assert.Equal("ask", kept.Result!["policy_applied"]!.GetValue<string>());
-        Assert.Equal("supervised_session", kept.Result["policy_reason"]!.GetValue<string>());
-        Assert.Equal("rolled_back", kept.Result["outcome"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void Sandbox_scope_still_refuses_a_document_that_is_not_a_copy()
-    {
-        var host = new Host("unmarked", @"C:\w\PLAN.rvt", session: new SessionPolicy(true, false, false, "sandbox copies · full auto"));
-        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject());
-        Assert.Equal(ErrorCodes.SandboxRequired, r.Error!.Code);
-    }
-
     // ── ADR-019: another assistant add-in loaded ─────────────────────────────────────────────
 
     private static readonly CoexistenceReport OtherAgent = new(false, new[] { "RvtMcp.Plugin" });
@@ -426,25 +394,14 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
     }
 
     [Fact]
-    public void An_unsaved_document_forces_ask_even_when_auto_is_requested()
+    public void Policy_ask_requested_explicitly_still_goes_through_keep_or_discard()
     {
-        var host = new Host("unsaved", null);
+        var host = new Host("unmarked", @"C:\w\PLAN.rvt");
         host.AskDialog!.Answer = AskResult.Discard;
-        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = false });
+        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = false, ["policy"] = "ask" });
         Assert.Equal("ask", r.Result!["policy_applied"]!.GetValue<string>());
-        Assert.Equal("unsaved_document", r.Result["policy_reason"]!.GetValue<string>());
         Assert.Equal(1, host.AskDialog.Asked);
         Assert.Equal("user_discarded", r.Result["reason"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void A_reference_document_with_allow_reference_goes_through_keep_or_discard()
-    {
-        var host = new Host("reference", @"C:\w\TEMPLATE.rte");
-        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = false, ["allow_reference"] = true });
-        Assert.Equal("committed", r.Result!["outcome"]!.GetValue<string>());
-        Assert.Equal("ask", r.Result["policy_applied"]!.GetValue<string>());
-        Assert.Equal(1, host.AskDialog!.Asked);
     }
 
     [Fact]
@@ -457,10 +414,10 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
     }
 
     [Fact]
-    public void A_dry_run_never_asks_even_on_an_unsaved_document()
+    public void A_dry_run_never_asks_even_when_ask_is_requested()
     {
         var host = new Host("unsaved", null);
-        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges);
+        ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["policy"] = "ask" });
         Assert.Equal("dry_run", r.Result!["reason"]!.GetValue<string>());
         Assert.Equal(0, host.AskDialog!.Asked);
     }

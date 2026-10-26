@@ -10,7 +10,7 @@ You are an AI agent (Claude Code, or another coding agent with a shell) asked to
 2. **Use the repository's own tools.** `setup.ps1` wraps `dotnet build`, `install.ps1`, `uv sync` and `rift-mcp install claude`. Do not copy files into `%APPDATA%\Autodesk\Revit\Addins\` by hand, do not skip the checksum verification (`-SkipHashCheck`) unless the user asks for it, do not edit Revit's or the MCP client's configuration files directly.
 3. **Ask before changing the user's environment outside the repository:** installing software (`winget …`), registering the server in their MCP client at a scope other than the default, merging permission rules into their settings. Proposing the command is fine; running it needs a yes.
 4. **No administrator rights are needed.** If something asks for elevation, stop and report: it is not part of RIFT's installation.
-5. **Never touch a real project to test.** Writes through RIFT only happen on a file whose name contains a SANDBOX marker. Do not run `rift-mcp selftest --write` unless the user confirms the active document is a SANDBOX copy.
+5. **Never touch a real project to test.** Once the user has chosen a working mode, RIFT changes the document shown in Revit, whatever its name: do not make changes to check the installation. `rift-mcp selftest` writes only on a SANDBOX copy (its own rule); do not run `rift-mcp selftest --write` unless the user confirms the active document is a SANDBOX copy.
 6. **Report what happened, not what should have happened.** Quote the failing step and its message.
 
 ## Procedure
@@ -64,7 +64,7 @@ uv run --directory server rift-mcp doctor
 
 Expected: one instance with `"problems": []` and a `target` with a pid. If the MCP client was already open during the installation, it may need a restart to see the new `rift` server.
 
-Then, through the MCP tools (`mcp__rift__get_context` in Claude Code), call `get_context`. Expected: `"ok": true`, the Revit version, the active document with its `class`, and `policy.write_policy`. On `TARGET_LOST` just after Revit started, call once more.
+Then, through the MCP tools (`mcp__rift__get_context` in Claude Code), call `get_context`. Expected: `"ok": true`, the Revit version, the active document with its `class`, `policy.write_policy`, and `mode` (`mode.mode` is null until the user chooses Heimdall or Loki in the chat: do not choose it for them). On `TARGET_LOST` just after Revit started, call once more.
 
 ### 4. Recommend the permission rules
 
@@ -82,7 +82,7 @@ Give the user a short report:
 
 - what was installed: add-in version (from `doctor` or `%APPDATA%\Autodesk\Revit\Addins\2026\rift\version.json`), server registration scope;
 - what you checked: `doctor`, `get_context`;
-- what is left to them: permission rules (if not merged), working on a SANDBOX copy for any write, the **server on** button in the RIFT panel that pauses RIFT at once;
+- what is left to them: permission rules (if not merged), choosing the working mode (Heimdall or Loki) in the chat when an assistant first wants to change the model, the **server on** button in the RIFT panel that pauses RIFT at once;
 - anything that failed, with the step and the message.
 
 ## Facts you can rely on

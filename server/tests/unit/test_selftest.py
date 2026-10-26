@@ -1,6 +1,7 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""rift-mcp selftest: reads always, write dry runs only with --write on a SANDBOX copy, one kept
-change only with --keep; a failing check fails the report, a skipped one does not."""
+"""rift-mcp selftest: reads always, a change without a working mode refused (ADR-037), write dry
+runs only with --write on a SANDBOX copy, one kept change only with --keep; a failing check fails
+the report, a skipped one does not."""
 
 from __future__ import annotations
 
@@ -41,7 +42,7 @@ class Scripted:
         if op == "run":
             script = args["script"]
             if args.get("mode") == "modify":
-                raise RiftError("SANDBOX_REQUIRED", "not a SANDBOX copy")
+                raise RiftError("MODE_REQUIRED", "no working mode chosen yet")
             if "Commit()" in script:
                 raise RiftError("WRITE_IN_QUERY", "rolled back")
             if "ctypes" in script:
@@ -88,7 +89,7 @@ async def test_reads_only_by_default_and_writes_are_skipped() -> None:
     assert status["audit_template_all"] == "ok"
     assert status["dry_run_create_material"] == "skipped"
     assert status["kept_change"] == "skipped"
-    assert status["policy_refuses_outside_sandbox"] == "skipped"
+    assert status["policy_refuses_without_mode"] == "ok"
     assert not any(args.get("dry_run") is False for _op, args in addin.calls)
 
 
@@ -101,10 +102,10 @@ async def test_write_runs_dry_runs_only_and_keep_keeps_one() -> None:
     assert _status(kept)["kept_change"] == "ok"
 
 
-async def test_outside_a_sandbox_the_policy_must_refuse_and_writes_are_skipped() -> None:
+async def test_outside_a_sandbox_the_selftest_writes_nothing() -> None:
     report = await selftest(Scripted(doc_class="unmarked"), write=True, keep=True)
     status = _status(report)
-    assert status["policy_refuses_outside_sandbox"] == "ok"
+    assert status["policy_refuses_without_mode"] == "ok"
     assert status["dry_run_create_material"] == "skipped"
     assert status["kept_change"] == "skipped"
     # on a reference or client document nothing opens a transaction or holds Revit busy

@@ -142,11 +142,11 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
     }
 
     [Fact]
-    public void Only_the_writes_that_delete_always_ask()
+    public void Only_two_writes_are_marked_as_deleting()
     {
-        string[] ask = TypedToolCatalog.Default.All.Where(t => t.AlwaysAsk).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
-        Assert.Equal(new[] { "remove_parameter_binding", "unload_family" }, ask);
-        Assert.All(TypedToolCatalog.Default.All.Where(t => t.AlwaysAsk), t => Assert.True(t.Writes, t.Name));
+        string[] deletes = TypedToolCatalog.Default.All.Where(t => t.Deletes).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "remove_parameter_binding", "unload_family" }, deletes);
+        Assert.All(TypedToolCatalog.Default.All.Where(t => t.Deletes), t => Assert.True(t.Writes, t.Name));
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         new TypedTool("touch", true, "# rift-tool: write\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'touched': inputs['id']}\n"),
         new TypedTool("make", true, "# rift-tool: write\ndoc.Add(int(inputs['id']), 'Sheets')\nresult = {'made': inputs['id']}\n"),
         new TypedTool("boom", true, "# rift-tool: write\ndoc.Add(1, 'Views')\nraise ValueError('template not found')\n"),
-        new TypedTool("drop", true, "# rift-tool: write ask\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'dropped': inputs['id']}\n", AlwaysAsk: true),
+        new TypedTool("drop", true, "# rift-tool: write deletes\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'dropped': inputs['id']}\n", Deletes: true),
     });
 
     private RequestRouter Router(Host host)
@@ -267,6 +267,7 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         {
             ["v"] = "2.0", ["id"] = "t", ["op"] = "tool", ["timeout_s"] = 60, ["args"] = args,
             ["expected_document"] = expected ? new JsonObject { ["title"] = "PLAN_SANDBOX" } : null,
+            ["client"] = new JsonObject { ["mode"] = "heimdall" },
         };
         return router.Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
     }
@@ -310,7 +311,7 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
     [Theory]
     [InlineData("drop")]
     [InlineData("batch")]
-    public void A_tool_that_deletes_always_asks_keep_or_discard_even_when_auto_is_requested(string name)
+    public void A_tool_that_deletes_keeps_the_requested_policy_and_shows_nothing_in_revit(string name)
     {
         var host = new Host();
         JsonObject inputs = name == "batch"
@@ -329,9 +330,10 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(0, host.AskDialog.Asked);
 
         ResponseEnvelope kept = Tool(router, name, inputs, new JsonObject { ["dry_run"] = false, ["policy"] = "auto" });
-        Assert.Equal("ask", kept.Result!["run"]!["policy_applied"]!.GetValue<string>());
-        Assert.Equal("ask", kept.Result["run"]!["policy_requested"]!.GetValue<string>());
-        Assert.Equal(1, host.AskDialog.Asked);
+        // ADR-037: the agreement before deleting is asked in the chat by the server (Heimdall); the add-in runs it as requested.
+        Assert.Equal("auto", kept.Result!["run"]!["policy_applied"]!.GetValue<string>());
+        Assert.Equal("auto", kept.Result["run"]!["policy_requested"]!.GetValue<string>());
+        Assert.Equal(0, host.AskDialog.Asked);
         Assert.Equal("committed", kept.Result["run"]!["outcome"]!.GetValue<string>());
     }
 

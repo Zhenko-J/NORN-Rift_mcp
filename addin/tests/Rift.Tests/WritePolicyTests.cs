@@ -3,49 +3,44 @@ using System;
 
 using Xunit;
 
+using Rift.Core.Control;
 using Rift.Core.Protocol;
 using Rift.Scripting.Runs;
 
 namespace Rift.Tests;
 
-/// <summary>M2 plan test 1: the document policy of ADR-009 as a pure function.</summary>
+/// <summary>ADR-037: the write policy as a pure function of the requested policy and the working mode.</summary>
 public sealed class WritePolicyTests
 {
     [Theory]
-    [InlineData("sandbox", "auto", false, "auto", null)]
-    [InlineData("sandbox", "ask", false, "ask", null)]
-    [InlineData("sandbox", "auto", true, "auto", null)]
-    [InlineData("unsaved", "auto", false, "ask", "unsaved_document")]
-    [InlineData("unsaved", "ask", false, "ask", null)]
-    [InlineData("reference", "auto", true, "ask", "reference_document")]
-    [InlineData("reference", "ask", true, "ask", null)]
-    public void A_run_gets_the_requested_policy_or_a_stricter_one(string documentClass, string requested, bool allowReference, string applied, string? reason)
+    [InlineData(WorkMode.Heimdall, "auto")]
+    [InlineData(WorkMode.Heimdall, "ask")]
+    [InlineData(WorkMode.Loki, "auto")]
+    [InlineData(WorkMode.Loki, "ask")]
+    public void With_a_mode_the_run_gets_the_requested_policy(string mode, string requested)
     {
-        PolicyDecision d = WritePolicy.Decide(documentClass, requested, allowReference);
+        PolicyDecision d = WritePolicy.Decide(requested, mode);
         Assert.False(d.Refused);
-        Assert.Equal(applied, d.Applied);
-        Assert.Equal(reason, d.Reason);
+        Assert.Equal(requested, d.Applied);
+        Assert.Null(d.Reason);
     }
 
     [Theory]
-    [InlineData("reference", "auto", false, "reference_document")]
-    [InlineData("reference", "ask", false, "reference_document")]
-    [InlineData("unmarked", "auto", false, "unmarked_document")]
-    [InlineData("unmarked", "ask", true, "unmarked_document")]
-    [InlineData(null, "auto", false, "unmarked_document")]
-    public void Outside_a_sandbox_the_run_is_refused_with_sandbox_required(string? documentClass, string requested, bool allowReference, string reason)
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("odin")]
+    [InlineData("HEIMDALL")]
+    public void Without_a_known_mode_every_change_is_refused_with_mode_required(string? mode)
     {
-        PolicyDecision d = WritePolicy.Decide(documentClass, requested, allowReference);
+        PolicyDecision d = WritePolicy.Decide("auto", mode);
         Assert.True(d.Refused);
-        Assert.Equal(ErrorCodes.SandboxRequired, d.RefusalCode);
-        Assert.Null(d.Applied);
-        Assert.Equal(reason, d.Reason);
-        Assert.Contains(reason == "reference_document" ? "allow_reference" : "SANDBOX", WritePolicy.RefusalMessage(d), StringComparison.Ordinal);
+        Assert.Equal(ErrorCodes.ModeRequired, d.RefusalCode);
+        Assert.Contains("choose_mode", WritePolicy.RefusalMessage(d), StringComparison.Ordinal);
     }
 
     [Fact]
     public void An_unknown_policy_is_a_programming_error()
     {
-        Assert.Throws<ArgumentException>(() => WritePolicy.Decide("sandbox", "always", false));
+        Assert.Throws<ArgumentException>(() => WritePolicy.Decide("always", WorkMode.Heimdall));
     }
 }

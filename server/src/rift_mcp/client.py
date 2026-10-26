@@ -29,6 +29,7 @@ from . import PROTOCOL_VERSION, __version__
 from . import discovery as _discovery
 from .discovery import Instance
 from .errors import RiftError
+from .mode import ModeState
 from .transport import pipe
 
 CallFn = Callable[..., pipe.PipeResponse]
@@ -77,6 +78,9 @@ class RevitClient:
         self._lease_deadline = 0.0
         self.holder: dict[str, Any] | None = None
         self.rotations_seen = 0
+        #: ADR-037: the working mode of the MCP session; its mode travels with every request and
+        #: its Heimdall guards run before every asynchronous call. None for the CLI and scripts.
+        self.modes: ModeState | None = None
         self._seq = 0
 
     @property
@@ -171,6 +175,8 @@ class RevitClient:
             # ADR-004: the add-in frees the lease at once when this process has exited.
             "pid": os.getpid(),
         }
+        if self.modes is not None and self.modes.mode is not None:
+            client["mode"] = self.modes.mode
         if tool:
             # MCP tool name, shown by the in-Revit activity card instead of the op (ADR-023).
             client["tool"] = tool
@@ -304,7 +310,9 @@ class RevitClient:
         wait_s: int | None = None,
         expected_document: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        return await anyio.to_thread.run_sync(
+        if self.modes is not None:
+            await self.modes.before(op, args, expected_document)
+        response = await anyio.to_thread.run_sync(
             lambda: self.call_sync(
                 op,
                 args,
@@ -314,6 +322,9 @@ class RevitClient:
                 expected_document=expected_document,
             )
         )
+        if self.modes is not None:
+            self.modes.after(op, args, expected_document, response)
+        return response
 
 
 class _StaleSecret(Exception):

@@ -10,6 +10,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 
 using Rift.Core;
+using Rift.Core.Control;
 using Rift.Core.Json;
 using Rift.Core.Logging;
 using Rift.Core.Protocol;
@@ -20,10 +21,10 @@ namespace Rift.Revit.Ops;
 
 /// <summary>
 /// M4 document life cycle, <c>op: tool</c> names <c>document.open|save|close|sync</c>. Opening changes no model. Saving,
-/// closing and synchronising are the user's decisions (ADR-033 §3): each one is <b>always</b> confirmed in Revit by a
-/// dialog whose default is "no", whatever the session mode and the client's permission rules; "no" answers
-/// <c>USER_DECLINED</c>. Runs on the API thread between jobs, so never while a script runs. Revit cannot close the active
-/// document through its API: <c>close</c> takes another open document.
+/// closing and synchronising need a working mode (ADR-037, <c>MODE_REQUIRED</c> otherwise) and show nothing in Revit: in
+/// Heimdall the server asks the user in the chat before closing or synchronising, in Loki nobody is asked. Runs on the API
+/// thread between jobs, so never while a script runs. Revit cannot close the active document through its API: <c>close</c>
+/// takes another open document.
 /// </summary>
 internal sealed class DocumentOp : IToolHandler
 {
@@ -31,19 +32,15 @@ internal sealed class DocumentOp : IToolHandler
     public const string Save = "document.save";
     public const string Close = "document.close";
     public const string Sync = "document.sync";
-    public const string ConfirmDialogId = "rift.confirm";
 
     private static readonly string[] s_names = { Open, Save, Close, Sync };
     private static readonly string[] s_extensions = { ".rvt", ".rte", ".rfa", ".rft" };
 
     private readonly FileLog _log;
-    private readonly Func<string, string, string, bool> _confirm;
 
-    /// <param name="confirm">The dialog (instruction, content, verb) → true only on an explicit yes; replaced in tests.</param>
-    public DocumentOp(FileLog log, Func<string, string, string, bool>? confirm = null)
+    public DocumentOp(FileLog log)
     {
         _log = log;
-        _confirm = confirm ?? Confirm;
     }
 
     public string Prefix => "document.";
@@ -54,6 +51,10 @@ internal sealed class DocumentOp : IToolHandler
     {
         UIApplication uiapp = RevitDispatcher.Current;
         JsonObject inputs = request.Args?["inputs"] as JsonObject ?? new JsonObject();
+        if (name != Open && WorkMode.Of(request) is null)
+        {
+            throw new OperationException(ErrorCodes.ModeRequired, WorkMode.RequiredMessage, refused: true);
+        }
         return name switch
         {
             Open => OpenDocument(uiapp, inputs),
@@ -87,9 +88,8 @@ internal sealed class DocumentOp : IToolHandler
         {
             throw new OperationException(ErrorCodes.BadRequest, "the document was never saved: save it once yourself (Save As) first", refused: true);
         }
-        Ask("save " + doc.Title + "?", "The assistant asks to save this document to disk. Nothing is saved unless you click save.", "save");
         doc.Save();
-        _log.Write("document saved after the user's confirmation");
+        _log.Write("document saved by the assistant");
         return Describe(doc, "saved");
     }
 
@@ -102,12 +102,9 @@ internal sealed class DocumentOp : IToolHandler
             throw new OperationException(ErrorCodes.BadRequest, "Revit cannot close the active document through its API: activate another document first", refused: true);
         }
         bool save = inputs["save"] is JsonValue s && s.TryGetValue(out bool b) && b;
-        Ask("close " + doc.Title + "?",
-            save ? "The assistant asks to save and close this document." : "The assistant asks to close this document without saving: unsaved changes will be lost.",
-            save ? "save and close" : "close without saving");
         JsonNode described = Describe(doc, save ? "saved and closed" : "closed");
         doc.Close(save);
-        _log.Write("document closed after the user's confirmation (save=" + save + ")");
+        _log.Write("document closed by the assistant (save=" + save + ")");
         return described;
     }
 
@@ -118,46 +115,13 @@ internal sealed class DocumentOp : IToolHandler
         {
             throw new OperationException(ErrorCodes.BadRequest, "the document is not workshared", refused: true);
         }
-        string comment = Sanitizer.Sanitize(Str(inputs, "comment") ?? "synchronised by the assistant after confirmation", 500);
+        string comment = Sanitizer.Sanitize(Str(inputs, "comment") ?? "synchronised by the assistant", 500);
         bool relinquish = !(inputs["relinquish"] is JsonValue r && r.TryGetValue(out bool keep) && !keep);
-        Ask("synchronise " + doc.Title + " with central?", "The assistant asks to synchronise with central (comment: " + comment + ").", "synchronise");
         var options = new SynchronizeWithCentralOptions { Comment = comment, SaveLocalBefore = true, SaveLocalAfter = true };
         options.SetRelinquishOptions(new RelinquishOptions(relinquish));
         doc.SynchronizeWithCentral(new TransactWithCentralOptions(), options);
-        _log.Write("document synchronised after the user's confirmation");
+        _log.Write("document synchronised by the assistant");
         return Describe(doc, "synchronised");
-    }
-
-    private void Ask(string instruction, string content, string verb)
-    {
-        if (!_confirm(instruction, content, verb))
-        {
-            throw new OperationException(ErrorCodes.UserDeclined, "the user answered no in Revit", refused: true);
-        }
-    }
-
-    private bool Confirm(string instruction, string content, string verb)
-    {
-        try
-        {
-            var dialog = new TaskDialog(Brand.Product + " — confirm")
-            {
-                Id = ConfirmDialogId,
-                MainInstruction = instruction,
-                MainContent = content,
-                CommonButtons = TaskDialogCommonButtons.None,
-                AllowCancellation = true,
-            };
-            dialog.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, verb);
-            dialog.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "no", "Default: nothing happens.");
-            dialog.DefaultButton = TaskDialogResult.CommandLink2;
-            return dialog.Show() == TaskDialogResult.CommandLink1;
-        }
-        catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException or ArgumentException)
-        {
-            _log.Write("confirm dialog failed, treated as no: " + ex.Message);
-            return false;
-        }
     }
 
     private static Document Find(UIApplication uiapp, string? reference)

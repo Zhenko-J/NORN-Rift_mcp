@@ -1,0 +1,245 @@
+# Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
+"""ADR-037: the working mode chosen in the chat (Heimdall or Loki) and the guards of Heimdall."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+from test_tools import LEASE_OK, FakeAddin, _client
+
+from rift_mcp import mode as m
+from rift_mcp.errors import RiftError
+from rift_mcp.server import ClientPool, build_server
+
+DOC = {"title": "PLAN"}
+
+
+def _dry(name: str) -> dict[str, Any]:
+    run = {"outcome": "rolled_back", "reason": "dry_run", "changes": {"deleted": 3}}
+    return {"status": "ok", "result": {"tool": name, "result": {}, "run": run}}
+
+
+def _kept(name: str) -> dict[str, Any]:
+    run = {"outcome": "committed", "reason": None, "changes": {"deleted": 3}}
+    return {"status": "ok", "result": {"tool": name, "result": {}, "run": run}}
+
+
+def _tool(name: str, dry_run: bool, **inputs: Any) -> dict[str, Any]:
+    return {"name": name, "inputs": inputs, "dry_run": dry_run, "policy": "auto", "timeout_s": 60}
+
+
+def _client_in(addin: FakeAddin, mode: str | None, ask: Any = None) -> Any:
+    client = _client(addin)
+    client.modes = m.ModeState(mode=mode, chosen_by="test", ask=ask)
+    return client
+
+
+def _payload(out: Any) -> dict[str, Any]:
+    if isinstance(out, tuple):
+        return out[1] if isinstance(out[1], dict) else json.loads(out[0][0].text)
+    return json.loads(out[0].text)
+
+
+# -- the mode travels with every request ------------------------------------------------------
+
+
+async def test_the_mode_is_sent_with_every_request_once_chosen() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("context", {"status": "ok", "result": {}}, {"status": "ok", "result": {}})
+    client = _client_in(addin, None)
+    await client.call("context", {})
+    assert "mode" not in addin.calls[-1]["client"]
+    client.modes.choose(m.LOKI, "chat")
+    await client.call("context", {})
+    assert addin.calls[-1]["client"]["mode"] == "loki"
+
+
+async def test_choose_mode_takes_the_users_answer_from_the_chat_without_a_form() -> None:
+    pool = ClientPool(lambda _pid: _client(FakeAddin()))
+    server = build_server(pool)
+    refused = _payload(await server.call_tool("choose_mode", {}))
+    assert refused["ok"] is False and "ask the user" in refused["error"]["message"]
+    assert pool.modes.mode is None
+    chosen = _payload(await server.call_tool("choose_mode", {"mode": "heimdall"}))
+    assert chosen["ok"] is True and chosen["mode"] == "heimdall"
+    assert pool.modes.chosen_by == "chat"
+
+
+@pytest.mark.parametrize(("form_answer", "expected"), [("heimdall", "heimdall"), (False, None)])
+async def test_with_a_form_the_users_answer_wins_over_the_assistants(
+    form_answer: Any, expected: str | None
+) -> None:
+    async def form(_message: str, schema: type) -> Any:
+        return schema(mode=form_answer) if form_answer else False
+
+    pool = ClientPool(lambda _pid: _client(FakeAddin()))
+    server = build_server(pool)
+    pool.modes.ask = form  # the client's form (elicitation), as the server would show it
+    out = _payload(await server.call_tool("choose_mode", {"mode": "loki"}))
+    assert pool.modes.mode == expected
+    if expected is None:
+        assert out["error"]["code"] == "USER_DECLINED"
+    else:
+        assert out["ok"] is True and pool.modes.chosen_by == "form"
+
+
+# -- Heimdall: dry run first ----------------------------------------------------------------------
+
+
+async def test_heimdall_keeps_a_change_only_after_the_same_dry_run() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("tool", _dry("rename_family_type"), _kept("rename_family_type"))
+    client = _client_in(addin, m.HEIMDALL)
+
+    with pytest.raises(RiftError) as first:
+        await client.call(
+            "tool", _tool("rename_family_type", False, type=5, new_name="B"), expected_document=DOC
+        )
+    assert first.value.code == "DRY_RUN_FIRST"
+    assert [c["op"] for c in addin.calls] == []
+
+    await client.call(
+        "tool", _tool("rename_family_type", True, type=5, new_name="B"), expected_document=DOC
+    )
+    with pytest.raises(RiftError) as other:
+        await client.call(
+            "tool", _tool("rename_family_type", False, type=5, new_name="C"), expected_document=DOC
+        )
+    assert other.value.code == "DRY_RUN_FIRST"
+    out = await client.call(
+        "tool", _tool("rename_family_type", False, type=5, new_name="B"), expected_document=DOC
+    )
+    assert out["result"]["run"]["outcome"] == "committed"
+
+
+async def test_a_dry_run_allows_the_keep_for_thirty_minutes_only() -> None:
+    now = [1000.0]
+    state = m.ModeState(mode=m.HEIMDALL, clock=lambda: now[0])
+    args = _tool("rename_family_type", True, type=5)
+    state.after("tool", args, DOC, _dry("rename_family_type"))
+    keep = {**args, "dry_run": False}
+    await state.before("tool", keep, DOC)
+    now[0] += m.DRY_RUN_TTL_S + 1
+    with pytest.raises(RiftError) as late:
+        await state.before("tool", keep, DOC)
+    assert late.value.code == "DRY_RUN_FIRST"
+
+
+async def test_reads_exports_and_opening_are_never_held_back() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    await state.before("context", {}, None)
+    await state.before("run", {"mode": "query", "script": "result = 1"}, DOC)
+    await state.before("tool", {"name": "list_views", "inputs": {}}, DOC)
+    await state.before("tool", {"name": "export.pdf", "inputs": {"folder": "C:/x"}}, None)
+    await state.before("tool", {"name": "document.open", "inputs": {"path": "C:/a.rvt"}}, None)
+    await state.before("tool", {"name": "document.save", "inputs": {}}, None)
+
+
+# -- Heimdall: the user's agreement before deleting ---------------------------------------------
+
+
+async def test_a_deletion_without_a_form_asks_in_the_chat_with_a_token() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("tool", _dry("unload_family"), _kept("unload_family"))
+    client = _client_in(addin, m.HEIMDALL)
+    dry = _tool("unload_family", True, family="Chair")
+    await client.call("tool", dry, expected_document=DOC)
+
+    keep = {**dry, "dry_run": False}
+    with pytest.raises(RiftError) as ask:
+        await client.call("tool", keep, expected_document=DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+    token = ask.value.details["token"]
+    assert ask.value.details["dry_run_changes"] == {"deleted": 3}
+    assert "3 deleted" in ask.value.message
+
+    with pytest.raises(RiftError):
+        client.modes.confirm("not-a-token")
+    assert client.modes.confirm(token)["confirmed"] is True
+    out = await client.call("tool", keep, expected_document=DOC)
+    assert out["result"]["run"]["outcome"] == "committed"
+    # the agreement and the dry run are used up: keeping again needs both again
+    with pytest.raises(RiftError) as again:
+        await client.call("tool", keep, expected_document=DOC)
+    assert again.value.code == "DRY_RUN_FIRST"
+
+
+@pytest.mark.parametrize(("answer", "code"), [(True, None), (False, "USER_DECLINED")])
+async def test_a_deletion_with_a_form_asks_the_user_there(answer: bool, code: str | None) -> None:
+    async def form(message: str, schema: type) -> Any:
+        assert "unload_family" in message and "PLAN" in message
+        return schema(go_ahead=answer)
+
+    state = m.ModeState(mode=m.HEIMDALL, ask=form)
+    dry = _tool("unload_family", True, family="Chair")
+    state.after("tool", dry, DOC, _dry("unload_family"))
+    keep = {**dry, "dry_run": False}
+    if code is None:
+        await state.before("tool", keep, DOC)
+    else:
+        with pytest.raises(RiftError) as no:
+            await state.before("tool", keep, DOC)
+        assert no.value.code == code
+
+
+async def test_a_form_the_client_cannot_show_falls_back_to_the_chat() -> None:
+    async def broken(_message: str, _schema: type) -> Any:
+        raise RuntimeError("Method not found")
+
+    state = m.ModeState(mode=m.HEIMDALL, ask=broken)
+    dry = _tool("delete_elements", True, element_ids=[1])
+    state.after("tool", dry, DOC, _dry("delete_elements"))
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", {**dry, "dry_run": False}, DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+
+
+@pytest.mark.parametrize("name", ["document.close", "document.sync"])
+async def test_closing_and_synchronising_need_the_users_agreement(name: str) -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", {"name": name, "inputs": {"document": "B"}}, None)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+    state.confirm(ask.value.details["token"])
+    await state.before("tool", {"name": name, "inputs": {"document": "B"}}, None)
+
+
+async def test_a_batch_holding_a_deletion_needs_the_agreement() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    items = [
+        {"tool": "rename_family_type", "inputs": {"type": 5, "new_name": "B"}},
+        {"tool": "remove_parameter_binding", "inputs": {"parameter": "Code"}},
+    ]
+    dry = {"name": "batch", "inputs": {"items": items}, "dry_run": True}
+    state.after("tool", dry, DOC, _dry("batch"))
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", {**dry, "dry_run": False}, DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+    assert m.needs_agreement("tool", {"name": "batch", "inputs": {"items": items[:1]}}) is False
+
+
+# -- Loki: no guard -------------------------------------------------------------------------------
+
+
+async def test_loki_keeps_at_once_and_asks_nothing() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("tool", _kept("unload_family"), {"status": "ok", "result": {"done": "closed"}})
+    client = _client_in(addin, m.LOKI)
+    out = await client.call(
+        "tool", _tool("unload_family", False, family="Chair"), expected_document=DOC
+    )
+    assert out["result"]["run"]["outcome"] == "committed"
+    await client.call("tool", {"name": "document.close", "inputs": {"document": "B"}})
+    assert addin.calls[-1]["client"]["mode"] == "loki"
+
+
+async def test_without_a_mode_the_server_sends_the_change_and_the_add_in_refuses_it() -> None:
+    state = m.ModeState()
+    await state.before("tool", _tool("unload_family", False, family="Chair"), DOC)
+    assert state.describe()["mode"] is None

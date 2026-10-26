@@ -169,24 +169,21 @@ async def test_batch_is_a_write_tool_with_items() -> None:
     assert addin.calls[1]["args"]["dry_run"] is False
 
 
-async def test_the_tools_that_delete_always_ask_and_say_so_in_their_schema() -> None:
-    """P2 deletions: remove_parameter_binding and unload_family carry destructiveHint, offer only
-    policy ask (Keep/Discard in Revit) and send it, alone or inside a batch."""
+async def test_the_tools_that_delete_keep_the_requested_policy() -> None:
+    """ADR-037: remove_parameter_binding and unload_family carry destructiveHint and send the
+    policy the call asked for; the user's agreement is asked by the Heimdall guard (test_mode)."""
     tools = {t.name: t for t in await _server(FakeAddin()).list_tools()}
-    for name in typed.ALWAYS_ASK:
+    for name in typed.DELETES:
         t = tools[name]
         assert t.annotations.destructiveHint is True, name
         assert t.annotations.readOnlyHint is False, name
-        policy = t.inputSchema["properties"]["policy"]
-        assert policy["default"] == "ask", name
-        assert policy.get("enum", [policy.get("const")]) == ["ask"], name
+        assert t.inputSchema["properties"]["policy"]["default"] == "auto", name
         assert t.inputSchema["properties"]["dry_run"]["default"] is True, name
     assert set(tools["remove_parameter_binding"].inputSchema["required"]) == {
         "parameter",
         "expected_document",
     }
     assert set(tools["unload_family"].inputSchema["required"]) == {"family", "expected_document"}
-    assert tools["load_family"].inputSchema["properties"]["policy"]["default"] == "auto"
 
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)
@@ -198,26 +195,8 @@ async def test_the_tools_that_delete_always_ask_and_say_so_in_their_schema() -> 
         {"family": "Chair", "expected_instances": 0, "expected_document": "PLAN_SANDBOX"},
     )
     args = addin.calls[1]["args"]
-    assert args["policy"] == "ask"
+    assert args["policy"] == "auto"
     assert args["inputs"] == {"family": "Chair", "expected_instances": 0}
-
-
-async def test_a_batch_holding_a_tool_that_deletes_asks() -> None:
-    addin = FakeAddin()
-    addin.answer("lease", LEASE_OK)
-    addin.answer(
-        "tool", {"status": "ok", "result": {"tool": "batch", "result": {"items": []}, "run": {}}}
-    )
-    items = [
-        {"tool": "rename_family_type", "inputs": {"type": 5, "new_name": "B"}},
-        {"tool": "remove_parameter_binding", "inputs": {"parameter": "Code"}},
-    ]
-    await _server(addin).call_tool(
-        "batch", {"items": items, "expected_document": "PLAN_SANDBOX", "policy": "auto"}
-    )
-    assert addin.calls[1]["args"]["policy"] == "ask"
-    assert typed.asks_always("batch", {"items": items[:1]}) is False
-    assert typed.asks_always("rename_family_type", {}) is False
 
 
 def test_result_ref_reads_only_the_journal(tmp_path: Path) -> None:

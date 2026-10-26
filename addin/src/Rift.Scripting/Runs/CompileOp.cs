@@ -34,7 +34,8 @@ public sealed class CompileOp : IOperationHandler
         IScriptEngine engine = language == "csharp"
             ? (_csharp ?? throw new OperationException(ErrorCodes.BadRequest, "C# scripts are not available in this host", refused: true))()
             : _engine();
-        CompileResult c = engine.Compile(script, "<agent-script>");
+        // ADR-037 §4: the same trust as the run that follows (Loki lifts the Python script policy).
+        CompileResult c = engine.Compile(script, "<agent-script>", RunQueryOp.AgentTrust(request));
         var node = new JsonObject
         {
             ["ok"] = c.Ok,

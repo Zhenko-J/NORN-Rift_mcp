@@ -1,0 +1,277 @@
+# Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
+"""The working mode of the session (ADR-037): Heimdall or Loki, chosen by the user in the chat.
+
+The server keeps the mode for its process and sends it with every request (``client.mode``); the
+add-in refuses every change without one (``MODE_REQUIRED``) and shows nothing in Revit. The guards
+of Heimdall live here, at the one place every request goes through (:meth:`RevitClient.call`):
+
+* **dry run first** — a change is kept (``dry_run: false``) only when the same change (same op, same
+  arguments, same document) was dry-run in the last 30 minutes, otherwise ``DRY_RUN_FIRST``;
+* **agreement before deleting** — a tool that deletes, a batch holding one, ``close_document`` and
+  ``sync_with_central`` need the user's yes: through the client's form (MCP elicitation) when it has
+  one, otherwise ``CONFIRM_IN_CHAT`` with a token that :func:`ModeState.confirm` accepts once the
+  assistant has asked the user in the chat.
+
+Loki has no guard here: changes are kept at once and assistant scripts are trusted (add-in side).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from .errors import RiftError
+
+HEIMDALL = "heimdall"
+LOKI = "loki"
+Mode = Literal["heimdall", "loki"]
+MODES: tuple[str, ...] = (HEIMDALL, LOKI)
+
+#: How long a dry run allows the same change to be kept, and a confirmation token stays valid.
+DRY_RUN_TTL_S = 30 * 60
+CONFIRM_TTL_S = 10 * 60
+
+#: Typed tools that delete (add-in names, as sent in ``args.name``).
+DELETES = frozenset(
+    {
+        "delete_elements",
+        "delete_view_template",
+        "purge_unused",
+        "remove_parameter_binding",
+        "unload_family",
+    }
+)
+#: Document operations that cannot be undone from Revit; ``document.save`` saves at once.
+DOCUMENT_AGREEMENT = frozenset({"document.close", "document.sync"})
+DOCUMENT_CHANGES = DOCUMENT_AGREEMENT | {"document.save"}
+
+#: Arguments that do not change what a change does (left out of its fingerprint).
+_VOLATILE = frozenset({"dry_run", "timeout_s", "policy", "allow_reference", "wait_s"})
+
+MODE_TEXT = {
+    HEIMDALL: "Heimdall: almost full auto. Every change is dry-run first, then kept; RIFT asks you "
+    "before deleting, closing or synchronising. Nothing is asked in Revit.",
+    LOKI: "Loki: minimum guards. Changes are kept at once, nothing is asked, assistant scripts are "
+    "trusted. Use it on a model you can restore.",
+}
+
+#: Asks the user a question through the MCP client (elicitation): the accepted form (an instance of
+#: the schema), False when the user declined or cancelled, None when the client cannot show forms.
+Asker = Callable[[str, type], Awaitable[Any]]
+
+
+@dataclass
+class _Pending:
+    fingerprint: str
+    expires: float
+    approved: bool = False
+
+
+@dataclass
+class ModeState:
+    """The mode of this server process and the Heimdall bookkeeping. One per MCP session."""
+
+    mode: str | None = None
+    #: How the mode was chosen: "form" (the user answered the client's form) or "chat".
+    chosen_by: str | None = None
+    ask: Asker | None = None
+    clock: Callable[[], float] = time.monotonic
+    _dry: dict[str, float] = field(default_factory=dict)
+    _receipts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    _tokens: dict[str, _Pending] = field(default_factory=dict)
+
+    # -- the choice ---------------------------------------------------------------------------
+
+    def choose(self, mode: str, chosen_by: str) -> None:
+        if mode not in MODES:
+            raise RiftError("BAD_REQUEST", f"mode must be one of {', '.join(MODES)}")
+        self.mode = mode
+        self.chosen_by = chosen_by
+
+    def describe(self) -> dict[str, Any]:
+        if self.mode is None:
+            return {
+                "mode": None,
+                "hint": "ask the user: Heimdall or Loki? then call choose_mode with their answer",
+            }
+        return {"mode": self.mode, "chosen_by": self.chosen_by, "meaning": MODE_TEXT[self.mode]}
+
+    # -- the guards ----------------------------------------------------------------------------
+
+    async def before(
+        self,
+        op: str,
+        args: dict[str, Any] | None,
+        expected_document: dict[str, Any] | None,
+    ) -> None:
+        """Raises before a request that Heimdall does not let through yet."""
+        args = args or {}
+        if self.mode != HEIMDALL or not is_change(op, args):
+            return
+        fp = fingerprint(op, args, expected_document)
+        name = str(args.get("name") or op)
+        if keeps(op, args) and name not in DOCUMENT_CHANGES:
+            self._purge()
+            if fp not in self._dry:
+                raise RiftError(
+                    "DRY_RUN_FIRST",
+                    "Heimdall keeps a change only after its dry run: call again with the same "
+                    "arguments and dry_run true, read the change receipt, then keep it",
+                    {"tool": name},
+                )
+        if needs_agreement(op, args) and keeps(op, args):
+            await self._agreement(fp, name, expected_document)
+        if keeps(op, args):
+            # One dry run allows one keep: the same change kept again needs a new dry run.
+            self._dry.pop(fp, None)
+            self._receipts.pop(fp, None)
+
+    def after(
+        self,
+        op: str,
+        args: dict[str, Any] | None,
+        expected_document: dict[str, Any] | None,
+        response: dict[str, Any],
+    ) -> None:
+        """Records a successful dry run, so that the same change can be kept."""
+        args = args or {}
+        if not is_change(op, args) or keeps(op, args):
+            return
+        result = response.get("result") or {}
+        run = result.get("run") if isinstance(result.get("run"), dict) else result
+        if isinstance(run, dict) and run.get("reason") == "dry_run":
+            fp = fingerprint(op, args, expected_document)
+            self._dry[fp] = self.clock() + DRY_RUN_TTL_S
+            changes = run.get("changes")
+            if isinstance(changes, dict):
+                self._receipts[fp] = changes
+
+    def confirm(self, token: str) -> dict[str, Any]:
+        """The user agreed in the chat: the change of this token may be kept once."""
+        self._purge()
+        pending = self._tokens.get(token)
+        if pending is None:
+            raise RiftError(
+                "BAD_REQUEST", "unknown or expired confirmation token: run the change again"
+            )
+        pending.approved = True
+        return {
+            "ok": True,
+            "confirmed": True,
+            "next": "call the same tool again with the same arguments",
+        }
+
+    async def _agreement(self, fp: str, name: str, document: dict[str, Any] | None) -> None:
+        for token, pending in list(self._tokens.items()):
+            if pending.fingerprint == fp and pending.approved:
+                del self._tokens[token]
+                return
+        title = (
+            (document or {}).get("title") or (document or {}).get("path") or "the active document"
+        )
+        question = f"Heimdall: {name} on {title} deletes or cannot be undone from Revit. Go ahead?"
+        receipt = self._receipts.get(fp)
+        if receipt:
+            question += " Dry run: " + _summary(receipt) + "."
+        answer = await self._ask(question)
+        if answer is True:
+            return
+        if answer is False:
+            raise RiftError(
+                "USER_DECLINED", "the user said no: nothing was changed", {"tool": name}
+            )
+        token = secrets.token_hex(4)
+        self._tokens[token] = _Pending(fp, self.clock() + CONFIRM_TTL_S)
+        raise RiftError(
+            "CONFIRM_IN_CHAT",
+            f"Heimdall asks the user before this change: {question} Ask the user in the chat, and "
+            f"only if they agree call confirm_change with token {token}, then call this tool again "
+            "with the same arguments",
+            {"token": token, "tool": name, "dry_run_changes": receipt},
+        )
+
+    async def _ask(self, question: str) -> bool | None:
+        """True or False when the user answered the client's form, None when there is no form."""
+        if self.ask is None:
+            return None
+        try:
+            answer = await self.ask(question, Agreement)
+        except Exception:  # noqa: BLE001 - a client without forms, or a transport that refuses them
+            return None
+        if answer is None or answer is False:
+            return answer
+        return bool(getattr(answer, "go_ahead", False))
+
+    def _purge(self) -> None:
+        now = self.clock()
+        for fp in [k for k, until in self._dry.items() if until < now]:
+            del self._dry[fp]
+            self._receipts.pop(fp, None)
+        for token in [k for k, p in self._tokens.items() if p.expires < now]:
+            del self._tokens[token]
+
+
+# -- classification ------------------------------------------------------------------------------
+
+
+def is_change(op: str, args: dict[str, Any]) -> bool:
+    """A request that changes the model or a document (reads, exports and opening are not)."""
+    if op == "run":
+        return args.get("mode") == "modify"
+    if op != "tool":
+        return False
+    name = str(args.get("name") or "")
+    return "dry_run" in args or name in DOCUMENT_CHANGES
+
+
+def keeps(op: str, args: dict[str, Any]) -> bool:
+    """Whether the request keeps its change (a document operation always does)."""
+    if op == "tool" and str(args.get("name") or "") in DOCUMENT_CHANGES:
+        return True
+    return args.get("dry_run") is False
+
+
+def needs_agreement(op: str, args: dict[str, Any]) -> bool:
+    if op != "tool":
+        return False
+    name = str(args.get("name") or "")
+    if name in DELETES or name in DOCUMENT_AGREEMENT:
+        return True
+    if name == "batch":
+        items = (args.get("inputs") or {}).get("items") or []
+        return any(isinstance(i, dict) and i.get("tool") in DELETES for i in items)
+    return False
+
+
+def fingerprint(op: str, args: dict[str, Any], expected_document: dict[str, Any] | None) -> str:
+    stable = {k: v for k, v in args.items() if k not in _VOLATILE}
+    text = json.dumps([op, stable, expected_document or {}], sort_keys=True, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _summary(changes: dict[str, Any]) -> str:
+    parts = [f"{changes.get(k, 0)} {k}" for k in ("added", "modified", "deleted")]
+    return ", ".join(parts)
+
+
+# -- the forms shown by the client (MCP elicitation) --------------------------------------------
+
+try:  # pydantic ships with mcp
+    from pydantic import BaseModel, Field
+
+    class ModeChoice(BaseModel):
+        mode: Mode = Field(
+            description="Heimdall: almost full auto, dry run first, asks before deleting. "
+            "Loki: minimum guards, everything kept at once."
+        )
+
+    class Agreement(BaseModel):
+        go_ahead: bool = Field(description="Yes to make this change")
+
+except ImportError:  # pragma: no cover
+    ModeChoice = Agreement = dict  # type: ignore[assignment,misc]

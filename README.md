@@ -2,11 +2,11 @@
 
 **An MCP server for Autodesk Revit that lets an AI assistant read and change the open model, behind guard rails that live in Revit itself.**
 
-RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio clients) to a running Revit session through a local, signed channel. Reads run inside a transaction group that is always rolled back. Writes are refused outside a SANDBOX copy, run as a dry run by default, and when kept they become a single named undo entry with a change receipt. The guard rails are enforced by the Revit add-in and the server, not by a hook in your MCP client, so they hold whichever client connects.
+RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio clients) to a running Revit session through a local, signed channel. Reads run inside a transaction group that is always rolled back. Writes are refused until you choose a working mode in the chat (Heimdall or Loki), name the document they change, run as a dry run by default, and when kept they become a single named undo entry with a change receipt. The guard rails are enforced by the Revit add-in and the server, not by a hook in your MCP client, so they hold whichever client connects.
 
 Inside Revit, RIFT shows up as the `RIFT` panel of a ribbon tab named `NORN`. RIFT creates the tab when it is missing and needs no other add-in: the tab name only lets other plugins by the same author share it when they happen to be installed.
 
-> **Status: pre-alpha.** Milestones M1 (read-only), M2 (guarded writes) and M3 (typed library) are implemented and were accepted inside Revit 2026.3 on a SANDBOX copy on 2026-10-16. The 2026-10-16 benchmark found open security issues in the read-only path. Read [Security status and known limitations](#security-status-and-known-limitations) before you connect RIFT to a model you care about. M4 (C#, baked commands, exports, document life cycle, several instances) and M5 (in-Revit windows and the session question) were accepted the same day. Tested only on Revit 2026, Windows 11 and Claude Code.
+> **Status: pre-alpha.** Milestones M1 (read-only), M2 (guarded writes) and M3 (typed library) are implemented and were accepted inside Revit 2026.3 on a SANDBOX copy on 2026-10-16. The 2026-10-16 benchmark found open security issues in the read-only path. Read [Security status and known limitations](#security-status-and-known-limitations) before you connect RIFT to a model you care about. M4 (C#, baked commands, exports, document life cycle, several instances) and M5 (in-Revit windows) were accepted the same day. Since ADR-037 (2026-10-26) the working mode is chosen in the chat and nothing is asked in Revit; this change is not yet accepted in Revit. Tested only on Revit 2026, Windows 11 and Claude Code.
 
 ## Contents
 
@@ -47,11 +47,11 @@ RIFT is **not**:
 ## Highlights
 
 - **Reads that cannot keep a change.** `run_query` and every read tool run inside a transaction group, on every open document, that is always rolled back. A script that commits a transaction is reported as `WRITE_IN_QUERY`, and the transaction is undone. Saves, closes, syncs and exports attempted during a run are blocked and named. (This guarantee has two known escapes, listed under [known limitations](#security-status-and-known-limitations).)
-- **Guarded writes.** `run_modify` and the 25 typed write tools require `expected_document`. They are refused with `SANDBOX_REQUIRED` before anything compiles unless the active file is a SANDBOX copy, an unsaved document, or a reference you explicitly allow.
+- **Guarded writes.** `run_modify` and the typed write tools require `expected_document`, which must name the document shown in Revit. Until you choose a working mode in the chat (Heimdall or Loki, see [Safety model](#safety-model)), they are refused with `MODE_REQUIRED` before anything compiles; reads go on.
 - **Dry run by default.** Every write runs, reports what it would change, and is rolled back unless you pass `dry_run: false`.
 - **One undo entry.** A kept change is one entry named `Agent: <title>` in Revit's Undo list, so one Ctrl+Z reverts it. `batch` chains up to 50 typed writes into that single entry.
 - **Change receipts and history.** Every write, dry runs included, returns a receipt (added, modified and deleted elements by category, with samples) and a `history_id`. `record_change` attaches the reason, and `get_change_records` reads the history back per document.
-- **Keep or Discard in Revit.** With `policy: "ask"` (forced on unsaved and allowed reference documents), RIFT selects the touched elements and asks in a Revit dialog, where Discard is the default.
+- **Keep or Discard in Revit, on request.** When a call explicitly asks `policy: "ask"`, RIFT selects the touched elements and asks in a Revit dialog, where Discard is the default. RIFT never asks for it on its own.
 - **A pause in one click.** The large **server on** button of the ribbon pauses RIFT: every call is refused with `PAUSED` before anything runs, the client loses its lease and queued calls are cancelled. A second click resumes.
 - **A signed, local pipe.** The pipe is `\\.\pipe\rift-revit-<pid>`, with an ACL for your account only and network logons denied. Every request is signed with HMAC-SHA256 (timestamp, single-use nonce), every answer carries a proof, the secret never travels, and one client holds a lease at a time.
 - **A timeout that fires.** The cooperative timeout stops an infinite loop and leaves Revit responsive. If the timeout mechanism is not working, nothing runs (`TIMEOUT_UNAVAILABLE`). Bare `except:` clauses are narrowed, so a script cannot swallow the timeout.
@@ -67,8 +67,8 @@ RIFT is **not**:
 | M1: read-only end to end | Signed pipe, lease, `get_context`, `run_query` under the read guard, six audit presets, `install claude`, `doctor`, generated listings, `SHA256SUMS.txt` checked at install | Implemented. Exercised in Revit 2026.3 on 2026-10-16 by `rift-mcp selftest --write` and the benchmark. Tranche 1 was accepted on 2026-10-13. |
 | M2: guarded writes | `run_modify` (document policy, dry run, write guard, one undo entry, receipts), per-document history, `record_change`, `get_change_records`, `cancel_job`, `change` prompt, server-side lint | Implemented. Accepted 2026-10-16 on a SANDBOX copy: dry run, kept change, rollback on error and timeout, `DOCUMENT_MISMATCH`, history. Keep/Discard (`policy: "ask"`) accepted the same day after a fix (the dialog did not show in the first build). `cancel_job` cannot be reached from an MCP client yet. |
 | M3: typed library, wave 1 | 50 typed tools, `survey`, `batch`, `result_ref`, `model_audit` and `pre_issue_check` prompts, `rift://session/context` resource | Implemented. Accepted 2026-10-16 with every domain exercised on a SANDBOX copy. Four defects found during acceptance were fixed in the same commit. |
-| M4: free code wave 2 and operations | C# (Roslyn) under the same guard, baked commands, several Revit instances (`list_targets`/`switch_target`), exports, document life cycle, UI tools, `getting_started` prompt | Implemented and accepted in Revit 2026.3 on a SANDBOX copy on 2026-10-16 (every tool of the registry is implemented; NWC export needs the Navisworks exporter, sync was checked only on a document that is not workshared): C# scripts (`language: csharp`, ADR-035), baked commands with an inbox in Revit (ADR-034), `list_targets` / `switch_target`, exports to PDF, DWG, IFC, NWC, images and schedule CSV, `open_document`, `save_document`, `close_document`, `sync_with_central` (always confirmed by you in Revit), `launch_revit`, `select_elements`, `show_element`, `activate_view` and the `getting_started` prompt. |
-| M5: ribbon and in-Revit UI | Pause button, tooltips, Status window, History window with receipts, tool catalogue | Tranche 1 accepted in Revit on 2026-10-16: the `server on` / `paused` toggle (ten calls refused with `PAUSED`, none executed), tooltips and long descriptions on every button, the activity card in the project's visual style. Tranches 2 to 6 implemented and accepted in Revit on 2026-10-16: **status**, **history** (every call of the session with its result, code, duration and change receipt), **tools** (the catalogue), **inbox** (baked commands) and **card** buttons, the session window (ADR-033). Plan in [`docs/plans/ui-ribbon/`](docs/plans/ui-ribbon/). |
+| M4: free code wave 2 and operations | C# (Roslyn) under the same guard, baked commands, several Revit instances (`list_targets`/`switch_target`), exports, document life cycle, UI tools, `getting_started` prompt | Implemented and accepted in Revit 2026.3 on a SANDBOX copy on 2026-10-16 (every tool of the registry is implemented; NWC export needs the Navisworks exporter, sync was checked only on a document that is not workshared): C# scripts (`language: csharp`, ADR-035), baked commands with an inbox in Revit (ADR-034), `list_targets` / `switch_target`, exports to PDF, DWG, IFC, NWC, images and schedule CSV, `open_document`, `save_document`, `close_document`, `sync_with_central` (then confirmed by you in Revit; since ADR-037 nothing is shown in Revit and, in Heimdall, closing and synchronising are agreed in the chat), `launch_revit`, `select_elements`, `show_element`, `activate_view` and the `getting_started` prompt. |
+| M5: ribbon and in-Revit UI | Pause button, tooltips, Status window, History window with receipts, tool catalogue | Tranche 1 accepted in Revit on 2026-10-16: the `server on` / `paused` toggle (ten calls refused with `PAUSED`, none executed), tooltips and long descriptions on every button, the activity card in the project's visual style. Tranches 2 to 6 implemented and accepted in Revit on 2026-10-16: **status**, **history** (every call of the session with its result, code, duration and change receipt), **tools** (the catalogue), **inbox** (baked commands) and **card** buttons, the session window (ADR-033, removed by ADR-037). Plan in [`docs/plans/ui-ribbon/`](docs/plans/ui-ribbon/). |
 | v1.0.0 | M1–M3, installer, CI, self-test, benchmark | **Released 2026-10-19.** M1 to M5 accepted in Revit 2026.3; every P1 item of the 2026-10-16 benchmark closed, the last two (deferred code and file-system access from `run_query`) by ADR-036, accepted in Revit on 2026-10-19. |
 
 Versions at HEAD: `rift-mcp` 1.0.0, add-in 1.0.0, wire protocol 2.0. Acceptance records (in French, the maintainer's working language) are in `docs/plans/m1-read-only/00-status.md`, `docs/plans/m2-guarded-writes/00-status.md` and `docs/plans/m3-typed-library/00-status.md`. Progress is in [CHANGELOG.md](CHANGELOG.md).
@@ -102,7 +102,7 @@ Then start Revit, answer **Always Load** once (the add-in is not code-signed yet
 | [agents/install.md](agents/install.md) | an AI agent asked to install RIFT: the same steps with ground rules (never close Revit itself, ask before changing the user's environment) and a report to give |
 | [agents/first-session.md](agents/first-session.md) | an AI agent about to use RIFT's tools in Revit |
 
-Two habits matter from the first minute: **work on a copy whose file name contains `SANDBOX`** (RIFT refuses writes anywhere else), and install the generated **permission rules** (`uv run --directory server rift-mcp permissions --format claude`) so that reads run freely and every write asks first. The **server on** button in the RIFT panel pauses RIFT at once.
+Two habits matter from the first minute: **choose the working mode yourself** when the assistant asks (Heimdall unless you work on a model you can restore; the assistant must not pick it for you), and install the generated **permission rules** (`uv run --directory server rift-mcp permissions --format claude`) so that reads run freely and every write asks first. The assistant works in the document shown in Revit; ask it for a SANDBOX copy if you want one. The **server on** button in the RIFT panel pauses RIFT at once.
 
 ## How it works
 
@@ -123,7 +123,7 @@ Two habits matter from the first minute: **work on a copy whose file name contai
  RIFT add-in, inside Revit.exe  -- .NET 8, isolated AssemblyLoadContext "rift"
       |       listener -> authenticator -> lease -> router -> job table
       |       ExternalEvent onto the Revit API thread
-      |       document policy -> read guard | write guard
+      |       working mode -> read guard | write guard
       |       IronPython 3.4 engine: import guard, cooperative timeout, bounded output
       |       run journal (redacted), change receipts, per-document history
       v
@@ -133,16 +133,16 @@ Two habits matter from the first minute: **work on a copy whose file name contai
 1. **Discovery.** At start-up, the add-in writes `%LOCALAPPDATA%\rift\instances\revit-<pid>.json` (pipe name, versions, generation). Next to it, `revit-<pid>.key` holds a 32-byte secret, with an owner-only ACL. The server trusts a record only if the pid is alive, its creation time matches, and the process serving the pipe is that pid.
 2. **Authentication and lease.** Signatures are accepted within a ±120 s window, and each nonce can be used once. After ten failed attempts, the add-in rotates the secret. Only one client holds the 60-second lease; any other client gets `LEASE_HELD` and its request does not run.
 3. **Execution.** Each request becomes a job on the Revit API thread. If Revit does not start the job within `start_timeout_s` (30 s by default), for example because a modal dialog is open, the answer is `REVIT_BUSY`. The job is cancelled and never runs later.
-4. **Guards.** Reads go through the read guard. Writes go through the document policy, then the write guard (see [Safety model](#safety-model)). Typed tools are embedded IronPython scripts that take the same two paths (ADR-032).
+4. **Guards.** Reads go through the read guard. Writes go through the working mode (the Heimdall checks in the server, `MODE_REQUIRED` in the add-in), then the write guard (see [Safety model](#safety-model)). Typed tools are embedded IronPython scripts that take the same two paths (ADR-032).
 5. **Answers.** Results are JSON, sanitised and capped at 1 MiB per frame. A result larger than 700 KiB stays in the run journal and comes back as a `result_ref` with a preview.
 
 In Revit, a non-modal **activity card** shows when a client connects and when each call ends. It shows the MCP tool name and the error code the client received, never script text or model data. You can turn it off from **status**. The **history** button lists every call of the session (tool, result, error code, duration and, for a write, what it added, modified or deleted), and **tools** shows the catalogue with the risk of each tool.
 
-The wire protocol is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), with a normative pipe description in [shared/schemas/transport-pipe.md](shared/schemas/transport-pipe.md). The architecture decisions (ADR-001 to ADR-032) are in [docs/DECISIONS.md](docs/DECISIONS.md).
+The wire protocol is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), with a normative pipe description in [shared/schemas/transport-pipe.md](shared/schemas/transport-pipe.md). The architecture decisions (ADR-001 to ADR-037) are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Tools
 
-All 61 shipped tools appear in Claude Code as `mcp__rift__<tool>`. Each tool takes an optional `pid` to pick a Revit instance when several are running. Write tools take `expected_document` (required), `dry_run` (default `true`), `policy` (`auto` or `ask`) and `allow_reference`.
+All 93 shipped tools appear in Claude Code as `mcp__rift__<tool>`. Each tool takes an optional `pid` to pick a Revit instance when several are running. Write tools take `expected_document` (required), `dry_run` (default `true`), `policy` (`auto` or `ask`) and `allow_reference` (no effect since ADR-037, kept for older clients).
 
 | Domain | Read (no confirmation with the generated permissions) | Write (guarded, dry run by default) |
 |---|---|---|
@@ -174,7 +174,7 @@ The listing below is generated from the tool registry (`server/src/rift_mcp/regi
 
 <!-- tools:begin (generated by `rift-mcp tools --format md`, do not edit) -->
 
-91 tools in the catalogue, 91 shipped. `designed` tools are planned and do not run yet. Risk follows ADR-012: `auto` fixed reads, `ask` bounded side effects, `never_auto` writes and the document life cycle. Origin names the counterpart in the pyRevit MCP extension or in rvt-mcp.
+93 tools in the catalogue, 93 shipped. `designed` tools are planned and do not run yet. Risk follows ADR-012: `auto` fixed reads, `ask` bounded side effects, `never_auto` writes and the document life cycle. Origin names the counterpart in the pyRevit MCP extension or in rvt-mcp.
 
 **M1 — read-only end to end**
 
@@ -272,6 +272,8 @@ The listing below is generated from the tool registry (`server/src/rift_mcp/regi
 | `run_baked_tool` | baked commands | `never_auto` | implemented | `rvt-mcp:revit_run_baked_tool` |
 | `list_targets` | targets | `auto` | implemented | `rvt-mcp:revit_list_available_targets`, `pyrevit:list_revit_installations` |
 | `switch_target` | targets | `ask` | implemented | `rvt-mcp:revit_switch_target` |
+| `choose_mode` | session | `ask` | implemented | — |
+| `confirm_change` | session | `ask` | implemented | — |
 | `export_pdf` | exports | `ask` | implemented | `rvt-mcp:revit_export_pdf` |
 | `export_dwg` | exports | `ask` | implemented | `rvt-mcp:revit_export_dwg` |
 | `export_ifc` | exports | `ask` | implemented | `rvt-mcp:revit_export_ifc` |
@@ -305,7 +307,7 @@ Not taken over on purpose: `pyrevit:place_family` (element creation, excluded by
 
 | Name | Kind | What it does |
 |---|---|---|
-| `change` | prompt (`goal`) | The safe way to change the model: check that the document is a SANDBOX copy, read the scope first and agree it with the user, dry-run and read the receipt, keep the change, then `record_change` the reason |
+| `change` | prompt (`goal`) | The safe way to change the model: ask the user for a working mode if none is chosen, work in the document shown in Revit, read the scope first and tell the user, dry-run and read the receipt (Heimdall) or keep at once (Loki), then `record_change` the reason |
 | `model_audit` | prompt | A read-only audit: context, `audit_model`, warnings, the optional template inventory, and a report table per domain. It proposes changes but makes none. |
 | `pre_issue_check` | prompt (`sheets`) | Read-only checks before issuing sheets: title block values, placed views without a template, untagged doors, windows and rooms, warnings |
 | `rift://session/context` | resource (JSON) | The context of the served Revit instance, as `get_context` returns it |
@@ -314,18 +316,16 @@ Not taken over on purpose: `pyrevit:place_family` (element creation, excluded by
 
 RIFT's guarantees are enforced by the add-in, inside Revit, whatever the client. The server adds lint and refuses some calls before sending them. Your MCP client's permission prompts are a third layer, not the main one.
 
-**The session question (ADR-033).** When an assistant first tries to change the model, RIFT opens a window in Revit and asks you two things, once per session (an assistant that only reads never asks; one restarted within 10 minutes keeps your answer): *where* the assistant may change the model (SANDBOX copies only, or the project that is active when you answer) and *how* (supervised: Revit shows Keep/Discard before any change is kept; full auto: changes are kept without a dialog). The two typed tools that delete a parameter binding or a family (`remove_parameter_binding`, `unload_family`) show Keep/Discard in either mode, whatever policy the assistant asks for. Until you answer, every change is refused with `SESSION_PENDING`; reads go on. The assistant cannot answer the window, and neither can text found in the model. You can change the answer from **status** at any time. With the answer in place you can let Claude Code stop asking for each action: `rift-mcp permissions --install --profile session`.
+**The working mode (ADR-037).** Before the first change of a session the assistant asks you, in the chat, which mode you want, and passes your answer to `choose_mode`; when your MCP client can show a form, RIFT asks you there and your answer wins over the assistant's. Nothing is asked in Revit. Until a mode is chosen, reads work and every change, dry runs included, and every save, close or sync is refused with `MODE_REQUIRED`. The server keeps the mode for its process; `get_context.mode` reports it, and the Status window and the activity card show it.
 
-**Document policy (ADR-009).** RIFT classifies the active document by its *file name*, never its title:
+| Mode | Changes | Deleting tools, `close_document`, `sync_with_central` | `save_document` | Assistant scripts |
+|---|---|---|---|---|
+| Heimdall (almost full auto) | dry run first; kept only when the same call (same tool, same arguments) was dry-run in the last 30 minutes, otherwise `DRY_RUN_FIRST` | your agreement: through the client's form, or `CONFIRM_IN_CHAT` with a token that the assistant passes to `confirm_change` after you agreed in the chat | saves at once | script policy of ADR-036 applies |
+| Loki (minimum guards) | kept at once with `dry_run: false`; nothing is asked | no agreement asked | saves at once | trusted like RIFT's own scripts: the script policy of ADR-036 is not applied |
 
-| Class | Rule | Writes |
-|---|---|---|
-| `sandbox` | the file name contains a SANDBOX marker (case-insensitive) | allowed with the requested policy (`auto` keeps, `ask` asks in Revit) |
-| `reference` | the file name is listed in `reference_names` | refused unless `allow_reference: true`, then always Keep/Discard |
-| `unsaved` | no path yet | always Keep/Discard |
-| `unmarked` | anything else | refused with `SANDBOX_REQUIRED` before compilation |
+Loki removes the guards that protect the model from the assistant's mistakes and from text injected into the model: start it yourself, on a model you can restore. With a mode chosen you can let Claude Code stop asking for each action: `rift-mcp permissions --install --profile session`.
 
-The default markers are `SANDBOX`, `JETABLE`, `_INJ_`, `TESTRUN`, `COPIE`, `COPY` and `SCRATCH`. Writes also need `expected_document` (a path or title). If it does not match the active document, the call is refused with `DOCUMENT_MISMATCH`.
+**Where.** In both modes the assistant works in the document shown in Revit, whatever its file name. A SANDBOX copy is made only when you ask for one. Every write needs `expected_document` (a path or title); if it does not match the active document, the call is refused with `DOCUMENT_MISMATCH`, so a change never lands in another document than the one named. With several documents open, the assistant asks you which one. `get_context` still reports the class of the active document (`sandbox`, `reference`, `unsaved` or `unmarked`, from its *file name*, never its title), but the class no longer decides where writes go.
 
 **Read guard (`run_query`, read tools, audit presets).** RIFT opens a transaction group on every open, non-linked document and always rolls it back. A committed transaction, save, close, sync or export makes the run `WRITE_IN_QUERY`, with everything rolled back and the blocked calls named in `blocked`. Revit failures are rolled back without a dialog.
 
@@ -333,14 +333,14 @@ The default markers are `SANDBOX`, `JETABLE`, `_INJ_`, `TESTRUN`, `COPIE`, `COPY
 
 - a dry run is rolled back (`reason: dry_run`);
 - with `policy: "auto"`, the change is kept as **one** undo entry;
-- with `policy: "ask"`, RIFT selects the touched elements and shows Keep/Discard, with Discard as the default.
+- with `policy: "ask"`, asked explicitly by the call, RIFT selects the touched elements and shows Keep/Discard, with Discard as the default.
 
 Every run, dry runs included, returns a receipt and is appended to the document's history.
 
 **Script engine (ADR-016).** The add-in embeds IronPython 3.4 in an isolated load context:
 
 - **Imports** are limited to a closed set of data and text modules plus `System` and `Autodesk`. `clr`, `ctypes`, `subprocess`, sockets, `shutil`, `winreg` and others are refused, and so are imports from namespaces such as `System.Diagnostics`, `System.Net`, `System.Reflection` and `System.Threading`.
-- **The script policy (ADR-036)** applies to every script your assistant sends (not to RIFT's own typed tools and presets). Before compiling, the add-in refuses Revit events, `PostCommand`, updaters, external events, opening, creating or copying documents, .NET reflection and interpreter internals (`PolicyError`, nothing run). At run time `System` is a narrow façade (value types, maths, dates, collections, LINQ, text, regular expressions, cultures), `open()` is gone, standard-library modules are copies of their public names, and `getattr` applies the same rules to names built from strings. Between runs a sentinel stops any Python code a script left behind.
+- **The script policy (ADR-036)** applies to every script your assistant sends in Heimdall, or without a mode (not to RIFT's own typed tools and presets, and not to assistant scripts in Loki). Before compiling, the add-in refuses Revit events, `PostCommand`, updaters, external events, opening, creating or copying documents, .NET reflection and interpreter internals (`PolicyError`, nothing run). At run time `System` is a narrow façade (value types, maths, dates, collections, LINQ, text, regular expressions, cultures), `open()` is gone, standard-library modules are copies of their public names, and `getattr` applies the same rules to names built from strings. Between runs a sentinel stops any Python code a script left behind.
 - **The timeout** relies on a trace hook. The engine checks that the hook fires when Revit starts and again before each run; otherwise the run is refused with `TIMEOUT_UNAVAILABLE`.
 - **Bare and broad `except` clauses** are narrowed through the syntax tree, so a script cannot swallow the timeout.
 - **Output** is bounded: stdout and stderr are capped at 1 MiB each.
@@ -388,13 +388,12 @@ The benchmark's action list (section (e)) schedules all P1 items before v1.0.0. 
 | Key | Default | Meaning |
 |---|---|---|
 | `activity_card` | `true` | Show the activity card in Revit |
-| `sandbox_markers` | `["SANDBOX", "JETABLE", "_INJ_", "TESTRUN", "COPIE", "COPY", "SCRATCH"]` | File-name markers of a SANDBOX copy. A list here **replaces** the defaults. |
-| `reference_names` | `[]` | File names (with or without extension) of reference documents: writable only with `allow_reference: true` and Keep/Discard |
+| `sandbox_markers` | `["SANDBOX", "JETABLE", "_INJ_", "TESTRUN", "COPIE", "COPY", "SCRATCH"]` | File-name markers of a SANDBOX copy. A list here **replaces** the defaults. Since ADR-037 they only classify the document (`get_context`, and `selftest`, which writes on a SANDBOX copy only); they no longer decide where writes go. |
+| `reference_names` | `[]` | File names (with or without extension) of reference documents. Classification only since ADR-037: a reference document is changed like any other. |
 | `start_timeout_s` | `30` | How long Revit has to start a job before `REVIT_BUSY` (clamped to 5–300) |
 | `developer` | `false` | Shows the developer-only **Probe Python** ribbon button |
 | `agent_patterns` | `RvtMcp*`, `revit_mcp*`, `RevitMCP*`, `*mcp-server-for-revit*` | Assembly name patterns of other assistant add-ins (ADR-019); matched case-insensitively, `*` and `?` as wildcards |
 | `coexist_with_other_agents` | `false` | Keep changes even while another assistant add-in is loaded (otherwise `AGENT_CONFLICT`; dry runs always work) |
-| `session_prompt` | `true` | Ask in Revit, at the start of each assistant session, where (SANDBOX copies or the active project) and how (full auto or supervised) the assistant may change the model (ADR-033). `false`: SANDBOX copies only, policy as requested |
 
 Example:
 
@@ -428,7 +427,7 @@ Example:
 | `serve` | Runs the MCP server over stdio (what your MCP client launches) |
 | `install claude [--scope user\|local\|project] [--print]` | Registers the server through `claude mcp add` (scope `user` by default) and prints the `mcpServers` block for other clients. It never writes a file itself. |
 | `doctor` | Lists the Revit instances found (pid, pipe, versions, generation, health), why any are ignored, which one would be used, and whether the `claude` CLI is on the PATH. Exits 1 when there is no usable target. |
-| `selftest [--write] [--keep] [--pid N]` | Acceptance checks against the open Revit, as a JSON report. Pure reads on any document. The read-guard and timeout checks, and with `--write` the dry runs of the write tools, run on a SANDBOX copy only. `--keep` keeps one change, to check its single undo entry. Exits 1 on any failure. |
+| `selftest [--write] [--keep] [--pid N]` | Acceptance checks against the open Revit, as a JSON report. Pure reads on any document, and a check that a change without a working mode is refused (`policy_refuses_without_mode`). The selftest keeps its own rule: the read-guard and timeout checks, and with `--write` the dry runs of the write tools (in Heimdall), run on a SANDBOX copy only. `--keep` keeps one change, to check its single undo entry. Exits 1 on any failure. |
 | `tools [--format md\|json] [--check\|--write]` | The tool catalogue (this README's table and `docs/pamphlet/tools.json`) |
 | `permissions [--format claude] [--check\|--write]` | The Claude Code permission rules (`docs/pamphlet/permissions.claude.json`) |
 | `schemas [--check\|--write]` | The input schemas as the server advertises them (`docs/pamphlet/schemas.json`) |
@@ -452,11 +451,13 @@ Start with `rift-mcp doctor`. Every failed call returns `{"ok": false, "error": 
 | `UNAUTHORIZED` | The signature was refused (wrong secret, clock outside ±120 s, replayed nonce) | Restart the MCP server. After ten failures the add-in rotates its secret, and the client re-reads it once. |
 | `PROTOCOL_MISMATCH` | Server and add-in speak different major protocol versions | Rebuild both from the same commit |
 | `REVIT_BUSY` | Revit did not start the job within `start_timeout_s`; the message names the modal dialog when there is one | Close the dialog and call again. The cancelled job never runs later. |
-| `SESSION_PENDING` | The session window in Revit has not been answered yet (ADR-033) | Answer it in Revit (or open it again from **status**, `change session`), then call again |
+| `MODE_REQUIRED` | No working mode is chosen yet; reads work, changes, saves, closes and syncs do not (ADR-037) | The assistant asks you, in the chat, Heimdall or Loki, and calls `choose_mode` with your answer |
+| `DRY_RUN_FIRST` | Heimdall: a change was asked with `dry_run: false` without the same dry run in the last 30 minutes | Dry-run the call, read the receipt, then call again with the same arguments |
+| `CONFIRM_IN_CHAT` | Heimdall: the call deletes, closes or synchronises, and the client cannot show a form | The assistant asks you in the chat and, only on your yes, calls `confirm_change` with the token, then the call again |
+| `USER_DECLINED` | You declined the agreement form of a Heimdall call | Nothing was done. Ask again only if you change your mind. |
 | `NO_DOCUMENT` | No active document | Open one |
 | `DOCUMENT_MISMATCH` | `expected_document` is not the active document | Activate the intended document, or fix the path or title |
 | `EXPECTED_DOCUMENT_REQUIRED` | A write was sent without `expected_document` | Pass the path or title from `get_context` |
-| `SANDBOX_REQUIRED` | The active file is not a SANDBOX copy and is not an allowed reference | Save a copy whose name contains a marker (for example `MyTemplate_SANDBOX.rte`) and activate it |
 | `LINT_ERROR` | The server lint found an error; nothing was sent | Fix the line given in `details` |
 | `WRITE_IN_QUERY` | A read tried to write; everything was rolled back | Use `run_modify` (dry run first) for changes |
 | `READ_ONLY_MODE` | `run_query` was called with a mode other than `query` | Use `run_modify` |
@@ -507,7 +508,7 @@ The direction is set by ADR-026: one server that combines a typed, annotated too
    - rewrite the server instructions and the `change` prompt for the typed library;
    - add enums and parameter descriptions on the M1/M2 tools;
    - ~~make `list_view_templates` return the controlled parameter names~~ (done 2026-10-23);
-   - ~~fill the template-domain gaps: visibility/graphics by category, template from a view, removing a filter from a view, schedulable fields and schedule formatting, loading and replacing families~~ (nine typed tools, exercised in Revit on 2026-10-23); removing a parameter binding and unloading families delete and are still open;
+   - ~~fill the template-domain gaps: visibility/graphics by category, template from a view, removing a filter from a view, schedulable fields and schedule formatting, loading and replacing families~~ (nine typed tools, exercised in Revit on 2026-10-23); removing a parameter binding and unloading families followed (agreed in the chat in Heimdall, ADR-037);
    - add pipe read timeouts and a rotation rate limit;
    - rediscover within the same call on `TARGET_LOST`.
 3. **M4:**
@@ -528,7 +529,7 @@ The direction is set by ADR-026: one server that combines a typed, annotated too
 | `addin/src/Rift.Addin` | Bootstrap named in the manifest; creates the isolated load context |
 | `addin/src/Rift.Core` | Protocol, pipe, HMAC, discovery, lease, jobs, policy, journal, sanitiser (no Revit reference) |
 | `addin/src/Rift.Scripting` | IronPython engine, guards for imports and `except`, run paths, audit presets, typed tool scripts (`Tools/*.py`) |
-| `addin/src/Rift.Revit` | Dispatcher, read and write guards, Keep/Discard dialog, ribbon |
+| `addin/src/Rift.Revit` | Dispatcher, read and write guards, Keep/Discard dialog (explicit `policy: ask` only), ribbon |
 | `addin/src/Rift.Ui` | Theme and activity card in WPF built in code, without the Revit API (testable without Revit) |
 | `addin/tests/` | xUnit tests (`Rift.Tests`, no Revit) and `Rift.PipeHost`, the real listener with a fake dispatcher, used by the integration tests |
 | `shared/schemas/` | Pipe transport specification and shared HMAC test vectors |

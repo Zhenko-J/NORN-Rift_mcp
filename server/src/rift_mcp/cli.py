@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="ask",
         choices=("ask", "session"),
         help="ask: scripts and writes asked in Claude Code; session: nothing asked in Claude "
-        "Code, the session window in Revit governs changes",
+        "Code, the working mode chosen in the chat governs changes",
     )
 
     listings: dict[str, argparse.ArgumentParser] = {}
@@ -90,7 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="ask",
         choices=("ask", "session"),
         help="ask (default): reads allowed, scripts and writes asked first; session: every RIFT "
-        "tool allowed, changes governed by the session window in Revit (ADR-033)",
+        "tool allowed, changes governed by the working mode chosen in the chat (ADR-037)",
     )
 
     sub.add_parser("doctor", help="list the Revit instances seen and the one that would be used")

@@ -2,10 +2,12 @@
 """``rift-mcp selftest``: the acceptance checks of M1-M3 against the Revit that is open.
 
 Every check goes through the same functions as the MCP tools. By default only reads run (plus a
-query that tries to write, which the read guard must roll back). With ``--write`` and a SANDBOX
-copy active, write tools run as **dry runs** only (nothing is kept): the guard, the policy and
-the receipt are exercised without changing the model. With ``--keep`` one change is kept and
-then reported, so that its single undo entry can be checked in Revit by hand.
+query that tries to write, which the read guard must roll back) and a change sent without a
+working mode, which the add-in must refuse with ``MODE_REQUIRED`` (ADR-037). With ``--write`` and
+a SANDBOX copy active, write tools run as **dry runs** only in the Heimdall mode (nothing is
+kept): the guard, the policy and the receipt are exercised without changing the model. With
+``--keep`` one change is dry-run then kept (Heimdall's rule), so that its single undo entry can be
+checked in Revit by hand. The selftest keeps its own rule: it never writes outside a SANDBOX copy.
 
 On a document that is not a SANDBOX copy (a reference template, a client project), only pure
 reads run: the read-guard check (a transaction rolled back) and the timeout check (two seconds of
@@ -23,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .errors import RiftError
+from .mode import HEIMDALL, ModeState
 from .tools import audit as _audit
 from .tools import run_modify as _run_modify
 from .tools import run_query as _run_query
@@ -225,20 +228,24 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
     doc_class = (report.document or {}).get("class")
     title = (report.document or {}).get("title") or ""
 
-    async def write_refused_outside_sandbox() -> str:
-        if doc_class == "sandbox":
-            raise _Skip("the active document is a SANDBOX copy")
+    async def write_refused_without_mode() -> str:
+        # ADR-037: a client that declares no working mode reads only; refused before compiling.
+        if getattr(client, "modes", None) is not None:
+            raise _Skip("this client declares a working mode")
         try:
             await _run_modify.run_modify(
                 client,
                 _run_modify.RunModifyInput(script="result = 1\n", expected_document=title),
             )
         except RiftError as exc:
-            assert exc.code in ("SANDBOX_REQUIRED",), exc.code
-            return "SANDBOX_REQUIRED before anything ran"
-        raise AssertionError("a write on a non-SANDBOX document was not refused")
+            assert exc.code in ("MODE_REQUIRED",), exc.code
+            return "MODE_REQUIRED before anything ran"
+        raise AssertionError("a change without a working mode was not refused")
 
-    await _run(report, "policy_refuses_outside_sandbox", write_refused_outside_sandbox)
+    await _run(report, "policy_refuses_without_mode", write_refused_without_mode)
+    if (write or keep) and doc_class == "sandbox" and hasattr(client, "modes"):
+        # The write checks below run in Heimdall: dry runs, and a kept change after its dry run.
+        client.modes = ModeState(mode=HEIMDALL, chosen_by="selftest")
 
     async def dry_run(tool: str, args: dict[str, Any], expect: str) -> str:
         if not write:
@@ -273,12 +280,9 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
             raise _Skip("pass --keep to keep one change (one undo entry to check in Revit)")
         if doc_class != "sandbox":
             raise _Skip("writes are tested on a SANDBOX copy only")
-        out = await _typed.call_typed(
-            client,
-            "create_material",
-            True,
-            {"name": f"RIFT selftest kept {stamp}", "expected_document": title, "dry_run": False},
-        )
+        args = {"name": f"RIFT selftest kept {stamp}", "expected_document": title}
+        await _typed.call_typed(client, "create_material", True, {**args, "dry_run": True})
+        out = await _typed.call_typed(client, "create_material", True, {**args, "dry_run": False})
         assert out["outcome"] == "committed", out["outcome"]
         return f"committed: undo entry 'Agent: create_material', history {out['history_id']}"
 

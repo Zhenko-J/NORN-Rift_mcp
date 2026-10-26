@@ -62,11 +62,11 @@ Running `setup.ps1` again is safe: it rebuilds, reinstalls and registers again.
 
    It lists the Revit instances it found and which one the server will use.
 
-4. In Claude Code, ask: *"Use rift: get_context"*. The answer names the active document, its class (`sandbox`, `reference`, `unsaved` or `unmarked`) and the write policy that applies. A small card appears in the corner of Revit for each call.
+4. In Claude Code, ask: *"Use rift: get_context"*. The answer names the active document, its class (`sandbox`, `reference`, `unsaved` or `unmarked`, for information only) and the working mode of the session (none until you choose one). A small card appears in the corner of Revit for each call.
 
 ## 4. Recommended settings
 
-**Permission rules.** By default your client decides when to ask before a tool runs. RIFT ships a generated list that lets the 31 read tools run freely and asks before each of the 30 others (scripts, writes, history, job control). Merge it into your Claude Code settings:
+**Permission rules.** By default your client decides when to ask before a tool runs. RIFT ships a generated list that lets the 35 read tools run freely and asks before each of the 58 others (scripts, writes, history, job control). Merge it into your Claude Code settings:
 
 ```powershell
 uv run --directory server rift-mcp permissions --install
@@ -74,15 +74,15 @@ uv run --directory server rift-mcp permissions --install
 
 `--install` adds RIFT's rules to `~/.claude/settings.json` (`--scope project` or `--scope local` for `.claude/settings.json` or `.claude/settings.local.json` in the current folder), moves a RIFT rule that sits in the wrong list, keeps every other rule, and writes a backup of the file first. `setup.ps1 -WithPermissions` does the same during installation. `rift-mcp doctor` reports, under `permissions`, whether scripts and writes ask first.
 
-**Or decide once per session, in Revit.** At the start of each assistant session RIFT asks you in Revit where the assistant may change the model (SANDBOX copies only, or the active project) and how (supervised: Keep/Discard in Revit before a change is kept; full auto). If that is the confirmation you want, let Claude Code stop asking for each RIFT tool:
+**Or decide once per session, in the chat.** Before the first change of each session the assistant asks you which working mode you want: **Heimdall** (almost full auto: every change is dry-run first, then kept; RIFT asks you before deleting, closing or synchronising) or **Loki** (minimum guards: changes kept at once, nothing asked, assistant scripts trusted; only on a model you can restore). Nothing is asked in Revit. If that is the confirmation you want, let Claude Code stop asking for each RIFT tool:
 
 ```powershell
 uv run --directory server rift-mcp permissions --install --profile session
 ```
 
-(`setup.ps1 -WithPermissions -PermissionProfile session` during installation; `--profile ask` to go back.) `doctor` then reports the profile `session`. Turning the question off (`"session_prompt": false` in `config.json`) brings back the SANDBOX-only rule. The rules alone: `rift-mcp permissions --format claude` or [`docs/pamphlet/permissions.claude.json`](docs/pamphlet/permissions.claude.json).
+(`setup.ps1 -WithPermissions -PermissionProfile session` during installation; `--profile ask` to go back.) `doctor` then reports the profile `session`. The rules alone: `rift-mcp permissions --format claude` or [`docs/pamphlet/permissions.claude.json`](docs/pamphlet/permissions.claude.json).
 
-**Work on a SANDBOX copy.** RIFT refuses every write unless the active file name contains a SANDBOX marker as a separate word (by default `SANDBOX`, `JETABLE`, `_INJ_`, `TESTRUN`, `COPIE`, `COPY` or `SCRATCH`; see `sandbox_markers` in the [README, Configuration](README.md#configuration)). Save a copy of your model or template as, for example, `MyTemplate_SANDBOX.rte` and work in that copy. Even there, every write is a dry run unless the assistant asks to keep it, and a kept change is one undo entry named `Agent: <title>`.
+**Where the assistant works.** In both modes the assistant works in the document shown in Revit, whatever its file name; every write names that document (`expected_document`). If you want it to work on a copy, ask it for a SANDBOX copy (a file name containing a marker such as `SANDBOX` as a separate word; see `sandbox_markers` in the [README, Configuration](README.md#configuration)). A kept change is one undo entry named `Agent: <title>`.
 
 **The pause.** The large **server on** button in the RIFT panel pauses RIFT at once: every call is refused with `PAUSED` until you click again. Use it whenever you want the assistant out of your model.
 
@@ -90,12 +90,12 @@ uv run --directory server rift-mcp permissions --install --profile session
 
 Ask your assistant, for example:
 
-- "With RIFT, tell me which document is active, its class and its write policy."
+- "With RIFT, tell me which document is active and which working mode is set." (Before the first change the assistant asks you: Heimdall or Loki.)
 - "List the view templates and the views that use each one."
 - "Run the RIFT model audit prompt." (In Claude Code, MCP prompts are slash commands such as `/mcp__rift__model_audit`.)
 - "Duplicate the view template *Floor Plan 1:100* as *Floor Plan 1:100 - draft*. Dry run first and show me the receipt, then keep it."
 
-To check the whole installation, run `uv run --directory server rift-mcp selftest`. It only reads, unless the active document is a SANDBOX copy and you add `--write` (write tools as dry runs).
+To check the whole installation, run `uv run --directory server rift-mcp selftest`. It only reads (and checks that a change without a working mode is refused), unless the active document is a SANDBOX copy and you add `--write` (write tools as dry runs). The selftest keeps this SANDBOX-only rule of its own.
 
 ## 6. Update
 
@@ -145,9 +145,9 @@ uv run --directory server rift-mcp install claude
 | `TARGET_LOST` once after restarting Revit | the server remembered the previous Revit | ask again: the second call finds the new instance |
 | `LEASE_HELD` | another assistant session holds RIFT | wait about a minute, or close the other session |
 | `PAUSED` | you paused RIFT in Revit | click the button again in the RIFT panel |
-| `SESSION_PENDING` | the session window in Revit is not answered yet | answer it (or **status** → `change session`), then ask again |
+| `MODE_REQUIRED` | no working mode is chosen yet | tell the assistant Heimdall or Loki; it calls `choose_mode` with your answer |
+| `CONFIRM_IN_CHAT` | Heimdall: the assistant wants to delete, close or synchronise | answer yes or no in the chat; the assistant goes on only on your yes |
 | `AGENT_CONFLICT` | another assistant add-in is loaded in Revit; RIFT does not keep changes while it is | unload it, or set `"coexist_with_other_agents": true` in `%LOCALAPPDATA%\rift\config.json` and restart Revit |
-| `SANDBOX_REQUIRED` | a write on a file that is not a SANDBOX copy | save a SANDBOX copy and make it the active document |
 | `REVIT_BUSY` | a Revit dialog is open | close the dialog and ask again |
 
 More codes and their meaning: [README, Troubleshooting](README.md#troubleshooting). Security model and known limitations: [SECURITY.md](SECURITY.md) and [README](README.md#security-status-and-known-limitations).

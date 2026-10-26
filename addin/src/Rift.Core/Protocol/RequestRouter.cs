@@ -41,6 +41,27 @@ public sealed class RequestRouter : IRequestHandler
     private readonly TimeSpan _defaultTimeout;
     private readonly LeaseManager? _lease;
     private readonly PauseGate? _pause;
+    private readonly object _modeGate = new();
+    private string? _modeClient;
+    private string? _mode;
+
+    /// <summary>
+    /// ADR-037: raised when an admitted client declares a working mode it had not declared before (client name, mode);
+    /// the host logs it and shows it on the activity card. Never raised for a request without a mode.
+    /// </summary>
+    public event Action<string, string>? ModeDeclared;
+
+    /// <summary>The working mode the last admitted client declared, or null (no client, or no mode yet).</summary>
+    public string? CurrentMode
+    {
+        get
+        {
+            lock (_modeGate)
+            {
+                return _mode;
+            }
+        }
+    }
 
     /// <param name="lease">When given, every op other than <c>lease</c> is admitted by the lease (ADR-004): renewed for its holder,
     /// refused with <c>LEASE_HELD</c> for any other client while the lease is live.</param>
@@ -89,6 +110,26 @@ public sealed class RequestRouter : IRequestHandler
             return tool.Length <= 64 ? tool : tool[..64];
         }
         return request.Op;
+    }
+
+    private void NoteMode(RequestEnvelope request)
+    {
+        string? client = ClientString(request, "session_id");
+        string? mode = Control.WorkMode.Of(request);
+        bool declared;
+        lock (_modeGate)
+        {
+            declared = mode is not null && (!string.Equals(client, _modeClient, StringComparison.Ordinal) || !string.Equals(mode, _mode, StringComparison.Ordinal));
+            if (!string.Equals(client, _modeClient, StringComparison.Ordinal) || mode is not null)
+            {
+                _modeClient = client;
+                _mode = mode;
+            }
+        }
+        if (declared)
+        {
+            ModeDeclared?.Invoke(ClientString(request, "name") ?? "assistant", mode!);
+        }
     }
 
     private static string? ClientString(RequestEnvelope request, string name) =>
@@ -178,6 +219,7 @@ public sealed class RequestRouter : IRequestHandler
                 return ResponseEnvelope.Refuse(request.Id, ErrorCodes.LeaseHeld, "held by " + (admitted.Holder?.Name ?? "another client"), details,
                     SafeTarget(), sw.ElapsedMilliseconds);
             }
+            NoteMode(request);
         }
         try
         {

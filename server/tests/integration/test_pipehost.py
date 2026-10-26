@@ -25,6 +25,7 @@ import pytest
 from rift_mcp.client import RevitClient
 from rift_mcp.discovery import Instance, list_instances, live_instances, read_secret
 from rift_mcp.errors import RiftError
+from rift_mcp.mode import HEIMDALL, ModeState
 from rift_mcp.transport import frames, pipe, signing
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -69,9 +70,13 @@ def _target(host: dict[str, Any]) -> Instance:
     return found[0]
 
 
-def _client(host: dict[str, Any], name: str) -> RevitClient:
+def _client(host: dict[str, Any], name: str, mode: str | None = HEIMDALL) -> RevitClient:
     inst = _target(host)
-    return RevitClient(inst, read_secret(inst), client_name=name)
+    client = RevitClient(inst, read_secret(inst), client_name=name)
+    if mode is not None:
+        # ADR-037: the working mode travels with every request; Heimdall's guards run on call().
+        client.modes = ModeState(mode=mode, chosen_by="test")
+    return client
 
 
 def _exchange(name: str, header: bytes, body: bytes) -> tuple[frames.ResponseHeader, bytes]:
@@ -336,10 +341,20 @@ async def test_run_modify_end_to_end_dry_run_then_committed_then_history(
     assert dry["changes"]["modified"] == 2
     assert dry["changes"]["by_category"]["Views"]["modified"] == 2
 
+    # ADR-037, Heimdall: a change is kept only after the same dry run (title t2 was never dry-run).
+    with pytest.raises(RiftError) as first:
+        await rm.run_modify(
+            client,
+            rm.RunModifyInput(
+                script=script, expected_document="FAKE_SANDBOX", title="t2", dry_run=False
+            ),
+        )
+    assert first.value.code == "DRY_RUN_FIRST"
+
     kept = await rm.run_modify(
         client,
         rm.RunModifyInput(
-            script=script, expected_document="FAKE_SANDBOX", title="t2", dry_run=False
+            script=script, expected_document="FAKE_SANDBOX", title="t1", dry_run=False
         ),
     )
     assert kept["outcome"] == "committed"
@@ -350,6 +365,19 @@ async def test_run_modify_end_to_end_dry_run_then_committed_then_history(
     listed = await history.get_change_records(client, 10)
     assert [r["history_id"] for r in listed["records"]] == [kept["history_id"], dry["history_id"]]
     assert listed["records"][0]["reason_given"] == "user asked for it"
+
+
+async def test_without_a_working_mode_a_change_is_refused_end_to_end(
+    host: dict[str, Any],
+) -> None:
+    from rift_mcp.tools import run_modify as rm
+
+    client = _client(host, "pytest-a", mode=None)
+    with pytest.raises(RiftError) as refused:
+        await rm.run_modify(
+            client, rm.RunModifyInput(script="result = 1\n", expected_document="FAKE_SANDBOX")
+        )
+    assert refused.value.code == "MODE_REQUIRED"
 
 
 def test_cancel_job_end_to_end_rolls_back_a_running_modify(host: dict[str, Any]) -> None:

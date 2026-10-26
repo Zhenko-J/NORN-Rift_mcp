@@ -49,10 +49,9 @@ public sealed record CardContent(PastilleState State, string Label, string Aside
         return new CardContent(PastilleState.Paused, "server", "paused by you at " + at + " · every call is refused until you resume", null, null);
     }
 
-    /// <summary>A session started (choice null: the question waits in Revit) or the user answered it.</summary>
-    public static CardContent Session(SessionChoice? choice) => choice is null
-        ? new CardContent(PastilleState.Paused, "session", "answer the session window · changes wait until you do", null, null)
-        : new CardContent(PastilleState.Done, "session", "session: " + choice.Text(), null, null);
+    /// <summary>ADR-037: the working mode the user chose in the chat, as the client declared it.</summary>
+    public static CardContent Mode(string client, string mode) =>
+        new(PastilleState.Done, "mode", WorkMode.Label(mode) + " · " + client, null, null);
 
     /// <summary>The assistant proposed a baked command: it waits in the inbox (ADR-034).</summary>
     public static CardContent Inbox(string name) =>

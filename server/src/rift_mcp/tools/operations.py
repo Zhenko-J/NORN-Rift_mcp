@@ -3,8 +3,8 @@
 cycle (``op: tool`` names ``export.*`` and ``document.*``), plus ``launch_revit``, served here.
 
 Exports write files into a folder the user chose and never change the model. Saving, closing and
-synchronising are always confirmed by the user in Revit, whatever the session mode and the
-client's permission rules (ADR-033 §3): "no" answers ``USER_DECLINED``.
+synchronising need a working mode and show nothing in Revit (ADR-037): in Heimdall the server asks
+the user before closing or synchronising (:mod:`rift_mcp.mode`), in Loki nobody is asked.
 """
 
 from __future__ import annotations
@@ -127,8 +127,8 @@ OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
             ("name", str, REQUIRED, "name of an accepted command"),
             ("inputs", dict[str, Any] | None, None, "the command's inputs"),
             ("dry_run", bool, True, "modify commands: roll back and return the receipt"),
-            ("policy", Literal["auto", "ask"], "auto", "ask: Keep/Discard in Revit"),
-            ("allow_reference", bool, False, "allow a reference document (then Keep/Discard)"),
+            ("policy", Literal["auto", "ask"], "auto", "ask: Keep/Discard in Revit (never needed)"),
+            ("allow_reference", bool, False, "no effect since ADR-037 (kept for older clients)"),
         ],
         120,
     ),
@@ -278,7 +278,7 @@ def launch_revit(
         "version": year,
         "pid": pid,
         "note": "Revit starts in a minute or so; call get_context or list_targets once the "
-        "RIFT add-in is loaded (answer its session window in Revit)",
+        "RIFT add-in is loaded",
     }
 
 

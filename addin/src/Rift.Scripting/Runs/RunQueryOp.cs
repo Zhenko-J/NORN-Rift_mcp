@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 
+using Rift.Core.Control;
 using Rift.Core.Json;
 using Rift.Core.Journal;
 using Rift.Core.Logging;
@@ -77,10 +78,17 @@ public sealed class RunQueryOp : IOperationHandler
         JsonNode inputs = RunArgs.Inputs(request);
         if (mode == RunArgs.Modify)
         {
-            return RunModify(request, "run", language, script, RunArgs.Title(request, "modify"), timeout, inputs, null, ScriptTrust.Agent, progress, cancellation);
+            return RunModify(request, "run", language, script, RunArgs.Title(request, "modify"), timeout, inputs, null, AgentTrust(request), progress, cancellation);
         }
-        return Run(request, "run", mode, language, script, RunArgs.Title(request), timeout, inputs, null, ScriptTrust.Agent, progress, cancellation);
+        return Run(request, "run", mode, language, script, RunArgs.Title(request), timeout, inputs, null, AgentTrust(request), progress, cancellation);
     }
+
+    /// <summary>
+    /// ADR-037 §4: in the Loki mode an assistant script is trusted like RIFT's own scripts (the script policy of ADR-036 is
+    /// not applied); in Heimdall, or without a mode, it is an assistant script.
+    /// </summary>
+    internal static ScriptTrust AgentTrust(RequestEnvelope request) =>
+        WorkMode.Of(request) == WorkMode.Loki ? ScriptTrust.Shipped : ScriptTrust.Agent;
 
     /// <summary>
     /// Runs a fixed script shipped with the add-in (an audit preset, ADR-024) through exactly the same path as
@@ -198,13 +206,10 @@ public sealed class RunQueryOp : IOperationHandler
                 new JsonObject { ["other_agents"] = new JsonArray(coexistence.OtherAgents.Select(a => (JsonNode?)JsonValue.Create(a)).ToArray()) },
                 refused: true);
         }
-        PolicyDecision policy = WritePolicy.Decide(target.DocumentClass, requested, allowReference, target.Session);
+        string? workMode = WorkMode.Of(request);
+        PolicyDecision policy = WritePolicy.Decide(requested, workMode);
         if (policy.Refused)
         {
-            if (policy.RefusalCode == ErrorCodes.SessionPending)
-            {
-                target.Session?.OnPending?.Invoke();
-            }
             throw new OperationException(policy.RefusalCode!, WritePolicy.RefusalMessage(policy),
                 new JsonObject { ["document_class"] = target.DocumentClass, ["reason"] = policy.Reason, ["policy_requested"] = requested }, refused: true);
         }
@@ -218,14 +223,7 @@ public sealed class RunQueryOp : IOperationHandler
         JsonObject result = Head(runId, RunArgs.Modify, language, title, target);
         result["policy_applied"] = policy.Applied;
         result["policy_requested"] = requested;
-        if (policy.Reason is not null)
-        {
-            result["policy_reason"] = policy.Reason;
-        }
-        if (target.Session is { Text: not null } session)
-        {
-            result["session"] = session.Text;
-        }
+        result["mode"] = workMode;
         result["dry_run"] = dryRun;
         result["history_id"] = runId;
 

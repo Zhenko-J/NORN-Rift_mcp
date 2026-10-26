@@ -1,11 +1,11 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""``run_modify``: an IronPython script that changes the model, guarded (M2, ADR-009).
+"""``run_modify``: an IronPython script that changes the model, guarded (M2, ADR-037).
 
 The server refuses without sending anything when ``expected_document`` is missing
 (``EXPECTED_DOCUMENT_REQUIRED``) or when the lint finds an error (``LINT_ERROR``). Then
-``op: compile`` and ``op: run`` with ``mode: modify``. The add-in applies the document policy
-(``SANDBOX_REQUIRED`` outside a SANDBOX copy, Keep/Discard in Revit on an unsaved or allowed
-reference document), runs under a transaction group named ``Agent: <title>`` and keeps it
+``op: compile`` and ``op: run`` with ``mode: modify``. The add-in applies the working mode
+(``MODE_REQUIRED`` without one; in Heimdall the server keeps a change only after its dry run),
+runs under a transaction group named ``Agent: <title>`` and keeps it
 (one undo entry) only when the run succeeded, is not a dry run — the default — and the policy
 allows it. Every answer carries the change receipt and a ``history_id``.
 
@@ -51,7 +51,7 @@ def missing_document() -> dict[str, Any]:
         "ok": False,
         "error": RiftError(
             "EXPECTED_DOCUMENT_REQUIRED",
-            "run_modify needs expected_document: the path or title of the SANDBOX copy to change "
+            "run_modify needs expected_document: the path or title of the document to change "
             "(get_context gives it)",
         ).to_dict(),
     }

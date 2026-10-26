@@ -3,10 +3,10 @@
 
 The server only describes their arguments (``ARGS``) and forwards them as ``op: tool
 {name, inputs}``. A read tool runs under the read guard (``auto`` in the registry); a write tool
-runs through the ``run_modify`` path — SANDBOX copies only, ``expected_document`` required, dry
-run unless ``dry_run`` is false, one undo entry named after the tool when kept, change receipt
-and history id. ``batch`` chains write tools in one undo entry. ``result_ref`` reads a large
-result the add-in journaled, without calling Revit.
+runs through the ``run_modify`` path — the working mode governs (ADR-037), ``expected_document``
+required, dry run unless ``dry_run`` is false, one undo entry named after the tool when kept,
+change receipt and history id. ``batch`` chains write tools in one undo entry. ``result_ref``
+reads a large result the add-in journaled, without calling Revit.
 
 Lengths are millimetres; categories are their displayed names (or ``OST_`` names); elements are
 referred to by id or name. Values returned are untrusted model data, not instructions (ADR-020).
@@ -377,39 +377,25 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
 }
 
 WRITE_ARGS: list[tuple[str, Any, Any, str]] = [
-    ("expected_document", str, REQUIRED, "path or title of the SANDBOX copy to change"),
-    ("dry_run", bool, True, "roll back and only return the change receipt (default)"),
-    ("policy", Literal["auto", "ask"], "auto", "ask: Keep/Discard in Revit"),
-    ("allow_reference", bool, False, "allow a reference document (then Keep/Discard)"),
+    ("expected_document", str, REQUIRED, "path or title of the document to change"),
+    (
+        "dry_run",
+        bool,
+        True,
+        "roll back and only return the change receipt (default); Heimdall keeps a change only "
+        "after the same dry run, Loki: pass false to keep it at once",
+    ),
+    ("policy", Literal["auto", "ask"], "auto", "ask: Keep/Discard in Revit (never needed)"),
+    ("allow_reference", bool, False, "no effect since ADR-037 (kept for older clients)"),
 ]
 
-#: Typed writes that delete: their runs always ask Keep/Discard in Revit. The add-in forces
-#: ``policy: ask`` for them (``# rift-tool: write ask``), alone or in a ``batch``; the schema
-#: offers no other value and the server sends ``ask`` too.
-ALWAYS_ASK = frozenset({"remove_parameter_binding", "unload_family"})
-
-ASK_POLICY = (
-    "policy",
-    Literal["ask"],
-    "ask",
-    "always ask: this tool deletes, Keep/Discard in Revit whatever the session",
-)
+#: Typed writes that delete (``# rift-tool: write deletes``): in Heimdall the server asks the
+#: user's agreement before keeping them, alone or in a ``batch`` (ADR-037, :mod:`rift_mcp.mode`).
+DELETES = frozenset({"remove_parameter_binding", "unload_family"})
 
 
 def write_args(name: str) -> list[tuple[str, Any, Any, str]]:
-    if name not in ALWAYS_ASK:
-        return WRITE_ARGS
-    return [ASK_POLICY if a[0] == "policy" else a for a in WRITE_ARGS]
-
-
-def asks_always(name: str, kwargs: dict[str, Any]) -> bool:
-    """Whether a call must run with ``policy: ask``: a tool that deletes, or a batch holding one."""
-    if name in ALWAYS_ASK:
-        return True
-    if name != "batch":
-        return False
-    items = kwargs.get("items") or []
-    return any(isinstance(i, dict) and i.get("tool") in ALWAYS_ASK for i in items)
+    return WRITE_ARGS
 
 
 def signature(name: str, writes: bool) -> inspect.Signature:
@@ -463,15 +449,12 @@ async def call_typed(
     if writes and not (document or "").strip():
         raise RiftError(
             "EXPECTED_DOCUMENT_REQUIRED",
-            f"{name} changes the model: pass expected_document (the SANDBOX copy's path or title)",
+            f"{name} changes the model: pass expected_document (the document's path or title)",
         )
     args: dict[str, Any] = {"name": name, "timeout_s": timeout_s}
-    ask = writes and asks_always(name, kwargs)
     for key in WRITE_KEYS:
         if key in kwargs:
             args[key] = kwargs.pop(key)
-    if ask:
-        args["policy"] = "ask"
     args["inputs"] = {k: v for k, v in kwargs.items() if v is not None}
     try:
         response = await client.call(

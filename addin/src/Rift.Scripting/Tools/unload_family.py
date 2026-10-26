@@ -1,8 +1,9 @@
-# rift-tool: write ask
+# rift-tool: write deletes
 # Unload a family. Revit has no unload: the family is deleted with its types, every placed instance and what Revit deletes
 # with them (tags, hosted elements); load_family brings the family back, not its placements. In-place and system families
 # are refused. With expected_instances, nothing is done unless the family has exactly that many placed instances. The
-# counts come back in the receipt before anything is kept (dry run by default, Keep/Discard in Revit always).
+# counts come back in the receipt before anything is kept (dry run by default; in Heimdall the server asks the user's
+# agreement in the chat before keeping, ADR-037).
 # inputs: family (id or name), category (to disambiguate a name), expected_instances
 families = list(collect(Family))
 if arg("category"):

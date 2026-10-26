@@ -27,9 +27,8 @@ SCOPES = ("user", "project", "local")
 MUST_ASK = ("run_query", "run_modify", "batch")
 
 #: ``ask``: reads allowed, scripts and writes asked in Claude Code (the default).
-#: ``session``: every RIFT tool allowed in Claude Code; changes are governed by the session the
-#: user chooses in Revit at the start of each assistant session (ADR-033: sandbox or active
-#: project, full auto or supervised with Keep/Discard in Revit).
+#: ``session``: every RIFT tool allowed in Claude Code; changes are governed by the working mode
+#: the user chooses in the chat at the start of each session (ADR-037: Heimdall or Loki).
 PROFILES = ("ask", "session")
 
 
@@ -193,8 +192,8 @@ def audit(paths: list[Path]) -> dict[str, Any]:
     elif session:
         profile = "session"
         hint = (
-            "RIFT's tools run without a Claude Code prompt: changes are governed by the session "
-            "window in Revit (keep session_prompt on in config.json). To be asked in Claude Code "
+            "RIFT's tools run without a Claude Code prompt: changes are governed by the working "
+            "mode chosen in the chat (Heimdall or Loki). To be asked in Claude Code "
             "again: rift-mcp permissions --install --profile ask"
         )
     else:
@@ -202,7 +201,8 @@ def audit(paths: list[Path]) -> dict[str, Any]:
         hint = (
             "run_query, run_modify and batch run code or change the model without a "
             "confirmation in your Claude Code settings: rift-mcp permissions --install "
-            "(user scope by default), or --profile session to rely on the session window in Revit"
+            "(user scope by default), or --profile session to rely on the working mode chosen in "
+            "the chat"
         )
     return {
         "files": found,

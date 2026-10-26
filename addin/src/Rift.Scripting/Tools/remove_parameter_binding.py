@@ -1,9 +1,10 @@
-# rift-tool: write ask
+# rift-tool: write deletes
 # Remove a project or shared parameter from its categories (Manage > Project Parameters). Without categories the whole
 # binding goes: the values the elements carried, the schedule columns and the filter rules that use it are lost; a shared
 # parameter stays in the shared parameter file. With categories, only those are removed, through a rebinding: Revit 2026
 # drops the schedule columns of a rebound parameter, so the tool refuses when a schedule of a kept category would lose
-# one. The counts come back in the receipt before anything is kept (dry run by default, Keep/Discard in Revit always).
+# one. The counts come back in the receipt before anything is kept (dry run by default; in Heimdall the server asks the user's
+# agreement in the chat before keeping, ADR-037).
 # inputs: parameter (name or shared parameter GUID), categories [..] (optional)
 ref = str(arg("parameter", required=True)).strip()
 guids = {}

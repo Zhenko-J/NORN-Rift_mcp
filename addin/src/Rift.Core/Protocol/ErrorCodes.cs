@@ -14,11 +14,10 @@ public static class ErrorCodes
     public const string ListenerDead = "LISTENER_DEAD";
     public const string AgentConflict = "AGENT_CONFLICT";
 
-    /// <summary>The user has not answered the session question in Revit yet: no change runs until they do.</summary>
-    public const string SessionPending = "SESSION_PENDING";
+    /// <summary>ADR-037: the request declares no working mode (Heimdall or Loki): reads only until the user chooses one in the chat.</summary>
+    public const string ModeRequired = "MODE_REQUIRED";
     public const string NoDocument = "NO_DOCUMENT";
     public const string DocumentMismatch = "DOCUMENT_MISMATCH";
-    public const string SandboxRequired = "SANDBOX_REQUIRED";
     public const string ExpectedDocumentRequired = "EXPECTED_DOCUMENT_REQUIRED";
     public const string ConfirmTitleMismatch = "CONFIRM_TITLE_MISMATCH";
     public const string ScriptError = "SCRIPT_ERROR";
@@ -39,8 +38,6 @@ public static class ErrorCodes
     /// <summary>M4 exports: the exporter is not installed in this Revit (Navisworks NWC).</summary>
     public const string ExporterUnavailable = "EXPORTER_UNAVAILABLE";
 
-    /// <summary>M4 document life cycle: the user answered no to the confirmation shown in Revit.</summary>
-    public const string UserDeclined = "USER_DECLINED";
     /// <summary>Not an error code but a rollback reason (ADR-025): the read guard saw a write in <c>mode: query</c>.</summary>
     public const string WriteInQuery = "WRITE_IN_QUERY";
     /// <summary>

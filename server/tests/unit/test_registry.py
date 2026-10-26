@@ -133,16 +133,19 @@ def test_the_catalogue_lists_prompts_resources_and_exclusions() -> None:
     assert "`pyrevit:place_family`" in md
 
 
-def test_the_writes_that_delete_always_ask_on_both_sides() -> None:
-    """P2 deletions: the registry marks them destructive writes, the server forces policy ask
-    (typed.ALWAYS_ASK) and the add-in script declares '# rift-tool: write ask'."""
+def test_the_writes_that_delete_are_marked_on_both_sides() -> None:
+    """ADR-037: the registry marks them destructive writes, the server's Heimdall guard knows them
+    (mode.DELETES) and the add-in script declares '# rift-tool: write deletes'."""
+    from rift_mcp import mode
     from rift_mcp.tools import typed
 
     by_name = {t.name: t for t in registry.TOOLS}
-    assert typed.ALWAYS_ASK == {"remove_parameter_binding", "unload_family"}
-    for name in typed.ALWAYS_ASK:
+    assert typed.DELETES == {"remove_parameter_binding", "unload_family"}
+    assert typed.DELETES <= mode.DELETES
+    for name in mode.DELETES:
         spec = by_name[name]
         assert spec.destructive and spec.risk == "never_auto", name
+    for name in typed.DELETES:
         assert name not in registry.OVERWRITING_WRITES, name
     tools = Path(__file__).resolve().parents[3] / "addin" / "src" / "Rift.Scripting" / "Tools"
     heads = {
@@ -150,7 +153,7 @@ def test_the_writes_that_delete_always_ask_on_both_sides() -> None:
         for p in tools.glob("*.py")
         if p.stem != "_common"
     }
-    assert {n for n, h in heads.items() if h == "# rift-tool: write ask"} == typed.ALWAYS_ASK
+    assert {n for n, h in heads.items() if h == "# rift-tool: write deletes"} == typed.DELETES
 
 
 def test_writes_that_overwrite_are_annotated_destructive() -> None:

@@ -80,6 +80,8 @@
       "mcp__rift__propose_baked_tool",
       "mcp__rift__run_baked_tool",
       "mcp__rift__switch_target",
+      "mcp__rift__choose_mode",
+      "mcp__rift__confirm_change",
       "mcp__rift__export_pdf",
       "mcp__rift__export_dwg",
       "mcp__rift__export_ifc",

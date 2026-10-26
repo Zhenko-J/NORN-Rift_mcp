@@ -29,7 +29,7 @@ public sealed record StatusSnapshot(
     bool CardOn,
     string? LogPath,
     string? Coexistence,
-    string? Session = null);
+    string? Mode = null);
 
 /// <summary>What the windows ask of the host (UI gate 3). Called on Revit's UI thread only.</summary>
 public interface IUiHost
@@ -44,11 +44,6 @@ public interface IUiHost
     /// <summary>Switches the activity card and remembers it in <c>config.json</c>.</summary>
     void SetActivityCard(bool enabled);
 
-    /// <summary>The user answered the session window; false when another session started meanwhile.</summary>
-    bool ChooseSession(WorkScope scope, Supervision supervision);
-
-    /// <summary>Opens the session window again (to change the answer, or to give it after closing the window).</summary>
-    void OpenSession();
 
     /// <summary>Baked command proposals waiting for the user (ADR-034).</summary>
     IReadOnlyList<BakedProposal> Proposals();

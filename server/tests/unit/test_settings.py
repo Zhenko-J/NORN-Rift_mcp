@@ -130,7 +130,7 @@ def test_the_session_profile_allows_every_rift_tool_and_doctor_names_it(tmp_path
     report = audit([path])
     assert report["profile"] == "session"
     assert report["writes_ask"] is False
-    assert "session window in Revit" in report["hint"]
+    assert "working mode chosen in the chat" in report["hint"]
     install(path, RULES)
     assert audit([path])["profile"] == "ask"
     assert audit([tmp_path / "none.json"])["profile"] == "none"

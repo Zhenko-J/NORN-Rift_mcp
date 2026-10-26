@@ -147,11 +147,35 @@ public sealed class RunQueryOpTests : IClassFixture<EngineFixture>, IDisposable
             jobs, new Runner(), () => new TargetInfo(1, 1, null), FileLog.Null, TimeSpan.FromSeconds(10), wait ?? TimeSpan.FromSeconds(60));
     }
 
-    private static ResponseEnvelope Run(RequestRouter router, string script, int timeoutS = 30, string mode = "query", JsonNode? expected = null)
+    private static ResponseEnvelope Run(RequestRouter router, string script, int timeoutS = 30, string mode = "query", JsonNode? expected = null,
+        string? workMode = null)
     {
         var args = new JsonObject { ["script"] = script, ["mode"] = mode, ["title"] = "test", ["timeout_s"] = timeoutS, ["inputs"] = new JsonObject { ["k"] = 2 } };
-        var body = new JsonObject { ["v"] = "2.0", ["id"] = "r", ["op"] = "run", ["timeout_s"] = timeoutS + 30, ["args"] = args, ["expected_document"] = expected };
+        var body = new JsonObject
+        {
+            ["v"] = "2.0", ["id"] = "r", ["op"] = "run", ["timeout_s"] = timeoutS + 30, ["args"] = args, ["expected_document"] = expected,
+            ["client"] = workMode is null ? null : new JsonObject { ["mode"] = workMode },
+        };
         return router.Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("heimdall", false)]
+    [InlineData("loki", true)]
+    public void Only_loki_lifts_the_script_policy_of_assistant_scripts(string? workMode, bool runs)
+    {
+        // ADR-037 §4: in Loki an assistant script is trusted like RIFT's own (the real System), elsewhere ADR-036 applies.
+        ResponseEnvelope r = Run(Router(), "import System.IO as IO\nresult = IO.Path.GetFileName('C:/a/b.txt')\n", workMode: workMode);
+        if (runs)
+        {
+            Assert.Equal("ok", r.Status);
+            Assert.Equal("b.txt", r.Result!["result"]!.GetValue<string>());
+        }
+        else
+        {
+            Assert.NotEqual("ok", r.Result?["outcome"]?.GetValue<string>());
+        }
     }
 
     [Fact]
@@ -243,6 +267,24 @@ public sealed class RunQueryOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal("ok", c.Status);
         Assert.False(c.Result!["ok"]!.GetValue<bool>());
         Assert.True(c.Result["line"]!.GetValue<int>() >= 1);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("heimdall", false)]
+    [InlineData("loki", true)]
+    public void The_compile_op_applies_the_same_trust_as_the_run(string? workMode, bool compiles)
+    {
+        // ADR-037 §4: the server compiles before it runs; Loki must not be refused at that step.
+        var body = new JsonObject
+        {
+            ["v"] = "2.0", ["id"] = "c", ["op"] = "compile",
+            ["args"] = new JsonObject { ["script"] = "def later():\n    uiapp.PostCommand(None)\nresult = 1\n" },
+            ["client"] = workMode is null ? null : new JsonObject { ["mode"] = workMode },
+        };
+        ResponseEnvelope c = Router().Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
+        Assert.Equal("ok", c.Status);
+        Assert.Equal(compiles, c.Result!["ok"]!.GetValue<bool>());
     }
 
     [Fact]

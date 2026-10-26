@@ -80,7 +80,7 @@ Status: accepted (revised 2026-10-13, M1 tranche 6: wording aligned with the .NE
 
 ## ADR-011 — Licence: Apache-2.0; clean-room with respect to pyRevit (GPL-3.0); the Revit side depends on nothing but Revit
 
-Status: accepted (revised 2026-10-08; the first version assumed a pyRevit extension and is not kept — no code was written against it).
+Status: accepted (revised 2026-10-08; the first version assumed a pyRevit extension and is not kept — no code was written against it); for writes, replaced by ADR-037 on 2026-10-26: the document classes are still reported, they no longer decide where the assistant may write.
 
 **Context.** pyRevit, including its "agent runtime" module, is GPL-3.0. Translating its Python runner or copying its skill texts into an Apache-licensed repository would create a GPL derivative; loading our code through pyRevit's Python API was a grey area. bimwright/rvt-mcp is Apache-2.0.
 
@@ -309,7 +309,7 @@ Status: accepted 2026-10-13 under the maintainer's autopilot instruction (gates 
 
 ## ADR-033 — The session question: where and how the assistant may change the model, answered once in Revit
 
-Status: accepted 2026-10-16 at the maintainer's request; revised 2026-10-23 (asked at the first change, resumed by the same client name for 10 minutes).
+Status: superseded by ADR-037 on 2026-10-26 (accepted 2026-10-16 at the maintainer's request; revised 2026-10-23: asked at the first change, resumed by the same client name for 10 minutes).
 
 **Context.** With the generated permission rules, Claude Code asks before every script and every write. In a long working session this is a confirmation per action, and the confirmation is given in the chat, where the assistant could misreport what it is about to do. The maintainer wants to decide once, at the start of a session, whether the assistant works on SANDBOX copies or on the active project, and whether it works in full auto or under supervision, and then not be asked again for each action.
 
@@ -353,7 +353,7 @@ Status: accepted 2026-10-16 (M4, ADR-026 §4).
 
 ## ADR-036 — The script policy of assistant scripts: deferred code refused, a narrow System
 
-Status: accepted 2026-10-19 (P1 of the 2026-10-16 benchmark: F-R1, F-R2, F-R14).
+Status: accepted 2026-10-19 (P1 of the 2026-10-16 benchmark: F-R1, F-R2, F-R14); amended by ADR-037 on 2026-10-26: not applied to assistant scripts in the Loki mode.
 
 **Context.** The 2026-10-16 benchmark measured two ways out of the guards of `run_query`. An `Idling` handler subscribed by a script ran after the run, its read guard and its timeout had ended (F-R1; the same path covers `PostCommand`, updaters, external events and document events). A "read-only" script wrote a file through `System.IO`, because the `System` namespace was given to scripts unfiltered and `open` was still a builtin (F-R2). A script could also open a document that no rollback closes (F-R14). The C# engine (ADR-035) already refused all of this; Python did not.
 
@@ -364,3 +364,19 @@ Status: accepted 2026-10-19 (P1 of the 2026-10-16 benchmark: F-R1, F-R2, F-R14).
 4. **Backstop for deferred code.** Between two runs the engine leaves a sentinel trace hook on the run thread: Python code of the engine that starts there while no run is in progress — a handler or callback a script managed to leave behind — is stopped at its first trace event and at every later one, counted (`engine.deferred_code_stopped` in `get_context`) and logged with its file and line. This is the Python form of ADR-035 §3, where every C# checkpoint throws after the run.
 
 **Consequences.** The measured paths of F-R1, F-R2 and F-R14 are closed for assistant scripts, with tests outside Revit and two `rift-mcp selftest` checks for the acceptance inside Revit (`deferred_code_refused`, `system_facade`). Scripts that read the model are unaffected; a script that needs files, processes or documents is refused and the assistant is told to use `open_document` and the export tools. IronPython is still not a sandbox: Revit objects are .NET objects, and a policy based on names is a guard rail with a run-time backstop, not a proof — `run_query` stays on "ask" in the generated permission rules, and SECURITY.md says so. What Revit does with the exception the sentinel raises inside one of its own event dispatches is part of the acceptance in Revit. Code started on another thread is not covered by the sentinel; the façade and the import guard give scripts no thread, task or timer API.
+
+## ADR-037 — Heimdall and Loki: the working mode is chosen in the chat, nothing is asked in Revit
+
+Status: accepted 2026-10-26 at the maintainer's request. Supersedes ADR-033 (the session window in Revit) and replaces the SANDBOX rule of ADR-009 for writes; amends ADR-036 for the Loki mode.
+
+**Context.** The session window of ADR-033 asked in Revit where and how the assistant could change the model. Even asked once per session, it was a Revit dialog in the middle of a conversation, and with leases freed at once (ADR-004) it came back for every new client. The maintainer wants the assistant steered from the chat only, to work in the project shown in Revit rather than in SANDBOX copies, and to keep the RIFT panel in Revit for what it is good at: the connection status, the pause, the activity and the history.
+
+**Decision.**
+1. **Two modes, chosen in the chat.** At the start of a session the assistant asks the user: Heimdall or Loki. The answer is given to the server with `choose_mode`; when the MCP client can show a form (elicitation), the server asks the user directly and the user's answer wins over the assistant's. The server keeps the mode for its process and sends it with every request (`client.mode`). Until a mode is chosen, reads work and every change answers `MODE_REQUIRED`. No mode is ever asked or shown as a question in Revit.
+2. **Where.** In both modes the assistant works in the document shown in Revit, whatever its file name: SANDBOX copies are no longer required, reference and unsaved documents are no longer refused. A SANDBOX copy is made only when the user asks for one. `expected_document` stays required on every change, so a change never lands in another document than the one named; with several documents open the assistant asks the user which one in the chat.
+3. **Heimdall** (the watchman: almost full auto). Every change is first run as a dry run; the server keeps a change only when the same change (same tool, same arguments, same document) was dry-run in the last 30 minutes, and one dry run allows one keep (`DRY_RUN_FIRST` otherwise). Changes that delete or cannot be undone from Revit (`delete_elements`, `delete_view_template`, `purge_unused`, `remove_parameter_binding`, `unload_family`, a batch holding one of them, `close_document`, `sync_with_central`) also need the user's agreement: through the client's form when it has one, otherwise the server answers `CONFIRM_IN_CHAT` with a token, the assistant asks the user in the chat and calls `confirm_change` with the token once the user agreed. `save_document` saves at once. The script policy of ADR-036 applies to assistant scripts.
+4. **Loki** (the trickster: minimum guards). Changes are kept at once (the assistant passes `dry_run: false`), no prior dry run, no agreement asked, documents saved, closed and synchronised without a dialog. Assistant Python scripts run with the trust of RIFT's own scripts: the script policy of ADR-036 is not applied to them, at compilation (`op: compile`) as at run time. C# scripts keep the allow-list of ADR-035 in both modes: lifting it means changing the compilation references, left for a later decision.
+5. **What stays in both modes.** The signed pipe and the lease, `expected_document`, one undo entry `Agent: <title>` per kept change, change receipts and history, the run journal, timeouts and the rollback of a failed run, `run_query` always rolled back, the pause button and the activity card in Revit. The Status window shows the mode of the current client. `policy: ask` (Keep/Discard in Revit) still works when a call asks for it explicitly; RIFT never asks for it on its own.
+6. **Removed.** The session window, its Status button and the `session_prompt` setting (an existing value is ignored), `SESSION_PENDING`, the forced Keep/Discard of the two deleting tools (their agreement moves to the chat, item 3), and the confirmation dialog of `save_document`, `close_document` and `sync_with_central`.
+
+**Consequences.** Nothing interrupts the user in Revit any more; the decision is taken once per session, in the conversation. The guards of Heimdall live in the server: they hold against an assistant that skips a step, not against a process that speaks to the pipe with the secret (that was already true of the session window, which the same process could not answer but could avoid by never writing). Loki removes the guards that protect the model and Revit from the assistant's own mistakes and from text injected into the model: a Loki session should be started by the user, on a model they can restore. The assistant must not pick a mode for the user: the instructions say so, and with a client that has forms the user's own answer is the one kept.

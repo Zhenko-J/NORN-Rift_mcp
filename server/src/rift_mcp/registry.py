@@ -279,11 +279,11 @@ TOOLS: tuple[ToolSpec, ...] = (
         "code",
         "never_auto",
         "Run an IronPython 3.4 script that modifies the model inside a transaction group named "
-        "'Agent: <title>': dry run by default (rolled back, receipt returned), SANDBOX copies "
-        "only (expected_document required; unsaved or allowed reference documents ask "
-        "Keep/Discard in Revit), lint before sending, one undo entry when kept, change receipt "
-        "and history id on every run. language csharp runs a C# method body under the same "
-        "guard.",
+        "'Agent: <title>': dry run by default (rolled back, receipt returned), in the document "
+        "named by expected_document; the working mode governs (Heimdall: keep only after the "
+        "same dry run; Loki: dry_run false keeps at once). Lint before sending, one undo entry "
+        "when kept, change receipt and history id on every run. language csharp runs a C# "
+        "method body under the same guard.",
         "run",
         destructive=True,
         origin=("pyrevit:execute_revit_code", "rvt-mcp:revit_send_code_to_revit"),
@@ -478,7 +478,7 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M3",
         "parameters",
         "Remove a project or shared parameter from its categories (values and schedule columns "
-        "go with it); counts in the receipt, always Keep/Discard in Revit.",
+        "go with it); counts in the receipt; in Heimdall the user agrees before it is kept.",
         "rvt-mcp:revit_remove_parameter_binding",
         destructive=True,
     ),
@@ -647,8 +647,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "unload_family",
         "M3",
         "families",
-        "Unload a family: delete it with its types and placed instances; counts in the receipt, "
-        "always Keep/Discard in Revit.",
+        "Unload a family: delete it with its types and placed instances; counts in the receipt; "
+        "in Heimdall the user agrees before it is kept.",
         "rvt-mcp:revit_unload_family",
         destructive=True,
     ),
@@ -751,8 +751,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M3",
         "safety",
         "never_auto",
-        "Run several typed write tools in order as one undo entry (SANDBOX copies only, dry run "
-        "by default, one change receipt); the first failure rolls everything back.",
+        "Run several typed write tools in order as one undo entry (dry run by default, one "
+        "change receipt); the first failure rolls everything back.",
         "tool:batch",
         destructive=True,
         origin=("rvt-mcp:revit_batch_execute",),
@@ -794,7 +794,7 @@ TOOLS: tuple[ToolSpec, ...] = (
         "never_auto",
         "Run a command the user accepted, only while its script still has the SHA-256 recorded "
         "at acceptance; through the run_query path (mode query) or the run_modify path (mode "
-        "modify: expected_document, session, dry run by default, one undo entry).",
+        "modify: expected_document, working mode, dry run by default, one undo entry).",
         "tool:baked.run",
         destructive=True,
         origin=("rvt-mcp:revit_run_baked_tool",),
@@ -821,6 +821,26 @@ TOOLS: tuple[ToolSpec, ...] = (
         "Pin the Revit instance every later call goes to (pid from list_targets; no pid unpins) "
         "and return its context.",
         "rvt-mcp:revit_switch_target",
+        status="implemented",
+    ),
+    _ask(
+        "choose_mode",
+        "M4",
+        "session",
+        "Set the working mode the user chose for this session (ADR-037): heimdall (almost full "
+        "auto: every change dry-run first, the user's agreement before deleting, closing or "
+        "synchronising) or loki (minimum guards: changes kept at once, scripts trusted). Ask the "
+        "user first and pass their own answer; when the client can show a form, the user picks "
+        "there. Until a mode is chosen, changes answer MODE_REQUIRED and reads go on.",
+        status="implemented",
+    ),
+    _ask(
+        "confirm_change",
+        "M4",
+        "session",
+        "Heimdall: after CONFIRM_IN_CHAT, record that the user agreed in the chat to the change of "
+        "this token; then call the same tool again with the same arguments. Never call it "
+        "without the user's explicit yes.",
         status="implemented",
     ),
     _op(
@@ -877,8 +897,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     _op(
         "open_document",
         "documents",
-        "Open a .rvt, .rte, .rfa or .rft file and make it active (the document policy and the "
-        "session then apply to it).",
+        "Open a .rvt, .rte, .rfa or .rft file and make it active; changes then go to it.",
         "document.open",
         "pyrevit:open_document",
         "rvt-mcp:revit_open_model",
@@ -888,8 +907,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M4",
         "documents",
         "never_auto",
-        "Save a document to disk (the active one by default). Always confirmed by the user in "
-        "Revit first, whatever the session; no answers USER_DECLINED.",
+        "Save a document to disk (the active one by default). Needs a working mode; saved at "
+        "once, nothing is asked in Revit.",
         "tool:document.save",
         destructive=True,
         origin=("pyrevit:save_document",),
@@ -900,8 +919,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M4",
         "documents",
         "never_auto",
-        "Close an open document that is not the active one, saving it or not. Always confirmed "
-        "by the user in Revit first; no answers USER_DECLINED.",
+        "Close an open document that is not the active one, saving it or not. In Heimdall the "
+        "user agrees first (a form, or CONFIRM_IN_CHAT); nothing is asked in Revit.",
         "tool:document.close",
         destructive=True,
         origin=("pyrevit:close_document",),
@@ -912,8 +931,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M4",
         "documents",
         "never_auto",
-        "Synchronise a workshared document with central. Always confirmed by the user in Revit "
-        "first; no answers USER_DECLINED.",
+        "Synchronise a workshared document with central. In Heimdall the user agrees first (a "
+        "form, or CONFIRM_IN_CHAT); nothing is asked in Revit.",
         "tool:document.sync",
         destructive=True,
         origin=("pyrevit:sync_with_central",),
@@ -923,8 +942,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "launch_revit",
         "M4",
         "documents",
-        "Start an installed Revit (the newest by default); the RIFT add-in then asks its "
-        "session question in Revit.",
+        "Start an installed Revit (the newest by default); call get_context once the RIFT "
+        "add-in is loaded.",
         "pyrevit:launch_revit",
         status="implemented",
     ),
@@ -1037,7 +1056,7 @@ PROMPTS: tuple[PromptSpec, ...] = (
         "getting_started",
         "M4",
         "What RIFT can do in this Revit session, which tools are automatic and which ask, and "
-        "how to work on a SANDBOX copy.",
+        "how to choose the working mode (Heimdall or Loki).",
         ("rvt-mcp:revit_getting_started",),
         status="implemented",
     ),

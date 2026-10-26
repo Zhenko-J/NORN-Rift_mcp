@@ -9,6 +9,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 
 using Rift.Core.Config;
+using Rift.Core.Control;
 using Rift.Core.Json;
 using Rift.Core.Policy;
 using Rift.Core.Protocol;
@@ -25,17 +26,11 @@ internal sealed class ContextOp : IOperationHandler
     private readonly string _addinVersion;
     private readonly Func<RiftConfig> _config;
     private readonly Func<JsonNode?> _engineState;
-    private readonly Func<string?, string?, Scripting.Runs.SessionPolicy?> _session;
-    private readonly Func<JsonNode?> _sessionState;
-
-    public ContextOp(string addinVersion, Func<RiftConfig> config, Func<JsonNode?> engineState,
-        Func<string?, string?, Scripting.Runs.SessionPolicy?>? session = null, Func<JsonNode?>? sessionState = null)
+    public ContextOp(string addinVersion, Func<RiftConfig> config, Func<JsonNode?> engineState)
     {
         _addinVersion = addinVersion;
         _config = config;
         _engineState = engineState;
-        _session = session ?? ((_, _) => null);
-        _sessionState = sessionState ?? (() => null);
     }
 
     public string Op => "context";
@@ -68,8 +63,8 @@ internal sealed class ContextOp : IOperationHandler
             ["addin"] = new JsonObject { ["version"] = _addinVersion, ["pid"] = Environment.ProcessId },
             ["document"] = active is null ? null : Describe(active, active, _config()),
             ["documents"] = documents,
-            ["session"] = _sessionState(),
-            ["policy"] = Policy(active, _config(), _session),
+            ["mode"] = ModeOf(WorkMode.Of(request)),
+            ["policy"] = Policy(active, _config(), WorkMode.Of(request)),
             ["coexistence"] = CoexistenceOf(_config()),
             ["engine"] = _engineState(),
         };
@@ -88,13 +83,25 @@ internal sealed class ContextOp : IOperationHandler
         };
     }
 
-    /// <summary>What a write would get on the active document (ADR-009), so that an assistant can plan before sending a script.</summary>
-    private static JsonObject Policy(Document? active, RiftConfig config, Func<string?, string?, Scripting.Runs.SessionPolicy?> session)
+    /// <summary>ADR-037: the working mode the requesting client declared, as the assistant should read it.</summary>
+    private static JsonObject ModeOf(string? mode) => mode is null
+        ? new JsonObject
+        {
+            ["mode"] = null,
+            ["hint"] = WorkMode.RequiredMessage,
+        }
+        : new JsonObject
+        {
+            ["mode"] = mode,
+            ["label"] = WorkMode.Label(mode),
+        };
+
+    /// <summary>What a write would get on the active document (ADR-037), so that an assistant can plan before sending a script.</summary>
+    private static JsonObject Policy(Document? active, RiftConfig config, string? mode)
     {
         string? path = active is null ? null : RevitRunHost.DocumentPath(active);
         string? documentClass = active is null ? null : DocumentClassifier.Name(DocumentClassifier.Classify(path, config));
-        Scripting.Runs.PolicyDecision decision = Scripting.Runs.WritePolicy.Decide(documentClass, Scripting.Runs.WritePolicy.Auto, allowReference: false,
-            active is null ? null : session(path, active.Title));
+        Scripting.Runs.PolicyDecision decision = Scripting.Runs.WritePolicy.Decide(Scripting.Runs.WritePolicy.Auto, mode);
         return new JsonObject
         {
             ["read_only"] = false,
