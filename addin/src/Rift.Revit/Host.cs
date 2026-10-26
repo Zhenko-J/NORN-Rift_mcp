@@ -126,21 +126,43 @@ public sealed class Host : IDisposable, IUiHost
 
         // ADR-004: a lease whose holder quit (release) or whose process exited is free at once, not after 60 s.
         _lease = new LeaseManager(TimeSpan.FromSeconds(60), processAlive: IsAlive);
-        _lease.Ended += (holder, reason) => _log.Write("lease of " + holder.Name + " " + holder.Version + " ended: " + reason);
+        _lease.Ended += (holder, reason) =>
+        {
+            _log.Write("lease of " + holder.Name + " " + holder.Version + " ended: " + reason);
+            // ADR-033 (revised 2026-10-23): an answered session stays resumable by the next client of the same name.
+            if (_config.SessionPrompt && _session.End(holder.ClientId))
+            {
+                _log.Write("session answer kept " + SessionGate.DefaultResumeWindow.TotalMinutes.ToString(CultureInfo.InvariantCulture)
+                    + " min for the next " + holder.Name + " client");
+            }
+        };
         _lease.Granted += holder =>
         {
             _log.Write("lease granted to " + holder.Name + " " + holder.Version);
             EnqueueUi(_ => _card?.Show(CardContent.Connected(holder.Name + " " + holder.Version)));
-            // ADR-033: a new assistant session is asked, in Revit, where and how it may change the model.
-            if (_config.SessionPrompt && _session.Begin(holder.ClientId))
+            // ADR-033: a new assistant session is asked, in Revit, where and how it may change the model, at its first
+            // change (AskSession); a client of the same name within the resume window takes the previous answer back.
+            if (_config.SessionPrompt)
             {
-                _sessionClient = holder.Name + " " + holder.Version;
-                EnqueueUi(ShowSession);
+                SessionStart start = _session.Begin(holder.ClientId, holder.Name);
+                if (start != SessionStart.Same)
+                {
+                    _sessionClient = holder.Name + " " + holder.Version;
+                }
+                if (start == SessionStart.Resumed && _session.Choice is { } resumed)
+                {
+                    _log.Write("session resumed by " + holder.Name + " " + holder.Version + ": " + resumed.Text());
+                    EnqueueUi(_ => _card?.Show(CardContent.Session(resumed)));
+                }
+                else if (start == SessionStart.New)
+                {
+                    _log.Write("session started, question asked at the first change");
+                }
             }
         };
         _session.Changed += (client, choice) =>
         {
-            _log.Write(choice is null ? "session started, question asked" : "session answered: " + choice.Text());
+            _log.Write(choice is null ? "session question asked" : "session answered: " + choice.Text());
             EnqueueUi(_ => _card?.Show(CardContent.Session(choice)));
         };
 
@@ -158,7 +180,7 @@ public sealed class Host : IDisposable, IUiHost
             });
         };
         Func<IScriptEngine> engine = Engine;
-        Func<IRunHost> runHost = () => RevitRunHost.Current(() => _config, _log, SessionFor);
+        Func<IRunHost> runHost = () => RevitRunHost.Current(() => _config, _log, SessionForRun);
         // ADR-035: C# scripts compile against the Revit API assemblies Revit itself loaded.
         var csharp = new Lazy<Rift.Scripting.CSharp.CSharpEngine>(() => new Rift.Scripting.CSharp.CSharpEngine(
             Rift.Scripting.CSharp.CSharpHostShape.Revit(new[] { typeof(Document).Assembly.Location, typeof(UIDocument).Assembly.Location })));
@@ -409,6 +431,21 @@ public sealed class Host : IDisposable, IUiHost
             : new SessionPolicy(true, choice.IsProject(path, title), choice.Supervision == Supervision.Supervised, choice.Text());
     }
 
+    /// <summary>The session for a run: a change refused for want of an answer opens the question in Revit (once per session).</summary>
+    private SessionPolicy? SessionForRun(string? path, string? title)
+    {
+        SessionPolicy? policy = SessionFor(path, title);
+        return policy is { Chosen: false } ? policy with { OnPending = AskSession } : policy;
+    }
+
+    private void AskSession()
+    {
+        if (_session.Ask())
+        {
+            EnqueueUi(ShowSession);
+        }
+    }
+
     /// <summary>The <c>session</c> block of <c>get_context</c>.</summary>
     private JsonNode SessionState()
     {
@@ -422,7 +459,8 @@ public sealed class Host : IDisposable, IUiHost
             return new JsonObject
             {
                 ["state"] = _session.Client is null ? "no_session" : "pending",
-                ["hint"] = "the user answers the RIFT session window in Revit; changes are refused (SESSION_PENDING) until then, reads go on",
+                ["asked"] = _session.Asked,
+                ["hint"] = "the RIFT session window opens in Revit at the first change (a dry run counts); changes are refused (SESSION_PENDING) until the user answers it, reads go on",
             };
         }
         return new JsonObject

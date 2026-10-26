@@ -22,18 +22,109 @@ public sealed class SessionTests
         var events = new List<(string, SessionChoice?)>();
         gate.Changed += (c, choice) => events.Add((c, choice));
 
-        Assert.True(gate.Begin("a"));
+        Assert.Equal(SessionStart.New, gate.Begin("a", "rift-mcp"));
         Assert.Null(gate.Choice);
         Assert.True(gate.Choose("a", WorkScope.ActiveProject, Supervision.FullAuto, @"C:\w\PLAN.rvt", "PLAN"));
         Assert.Equal("active project · full auto", gate.Choice!.Text());
-        Assert.False(gate.Begin("a"));
+        Assert.Equal(SessionStart.Same, gate.Begin("a", "rift-mcp"));
         Assert.NotNull(gate.Choice);
 
-        Assert.True(gate.Begin("b"));
+        // A lease that simply expired (no release, no exit seen) leaves nothing to resume, whatever the name.
+        Assert.Equal(SessionStart.New, gate.Begin("b", "rift-mcp"));
         Assert.Null(gate.Choice);
         Assert.False(gate.Choose("a", WorkScope.Sandbox, Supervision.Supervised, null, null));
         Assert.Null(gate.Choice);
-        Assert.Equal(new[] { "a", "a", "b" }, events.ConvertAll(e => e.Item1));
+        Assert.Equal(new[] { "a" }, events.ConvertAll(e => e.Item1));
+    }
+
+    [Fact]
+    public void The_question_is_asked_at_the_first_change_only_once_and_never_for_a_client_that_only_reads()
+    {
+        var gate = new SessionGate();
+        var asked = new List<string>();
+        gate.Changed += (c, choice) =>
+        {
+            if (choice is null)
+            {
+                asked.Add(c);
+            }
+        };
+
+        Assert.False(gate.Ask());                        // no session yet
+        gate.Begin("probe-1", "rift-selftest");          // reads only, then quits
+        gate.End("probe-1");
+        gate.Begin("probe-2", "rift-selftest");
+        Assert.Empty(asked);
+        Assert.False(gate.Asked);
+
+        gate.Begin("a", "rift-mcp");
+        Assert.True(gate.Ask());                         // first SESSION_PENDING: the window opens
+        Assert.True(gate.Asked);
+        Assert.False(gate.Ask());                        // later refusals do not reopen it
+        Assert.True(gate.Choose("a", WorkScope.Sandbox, Supervision.FullAuto, null, null));
+        Assert.False(gate.Ask());                        // answered
+        Assert.Equal(new[] { "a" }, asked);
+    }
+
+    [Fact]
+    public void An_answer_is_resumed_by_the_same_name_within_ten_minutes_of_the_end_of_its_lease()
+    {
+        DateTimeOffset now = new(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);
+        var gate = new SessionGate(() => now);
+        Assert.Equal(TimeSpan.FromMinutes(10), SessionGate.DefaultResumeWindow);
+
+        gate.Begin("a", "rift-mcp");
+        gate.Choose("a", WorkScope.ActiveProject, Supervision.FullAuto, @"C:\w\PLAN.rvt", "PLAN");
+        Assert.True(gate.End("a"));                      // released, or its process exited
+
+        // Other clients in between (a selftest) neither take it nor cancel it.
+        now += TimeSpan.FromMinutes(2);
+        Assert.Equal(SessionStart.New, gate.Begin("s", "rift-selftest"));
+        Assert.Null(gate.Choice);
+        Assert.False(gate.End("s"));                     // never answered: nothing to keep
+
+        now += TimeSpan.FromMinutes(7);
+        Assert.Equal(SessionStart.Resumed, gate.Begin("a2", "rift-mcp"));
+        Assert.Equal("a2", gate.Client);
+        Assert.Equal("a2", gate.Choice!.ClientId);
+        Assert.Equal("active project · full auto", gate.Choice.Text());
+        Assert.True(gate.Choice.IsProject(@"C:\w\PLAN.rvt", "PLAN"));
+        Assert.False(gate.Ask());                        // a resumed session is never asked again
+        Assert.True(gate.Choose("a2", WorkScope.Sandbox, Supervision.Supervised, null, null));
+
+        // Consumed: the next client of that name is a new session.
+        Assert.Equal(SessionStart.New, gate.Begin("a3", "rift-mcp"));
+        Assert.Null(gate.Choice);
+    }
+
+    [Fact]
+    public void An_answer_is_not_resumed_by_another_name_without_a_name_or_after_ten_minutes()
+    {
+        DateTimeOffset now = new(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);
+        var gate = new SessionGate(() => now);
+        void Answered(string id, string? name)
+        {
+            gate.Begin(id, name);
+            gate.Choose(id, WorkScope.ActiveProject, Supervision.FullAuto, @"C:\w\PLAN.rvt", "PLAN");
+        }
+
+        Answered("a", "rift-mcp");
+        gate.End("a");
+        Assert.Equal(SessionStart.New, gate.Begin("x", "other-assistant"));
+        Assert.Null(gate.Choice);
+        Assert.Equal(SessionStart.New, gate.Begin("y", null));
+        Assert.Null(gate.Choice);
+
+        now += TimeSpan.FromMinutes(10) + TimeSpan.FromSeconds(1);
+        Assert.Equal(SessionStart.New, gate.Begin("a2", "rift-mcp"));
+        Assert.Null(gate.Choice);
+
+        // A client without a name never leaves a resumable answer either.
+        Answered("n", null);
+        Assert.False(gate.End("n"));
+        // End only counts for the client of the current session.
+        Answered("b", "rift-mcp");
+        Assert.False(gate.End("a"));
     }
 
     [Fact]
