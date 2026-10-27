@@ -260,7 +260,8 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         ResponseEnvelope r = Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = false }, mode: mode);
         Assert.Equal("committed", r.Result!["outcome"]!.GetValue<string>());
         Assert.Equal("auto", r.Result["policy_applied"]!.GetValue<string>());
-        Assert.Equal(mode, r.Result["mode"]!.GetValue<string>());
+        Assert.Equal(mode, r.Result["work_mode"]!.GetValue<string>());
+        Assert.Equal("modify", r.Result["mode"]!.GetValue<string>());
         Assert.Equal(0, host.AskDialog!.Asked);
     }
 

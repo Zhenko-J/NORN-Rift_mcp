@@ -223,7 +223,7 @@ public sealed class RunQueryOp : IOperationHandler
         JsonObject result = Head(runId, RunArgs.Modify, language, title, target);
         result["policy_applied"] = policy.Applied;
         result["policy_requested"] = requested;
-        result["mode"] = workMode;
+        result["work_mode"] = workMode;
         result["dry_run"] = dryRun;
         result["history_id"] = runId;
 

@@ -134,7 +134,11 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
             result = await ctx.elicit(message, schema)
         except Exception:  # noqa: BLE001 - no request context, or a client without forms
             return None
-        return result.data if result.action == "accept" else False
+        if result.action == "accept":
+            return result.data
+        # decline is the user's no; cancel (closed, or a client that answers without the user) is
+        # no answer at all: the question then goes to the chat (2026-10-27 acceptance).
+        return False if result.action == "decline" else None
 
     modes.ask = ask
 
@@ -185,7 +189,7 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
                     "message": "the user closed the form without choosing: no mode, reads only",
                 },
             }
-        if answer is not None:
+        if answer is not None and getattr(answer, "mode", None) in _mode.MODES:
             modes.choose(answer.mode, "form")
             return {"ok": True, **modes.describe()}
         if mode is None:

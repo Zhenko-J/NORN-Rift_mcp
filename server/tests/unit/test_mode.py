@@ -243,3 +243,40 @@ async def test_without_a_mode_the_server_sends_the_change_and_the_add_in_refuses
     state = m.ModeState()
     await state.before("tool", _tool("unload_family", False, family="Chair"), DOC)
     assert state.describe()["mode"] is None
+
+
+# -- found by the acceptance in Revit, 2026-10-27 ------------------------------------------------
+
+
+def test_both_forms_are_schemas_the_mcp_library_sends() -> None:
+    """The mode form never left: elicitation refused its Literal field, so the chat always won."""
+    from mcp.server.elicitation import _validate_elicitation_schema
+
+    _validate_elicitation_schema(m.ModeChoice)
+    _validate_elicitation_schema(m.Agreement)
+    assert m.ModeChoice.model_json_schema()["properties"]["mode"]["enum"] == ["heimdall", "loki"]
+
+
+async def test_a_cancelled_agreement_form_falls_back_to_the_chat() -> None:
+    """A cancelled form (closed, or a client that answers without the user) is not the user's no."""
+
+    async def cancelled(_message: str, _schema: type) -> Any:
+        return None
+
+    state = m.ModeState(mode=m.HEIMDALL, ask=cancelled)
+    dry = _tool("unload_family", True, family="Chair")
+    state.after("tool", dry, DOC, _dry("unload_family"))
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", {**dry, "dry_run": False}, DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+
+
+async def test_a_cancelled_mode_form_lets_the_chat_answer() -> None:
+    async def cancelled(_message: str, _schema: type) -> Any:
+        return None
+
+    pool = ClientPool(lambda _pid: _client(FakeAddin()))
+    server = build_server(pool)
+    pool.modes.ask = cancelled
+    out = _payload(await server.call_tool("choose_mode", {"mode": "heimdall"}))
+    assert out["ok"] is True and pool.modes.chosen_by == "chat"

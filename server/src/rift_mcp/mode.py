@@ -61,7 +61,8 @@ MODE_TEXT = {
 }
 
 #: Asks the user a question through the MCP client (elicitation): the accepted form (an instance of
-#: the schema), False when the user declined or cancelled, None when the client cannot show forms.
+#: the schema), False when the user declined, None when the client cannot show forms or the form
+#: was cancelled (then the question goes to the chat).
 Asker = Callable[[str, type], Awaitable[Any]]
 
 
@@ -265,9 +266,11 @@ try:  # pydantic ships with mcp
     from pydantic import BaseModel, Field
 
     class ModeChoice(BaseModel):
-        mode: Mode = Field(
+        # Elicitation accepts primitive fields only: a str whose schema lists the two values.
+        mode: str = Field(
             description="Heimdall: almost full auto, dry run first, asks before deleting. "
-            "Loki: minimum guards, everything kept at once."
+            "Loki: minimum guards, everything kept at once.",
+            json_schema_extra={"enum": list(MODES)},
         )
 
     class Agreement(BaseModel):
