@@ -1,0 +1,31 @@
+# État : M5 — RIFT dans AutoCAD
+
+Dossier ouvert le 2026-10-29. Question de départ : « tu serais capable de connecter RIFT à AutoCAD ? ». Réponse de faisabilité donnée en session : oui, le cœur de RIFT (tube signé, bail, journal, tâches, politique des scripts) ne dépend pas de Revit ; il faut un deuxième point d'entrée chargé dans AutoCAD et un jeu d'outils propre au dessin.
+
+- Porte 1 — Produit : APPROUVÉE 2026-10-29 (option « une seule installation, deux logiciels » retenue)
+- Porte 2 — Architecture : APPROUVÉE 2026-10-29 (les 8 points tels que proposés ; pas de pause à ce jalon)
+- Porte 3 — Conception : APPROUVÉE 2026-10-29
+- Porte 4 — Plan de tranches : APPROUVÉE 2026-10-29 — tranche 1 ouverte
+
+## Tranches
+- [ ] Tranche 1 — balle traçante : `get_context` AutoCAD par le vrai tube, amorce + contexte isolé, `list_targets` montre Revit et AutoCAD ; preuve « une entrée d'annulation »
+- [ ] Tranche 2 — `run_query` dans AutoCAD sous profil d'hôte et garde de lecture
+- [ ] Tranche 3 — lecture typée : `acad_describe_drawing` et les 5 outils de liste
+- [ ] Tranche 4 — écritures gardées : calques et unités (`run_modify`, `acad_map_layers`…)
+- [ ] Tranche 5 — cartouches et création simple
+- [ ] Tranche 6 — suppressions confirmées dans le chat
+- [ ] Tranche 7 — dessins et PDF
+- [ ] Tranche 8 — installation, occupation, multi-logiciel complet
+- [ ] Tranche 9 — recette, documentation, recette Revit
+
+## Décisions reportées au journal
+(aucune pour l'instant — le journal du dépôt est `docs/DECISIONS.md`, format ADR-NNN)
+
+## Pour une session neuve
+- Le numéro M5 est provisoire : M1 à M4 sont les jalons existants de RIFT (README « Roadmap »).
+- Repérages faits le 2026-10-29 : AutoCAD 2026 est installé sur le poste de développement avec son API .NET ; `Rift.Core` ne référence pas Revit ; dans `Rift.Scripting`, seuls `CSharp/CSharpEngine.cs`, `CSharp/CSharpPolicy.cs` et `CSharp/CheckpointRewriter.cs` citent l'API Revit ; `Rift.Revit` et `Rift.Addin` sont propres à Revit.
+- Porte 1 tranchée le 2026-10-29 : RIFT devient multi-logiciel (une installation, l'assistant voit Revit et AutoCAD, mêmes modes Heimdall/Loki).
+- Porte 2 rédigée le 2026-10-29 : profil d'hôte dans `Rift.Scripting`, nouveau projet `Rift.AutoCAD` + amorce, outils `acad_*`, protocole 2.1 additif ; 8 points à trancher et 3 incertitudes pour la balle traçante listés en fin de `02-architecture.md`.
+- Porte 3 rédigée le 2026-10-29 : `HostProfile`, 20 outils `acad_*` (16 scripts + export PDF + 3 opérations de dessin), `resolve_target` côté serveur, 14 tests automatiques et 11 contrôles de recette, 6 décisions les moins sûres en fin de `03-conception.md`.
+- Règle du mainteneur : ne jamais retirer un élément existant sans demande explicite. D'où : `acad_map_layers` ne retire jamais un calque vidé ; le retrait passe par `acad_purge`, confirmé dans le chat.
+- Dépôt public : aucun nom d'organisation, de client, de projet, de gabarit ni de chemin de poste dans ces documents.

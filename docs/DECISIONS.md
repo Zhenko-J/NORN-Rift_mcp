@@ -380,3 +380,33 @@ Status: accepted 2026-10-26 at the maintainer's request. Supersedes ADR-033 (the
 6. **Removed.** The session window, its Status button and the `session_prompt` setting (an existing value is ignored), `SESSION_PENDING`, the forced Keep/Discard of the two deleting tools (their agreement moves to the chat, item 3), and the confirmation dialog of `save_document`, `close_document` and `sync_with_central`.
 
 **Consequences.** Nothing interrupts the user in Revit any more; the decision is taken once per session, in the conversation. The guards of Heimdall live in the server: they hold against an assistant that skips a step, not against a process that speaks to the pipe with the secret (that was already true of the session window, which the same process could not answer but could avoid by never writing). Loki removes the guards that protect the model and Revit from the assistant's own mistakes and from text injected into the model: a Loki session should be started by the user, on a model they can restore. The assistant must not pick a mode for the user: the instructions say so, and with a client that has forms the user's own answer is the one kept.
+
+## ADR-038 — RIFT drives two hosts: Revit and AutoCAD, through one install and one server
+
+Status: accepted 2026-10-29 at the maintainer's request (M5, gates 1-3 of `docs/plans/m5-autocad/`).
+
+**Context.** Drawings still arrive and leave as DWG; preparing them is manual work the assistant cannot see. AutoCAD 2026 (R25.1) runs on .NET 8 like Revit 2026, and the core of RIFT (pipe, signatures, lease, jobs, journal, routing, discovery) holds no reference to Revit; in `Rift.Scripting` the run path already goes through `IRunHost`, and Revit shows up only in the refused names, the blocked-call pattern, the C# namespaces, `CSharpHostShape` and the transaction types of the checkpoint rewriter. A separate product would mean a second install and a second way of working for the same user.
+
+**Decision.**
+1. **One install, two hosts.** `setup.ps1` installs the Revit add-in and, when AutoCAD 2026 is present, an AutoCAD bundle (`%APPDATA%\Autodesk\ApplicationPlugins\RIFT.bundle`). One MCP server sees every running Revit and AutoCAD; Heimdall and Loki (ADR-037) hold for both. AutoCAD LT is out of scope (no .NET API); vertical products load the bundle and see plain AutoCAD objects only.
+2. **Host profile.** What differs between hosts for scripts lives in a `HostProfile` (refused names, C# namespaces and denied types, tracked transaction types, blocked-call pattern, busy code, display name). `HostProfile.Revit` is built from the current constants and must equal them (tested); the run path (`RunQueryOp`, engines, journal) stays single.
+3. **Discovery and protocol 2.1.** AutoCAD writes `instances\acad-<pid>.json` and `.key` and listens on `\.\pipe\rift-acad-<pid>`, with its own secret. Records gain `host` (`revit` when absent) and `host_version`; codes gain `ACAD_BUSY` and `WRONG_HOST`. Framing, signatures and envelopes are unchanged: the protocol moves to 2.1 by additions only.
+4. **Tools.** AutoCAD tools are prefixed `acad_`; a name never designates two hosts. `ToolSpec.hosts` defaults to `("revit",)`; common tools (`get_context`, `run_query`, `run_modify`, `list_targets`, `switch_target`, `choose_mode`, `confirm_change`, `record_change`, jobs) take `("revit", "autocad")`. The server resolves the target per call: an explicit pid of the wrong host is `WRONG_HOST` before anything is sent; otherwise the pinned target when it is of the right host; otherwise the only instance of that host, `NO_TARGET` or `AMBIGUOUS_TARGET`.
+5. **Nothing asked in AutoCAD.** No ribbon, no activity card, no dialog; a `RIFTSTATUS` command prints the connection state. No pause at this milestone. Only the active drawing is a target: a change aimed at another drawing is refused (`DOCUMENT_CHANGED`).
+
+**Consequences.** Revit's behaviour, records and codes do not change (M5 ends with the Revit acceptance replayed). The repository builds two more projects in the `A26` configurations. Tool names, permission rules and the tool table stay generated (`rift-mcp tools --check`).
+
+## ADR-039 — Guards and undo inside AutoCAD
+
+Status: accepted 2026-10-29, with open points settled by M5 tranche 1 (recorded below under **Evidence** when measured).
+
+**Context.** Revit offers transaction groups that can be rolled back or assimilated into one undo entry, and pre-events that can cancel a save or an export. AutoCAD offers top-level transactions on a drawing database (commit or abort), document locks, command and application contexts, and object events (`ObjectAppended`, `ObjectModified`, `ObjectErased`); it does not let an add-in veto a save from an event.
+
+**Decision.**
+1. **Execution.** Jobs run on AutoCAD's main thread, started from `Application.Idle` through `DocumentCollection.ExecuteInCommandContextAsync`, so that a kept change is a command and therefore one undo entry. Fallback if tranche 1 shows otherwise: a registered `RIFTRUN` command posted from `Idle`; the undo entry then carries the command name and the change title stays in the journal.
+2. **Read guard.** A top-level transaction on the active drawing, always aborted, exposed to scripts as `tx`; object events watched on every open drawing to detect a write (`WRITE_IN_QUERY`). If a transaction cannot be held on an inactive drawing, those drawings are only watched (the `watch` mode of ADR-007).
+3. **Write guard.** A top-level transaction on the target drawing inside the RIFT command; the receipt counts added, modified and erased objects by layer and class; commit when kept, abort for a dry run, a refusal or a failure.
+4. **What cannot be vetoed is refused by name.** Saving, closing, opening, plotting and sending commands are refused in the script policy of the AutoCAD profile (as ADR-036 does for deferred Revit code); events only detect and report. This is weaker than the Revit guard and `SECURITY.md` says so. System variables and drawing header values may not be rolled back with a transaction: tools that set them restore them themselves, and `run_query` cannot promise `WRITE_IN_QUERY` for them.
+5. **Plotting** (`acad_export_pdf`) runs outside any guard with the saved page setups, background plotting off for its duration and restored.
+
+**Consequences.** One undo entry per kept change is a requirement of M5 (gate 1, criterion 3): if neither execution path gives it, M5 stops after tranche 1 and the criterion is discussed again.
