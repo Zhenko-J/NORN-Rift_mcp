@@ -57,6 +57,7 @@ _sys.setprofile = _refuse_settrace
     private readonly int _maxOutputBytes;
     private readonly Dictionary<string, object?> _namespaces = new(StringComparer.Ordinal);
     private readonly IReadOnlySet<string> _refused;
+    private readonly HostProfile? _profile;
     private readonly TracebackDelegate _betweenRuns;
     private List<KeyValuePair<string, object>>? _facadeTypes;
     private CompiledCode? _liveProbe;
@@ -72,6 +73,13 @@ _sys.setprofile = _refuse_settrace
     public IronPythonEngine(IEnumerable<Assembly> assembliesToExpose, string? stdLibPath, IReadOnlySet<string>? refusedMembers)
         : this(assembliesToExpose, stdLibPath, BoundedWriter.DefaultMaxBytes, null, refusedMembers)
     {
+    }
+
+    /// <summary>An engine for host <paramref name="profile"/> (ADR-038): its refused names and its sentences.</summary>
+    public IronPythonEngine(IEnumerable<Assembly> assembliesToExpose, string? stdLibPath, HostProfile profile)
+        : this(assembliesToExpose, stdLibPath, BoundedWriter.DefaultMaxBytes, null, (profile ?? throw new ArgumentNullException(nameof(profile))).Refused)
+    {
+        _profile = profile;
     }
 
     /// <param name="setTrace">Test seam: how the trace hook is installed. A neutralised hook must make every run refused.</param>
@@ -178,7 +186,7 @@ _sys.setprofile = _refuse_settrace
         string sha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source))).ToLowerInvariant();
         if (trust == ScriptTrust.Agent)
         {
-            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, _refused);
+            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, _refused, _profile);
             if (violations.Count > 0)
             {
                 return new CompileResult(false, null, violations[0].Line, 0, PythonPolicy.Message(violations)) { ErrorType = "PolicyError" };
@@ -339,14 +347,14 @@ _sys.setprofile = _refuse_settrace
         // ADR-036: an assistant's script. Code built from strings is checked like the script itself.
         string CheckAndNarrow(string source)
         {
-            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, _refused);
+            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, _refused, _profile);
             if (violations.Count > 0)
             {
                 throw new ArgumentException(PythonPolicy.Message(violations));
             }
             return ExceptNarrower.Narrow(_engine, source);
         }
-        var restrictions = new AgentRestrictions(name => PythonPolicy.NameRefusal(name, _refused), FacadeTypes());
+        var restrictions = new AgentRestrictions(name => PythonPolicy.NameRefusal(name, _refused, _profile), FacadeTypes());
         object? facade = ImportGuard.Install(scope, _engine, name => refused.Add(name), CheckAndNarrow, restrictions);
         foreach (KeyValuePair<string, object?> extra in context.Extras)
         {

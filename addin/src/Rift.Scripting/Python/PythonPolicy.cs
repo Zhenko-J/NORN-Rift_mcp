@@ -57,7 +57,7 @@ public static class PythonPolicy
     };
 
     /// <summary>Checks <paramref name="source"/> with <paramref name="engine"/>'s parser; empty when it is allowed or does not parse.</summary>
-    public static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused)
+    public static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused, HostProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(source);
@@ -67,16 +67,19 @@ public static class PythonPolicy
         {
             return Array.Empty<PythonViolation>();
         }
-        var walker = new PolicyWalker(source, refused);
+        var walker = new PolicyWalker(source, refused, profile);
         ast.Walk(walker);
         return walker.Found;
     }
 
-    /// <summary>Why a script may not reach member <paramref name="name"/> (attribute, imported or built name), or null.</summary>
-    public static string? NameRefusal(string name, IReadOnlySet<string> refused)
+    /// <summary>
+    /// Why a script may not reach member <paramref name="name"/> (attribute, imported or built name), or null. With a host
+    /// profile (ADR-038), the refused names are the profile's and the sentence names that host; without one, Revit's.
+    /// </summary>
+    public static string? NameRefusal(string name, IReadOnlySet<string> refused, HostProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (ScriptPolicy.Reason(name, refused) is { } deferred)
+        if (HostReason(name, refused, profile) is { } deferred)
         {
             return deferred;
         }
@@ -99,18 +102,23 @@ public static class PythonPolicy
             "line " + v.Line.ToString(CultureInfo.InvariantCulture) + " " + v.What + " (" + v.Reason + ")"));
     }
 
+    private static string? HostReason(string name, IReadOnlySet<string> refused, HostProfile? profile) =>
+        profile is null ? ScriptPolicy.Reason(name, refused) : refused.Contains(name) ? profile.Reason(name) ?? ScriptPolicy.Reason(name, refused) : null;
+
     private static bool IsDunder(string name) => name.Length > 4 && name.StartsWith("__", StringComparison.Ordinal) && name.EndsWith("__", StringComparison.Ordinal);
 
     private sealed class PolicyWalker : PythonWalker
     {
         private readonly string _source;
         private readonly IReadOnlySet<string> _refused;
+        private readonly HostProfile? _profile;
         private readonly HashSet<(int, string)> _seen = new();
 
-        public PolicyWalker(string source, IReadOnlySet<string> refused)
+        public PolicyWalker(string source, IReadOnlySet<string> refused, HostProfile? profile)
         {
             _source = source;
             _refused = refused;
+            _profile = profile;
         }
 
         public List<PythonViolation> Found { get; } = new();
@@ -139,9 +147,9 @@ public static class PythonPolicy
         public override bool Walk(ConstantExpression node)
         {
             // getattr(obj, "Idling") and friends: a string that is exactly a refused member name.
-            if (node.Value is string s && (ScriptPolicy.Reason(s, _refused) is not null || (IsDunder(s) && !AllowedDunders.Contains(s))))
+            if (node.Value is string s && (HostReason(s, _refused, _profile) is not null || (IsDunder(s) && !AllowedDunders.Contains(s))))
             {
-                Add(node.StartIndex, "'" + s + "'", NameRefusal(s, _refused)!);
+                Add(node.StartIndex, "'" + s + "'", NameRefusal(s, _refused, _profile)!);
             }
             return true;
         }
@@ -154,7 +162,7 @@ public static class PythonPolicy
             {
                 return;
             }
-            if (name is not null && NameRefusal(name, _refused) is { } reason)
+            if (name is not null && NameRefusal(name, _refused, _profile) is { } reason)
             {
                 Add(start, what, reason);
             }

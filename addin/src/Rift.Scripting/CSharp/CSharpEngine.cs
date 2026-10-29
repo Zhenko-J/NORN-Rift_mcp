@@ -27,6 +27,9 @@ namespace Rift.Scripting.CSharp;
 /// <param name="References">Paths of the assemblies the script compiles against, besides the shared framework.</param>
 public sealed record CSharpHostShape(IReadOnlyList<string> Usings, string Parameters, IReadOnlyList<string> References)
 {
+    /// <summary>The host whose C# policy applies (ADR-038); Revit unless the shape says otherwise.</summary>
+    public HostProfile Profile { get; init; } = HostProfile.Revit;
+
     public static CSharpHostShape Plain { get; } = new(
         new[] { "System", "System.Collections.Generic", "System.Linq", "System.Text" },
         "object doc, object uidoc, object uiapp, object app", Array.Empty<string>());
@@ -37,6 +40,21 @@ public sealed record CSharpHostShape(IReadOnlyList<string> Usings, string Parame
     public static CSharpHostShape Revit(IReadOnlyList<string> references) => new(
         s_revitUsings,
         "Document doc, UIDocument uidoc, UIApplication uiapp, Autodesk.Revit.ApplicationServices.Application app", references);
+
+    private static readonly string[] s_acadUsings =
+        { "System", "System.Collections.Generic", "System.Linq", "System.Text", "Autodesk.AutoCAD.DatabaseServices", "Autodesk.AutoCAD.Geometry" };
+
+    /// <summary>
+    /// AutoCAD (ADR-038): <c>doc</c> is the active drawing, <c>db</c> its database, <c>ed</c> its editor; the run's guard holds
+    /// a top-level transaction on <c>db</c> (<c>db.TransactionManager.TopTransaction</c>). <c>app</c> stays null. The four
+    /// values come from <see cref="Runs.RunTarget"/> in the order Doc, UiDoc, UiApp, App.
+    /// </summary>
+    public static CSharpHostShape AutoCad(IReadOnlyList<string> references) => new(
+        s_acadUsings,
+        "Autodesk.AutoCAD.ApplicationServices.Document doc, Database db, Autodesk.AutoCAD.EditorInput.Editor ed, object app", references)
+    {
+        Profile = HostProfile.AutoCad,
+    };
 }
 
 /// <summary>
@@ -112,14 +130,14 @@ public sealed class CSharpEngine : IScriptEngine
                 error.Id + ": " + error.GetMessage(CultureInfo.InvariantCulture));
         }
         SemanticModel model = compilation.GetSemanticModel(tree);
-        IReadOnlyList<CSharpViolation> symbolViolations = CSharpPolicy.CheckSymbols(body, model, HeaderLines);
+        IReadOnlyList<CSharpViolation> symbolViolations = CSharpPolicy.CheckSymbols(body, model, HeaderLines, _shape.Profile);
         if (symbolViolations.Count > 0)
         {
             return Refused(symbolViolations);
         }
 
         // 3. Timeout checks, catch filters and transaction tracking, then emit.
-        BlockSyntax rewritten = (BlockSyntax)new CheckpointRewriter(model).Visit(body)!;
+        BlockSyntax rewritten = (BlockSyntax)new CheckpointRewriter(model, _shape.Profile).Visit(body)!;
         SyntaxTree final = tree.WithRootAndOptions(tree.GetRoot().ReplaceNode(body, rewritten), options);
         CSharpCompilation emitted = compilation.ReplaceSyntaxTree(tree, final);
         using var pe = new MemoryStream();

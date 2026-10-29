@@ -54,10 +54,14 @@ public sealed class RunQueryOp : IOperationHandler
     private readonly Func<IRunHost> _host;
     private readonly RunJournal? _journal;
     private readonly FileLog _log;
+    private readonly HostProfile _profile;
 
     /// <param name="csharp">The C# engine (ADR-035), or null when this host has none (<c>language: csharp</c> is then refused).</param>
-    public RunQueryOp(Func<IScriptEngine> engine, Func<IRunHost> host, RunJournal? journal, FileLog log, Func<IScriptEngine>? csharp = null)
+    /// <param name="profile">The host (ADR-038): blocked calls and the host named in messages; Revit when null.</param>
+    public RunQueryOp(Func<IScriptEngine> engine, Func<IRunHost> host, RunJournal? journal, FileLog log, Func<IScriptEngine>? csharp = null,
+        HostProfile? profile = null)
     {
+        _profile = profile ?? HostProfile.Revit;
         _engine = engine;
         _csharp = csharp;
         _host = host;
@@ -68,6 +72,19 @@ public sealed class RunQueryOp : IOperationHandler
     public string Op => "run";
 
     public bool NeedsApiThread => true;
+
+    /// <summary><c>mode: query</c> is a read (always rolled back); only <c>mode: modify</c> may write (ADR-039).</summary>
+    public bool MayWrite(RequestEnvelope request)
+    {
+        try
+        {
+            return RunArgs.Mode(request) != RunArgs.Query;
+        }
+        catch (OperationException)
+        {
+            return true;   // an unknown mode is refused by Execute; until then it is not assumed to be a read
+        }
+    }
 
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
@@ -172,7 +189,7 @@ public sealed class RunQueryOp : IOperationHandler
         {
             throw Refused(runId, result);
         }
-        return Finish(runId, result, run, report, timeout, engine, write: report.WriteDetected || BlockedCalls.Classify(run.Error?.Inner) is not null, modify: null, cancellation);
+        return Finish(runId, result, run, report, timeout, engine, write: report.WriteDetected || _profile.ClassifyBlocked(run.Error?.Inner) is not null, modify: null, cancellation);
     }
 
     // ── mode: modify (M2) ────────────────────────────────────────────────────────────────────
@@ -201,7 +218,7 @@ public sealed class RunQueryOp : IOperationHandler
         if (!dryRun && target.Coexistence is { OtherAgentActive: true } coexistence && !target.CoexistAllowed)
         {
             throw new OperationException(ErrorCodes.AgentConflict,
-                "another assistant add-in is loaded in this Revit (" + string.Join(", ", coexistence.OtherAgents)
+                "another assistant add-in is loaded in this " + _profile.DisplayName + " (" + string.Join(", ", coexistence.OtherAgents)
                 + "): changes are not kept while it is (ADR-019); dry runs still work. Unload it, or set coexist_with_other_agents in config.json",
                 new JsonObject { ["other_agents"] = new JsonArray(coexistence.OtherAgents.Select(a => (JsonNode?)JsonValue.Create(a)).ToArray()) },
                 refused: true);
@@ -321,7 +338,7 @@ public sealed class RunQueryOp : IOperationHandler
             : _engine();
         if (!engine.TimeoutAvailable)
         {
-            throw new OperationException(ErrorCodes.TimeoutUnavailable, "the cooperative timeout is unavailable in this Revit session: scripts are refused");
+            throw new OperationException(ErrorCodes.TimeoutUnavailable, "the cooperative timeout is unavailable in this " + _profile.DisplayName + " session: scripts are refused");
         }
         return engine;
     }
@@ -392,7 +409,7 @@ public sealed class RunQueryOp : IOperationHandler
         bool write, (bool Kept, string? Reason)? modify, CancellationToken cancellation)
     {
         var blocked = new List<string>(report.Blocked);
-        string? fromError = BlockedCalls.Classify(run.Error?.Inner);
+        string? fromError = _profile.ClassifyBlocked(run.Error?.Inner);
         if (fromError is not null && !blocked.Contains(fromError))
         {
             blocked.Add(fromError);
@@ -629,10 +646,11 @@ public sealed class RunQueryOp : IOperationHandler
         }
     }
 
-    private static string LeftOpen(GuardReport report) =>
+    private string LeftOpen(GuardReport report) =>
         report.DocumentsOpened.Count == 0
             ? string.Empty
-            : "; " + report.DocumentsOpened.Count.ToString(CultureInfo.InvariantCulture) + " document(s) opened by the script are still open in Revit (documents_left_open)";
+            : "; " + report.DocumentsOpened.Count.ToString(CultureInfo.InvariantCulture) + " document(s) opened by the script are still open in "
+              + _profile.DisplayName + " (documents_left_open)";
 
     private (IReadOnlyList<OtherDocumentWrite> Others, IReadOnlyList<string> Opened) SafeElsewhere(IWriteGuard guard)
     {

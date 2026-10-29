@@ -80,11 +80,11 @@ def readable(exc: RiftError) -> RiftError:
 
 
 def expected_document(value: str | None) -> dict[str, str] | None:
-    """A path when it looks like one (separator or .rvt/.rfa/.rte), otherwise a title."""
+    """A path when it looks like one (separator or .rvt/.rfa/.rte/.dwg), otherwise a title."""
     if not value:
         return None
     lowered = value.lower()
-    if "\\" in value or "/" in value or lowered.endswith((".rvt", ".rfa", ".rte", ".rft")):
+    if "\\" in value or "/" in value or lowered.endswith((".rvt", ".rfa", ".rte", ".rft", ".dwg")):
         return {"path": value}
     return {"title": value}
 

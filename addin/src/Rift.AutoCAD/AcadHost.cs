@@ -1,8 +1,10 @@
 // Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -40,7 +42,7 @@ namespace Rift.AutoCAD;
 /// </summary>
 public sealed class AcadHost : IDisposable
 {
-    private static readonly string[] s_capabilities = { "context", "lease", "job", "tool" };
+    private static readonly string[] s_capabilities = { "context", "lease", "job", "compile", "run", "tool" };
     private static readonly string s_root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Brand.Id);
 
     private FileLog _log = FileLog.Null;
@@ -51,6 +53,7 @@ public sealed class AcadHost : IDisposable
     private LeaseManager? _lease;
     private RiftConfig _config = RiftConfig.Default;
     private Lazy<IronPythonEngine>? _engine;
+    private HostProfile _profile = HostProfile.AutoCad;
     private RunJournal? _journal;
     private InstanceInfo? _info;
     private string _version = "?";
@@ -71,6 +74,7 @@ public sealed class AcadHost : IDisposable
         _dispatcher = new AcadDispatcher(_log);
         _dispatcher.Start();
 
+        _profile = HostProfile.AutoCad.WithEvents(AcadEventNames());
         StartEngine();
         _journal = new RunJournal(Path.Combine(s_root, "runs"), RedactionContext.Current, TimeSpan.FromDays(14), _log);
 
@@ -83,12 +87,26 @@ public sealed class AcadHost : IDisposable
         _lease.Ended += (holder, reason) => _log.Write("lease of " + holder.Name + " " + holder.Version + " ended: " + reason);
 
         var jobs = new JobTable(TimeSpan.FromMinutes(10));
+        Func<IScriptEngine> engine = Engine;
+        Func<IRunHost> runHost = () => AcadRunHost.Current(() => _config, _log);
+        // ADR-035 in AutoCAD: C# scripts compile against the AutoCAD API assemblies AutoCAD itself loaded.
+        HostProfile profile = _profile;
+        var csharp = new Lazy<Rift.Scripting.CSharp.CSharpEngine>(() => new Rift.Scripting.CSharp.CSharpEngine(
+            Rift.Scripting.CSharp.CSharpHostShape.AutoCad(new[]
+            {
+                typeof(Database).Assembly.Location, typeof(AcApp).Assembly.Location,
+                typeof(Autodesk.AutoCAD.ApplicationServices.Core.Application).Assembly.Location,
+            }) with { Profile = profile }));
+        Func<IScriptEngine> csharpEngine = () => csharp.Value;
+        var runQuery = new RunQueryOp(engine, runHost, _journal, _log, csharpEngine, _profile);
         var router = new RequestRouter(
             new IOperationHandler[]
             {
                 new LeaseOp(_lease),
                 new JobOp(jobs),
                 new AcadContextOp(_version, () => _config, EngineState),
+                new CompileOp(engine, csharpEngine),
+                runQuery,
                 new ToolOp(new IToolHandler[] { new AcadProbeOp(() => _config) }),
             },
             jobs, _dispatcher, () => new TargetInfo(pid, _secrets.Generation, null), _log,
@@ -170,12 +188,12 @@ public sealed class AcadHost : IDisposable
         string baseDir = Path.GetDirectoryName(typeof(AcadHost).Assembly.Location) ?? string.Empty;
         string lib = Path.Combine(baseDir, "lib");
         FileLog log = _log;
-        // Tranche 1: the engine only proves it loads and that the timeout works in AutoCAD; scripts arrive in tranche 2
-        // with the AutoCAD host profile (ADR-038 §2).
+        HostProfile profile = _profile;
         _engine = new Lazy<IronPythonEngine>(() =>
         {
             var e = new IronPythonEngine(new[] { typeof(Database).Assembly, typeof(AcApp).Assembly }, Directory.Exists(lib) ? lib : null,
-                ScriptPolicy.Default);
+                profile);
+            e.DeferredCodeStopped += where => log.Write("deferred code stopped outside a run (ADR-036): " + where);
             log.Write("engine " + e.EngineVersion + " trace events before=" + e.TraceEventsCompiledBefore.ToString(CultureInfo.InvariantCulture)
                 + " after=" + e.TraceEventsCompiledAfter.ToString(CultureInfo.InvariantCulture)
                 + " timeout_available=" + e.TimeoutAvailable + " late_compile=" + e.LateCompile + " stdlib=" + Directory.Exists(lib));
@@ -194,6 +212,17 @@ public sealed class AcadHost : IDisposable
             }
         });
     }
+
+    /// <summary>The events of the loaded AutoCAD API (ADR-036, ADR-039): scripts may not name them.</summary>
+    private static IEnumerable<string> AcadEventNames() =>
+        new[] { typeof(AcApp), typeof(Autodesk.AutoCAD.ApplicationServices.Core.Application), typeof(Autodesk.AutoCAD.ApplicationServices.DocumentCollection),
+                typeof(Autodesk.AutoCAD.ApplicationServices.Document), typeof(Database), typeof(Autodesk.AutoCAD.EditorInput.Editor) }
+            .SelectMany(t => t.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
+            .Select(ev => ev.Name)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+    private IScriptEngine Engine() => (_engine ?? throw new InvalidOperationException("engine not started")).Value;
 
     private JsonNode? EngineState()
     {

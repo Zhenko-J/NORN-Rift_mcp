@@ -290,7 +290,7 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
             return {"ok": False, "error": {"code": "BAD_REQUEST", "message": str(exc)}}
         client: RevitClient | None = None
         try:
-            client = pool.get(pid)
+            client = pool.get(pid, rq.hosts)  # type: ignore[arg-type]
             return await _run_query.run_query(client, args)
         except RiftError as exc:
             if client is not None and exc.code in FORGET_ON:

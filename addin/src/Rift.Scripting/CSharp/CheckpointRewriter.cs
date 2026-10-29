@@ -1,5 +1,6 @@
 // Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 using System;
+using System.Collections.Generic;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -18,16 +19,14 @@ internal sealed class CheckpointRewriter : CSharpSyntaxRewriter
 {
     private static readonly StatementSyntax s_check = SyntaxFactory.ParseStatement("__rift_check();");
     private static readonly ExpressionSyntax s_ok = SyntaxFactory.ParseExpression("__rift_ok()");
-    private static readonly string[] s_tracked =
-    {
-        "Autodesk.Revit.DB.Transaction", "Autodesk.Revit.DB.SubTransaction", "Autodesk.Revit.DB.TransactionGroup",
-    };
-
+    private readonly IReadOnlyList<string> _tracked;
     private readonly SemanticModel _model;
 
-    public CheckpointRewriter(SemanticModel model)
+    /// <param name="profile">The host whose transaction types are tracked (ADR-038); Revit's when null.</param>
+    public CheckpointRewriter(SemanticModel model, HostProfile? profile = null)
     {
         _model = model;
+        _tracked = (profile ?? HostProfile.Revit).TrackedTransactionTypes;
     }
 
     public override SyntaxNode? VisitWhileStatement(WhileStatementSyntax node)
@@ -123,7 +122,7 @@ internal sealed class CheckpointRewriter : CSharpSyntaxRewriter
     }
 
     private bool IsTracked(ExpressionSyntax creation) =>
-        _model.GetTypeInfo(creation).Type is { } t && Array.IndexOf(s_tracked, t.ToDisplayString()) >= 0;
+        _model.GetTypeInfo(creation).Type is { } t && System.Linq.Enumerable.Contains(_tracked, t.ToDisplayString());
 
     private static InvocationExpressionSyntax Track(ExpressionSyntax created) =>
         SyntaxFactory.InvocationExpression(SyntaxFactory.IdentifierName("__rift_track"),

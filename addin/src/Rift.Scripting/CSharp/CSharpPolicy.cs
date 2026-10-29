@@ -130,7 +130,8 @@ public static class CSharpPolicy
         return found;
     }
 
-    public static IReadOnlyList<CSharpViolation> CheckSymbols(SyntaxNode body, SemanticModel model, int lineOffset)
+    /// <param name="profile">The host whose namespaces, denied types and deferred members apply (ADR-038); Revit's when null.</param>
+    public static IReadOnlyList<CSharpViolation> CheckSymbols(SyntaxNode body, SemanticModel model, int lineOffset, HostProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(model);
@@ -153,7 +154,7 @@ public static class CSharpPolicy
             IEnumerable<ISymbol> symbols = info.Symbol is { } s ? new[] { s } : info.CandidateSymbols;
             foreach (ISymbol symbol in symbols)
             {
-                string? reason = Refusal(symbol);
+                string? reason = Refusal(symbol, profile);
                 if (reason is not null && seen.Add((Line(n, lineOffset), symbol.ToDisplayString())))
                 {
                     found.Add(new CSharpViolation(Line(n, lineOffset), symbol.ToDisplayString(), reason));
@@ -164,9 +165,11 @@ public static class CSharpPolicy
     }
 
     /// <summary>Why <paramref name="symbol"/> is refused, or null.</summary>
-    public static string? Refusal(ISymbol symbol)
+    public static string? Refusal(ISymbol symbol, HostProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(symbol);
+        HostProfile host = profile ?? HostProfile.Revit;
+        string? TypeRefusal(ITypeSymbol type) => TypeRefusalIn(type, host);
         switch (symbol)
         {
             case INamespaceSymbol or ILocalSymbol or IParameterSymbol or ILabelSymbol or IRangeVariableSymbol or IDiscardSymbol:
@@ -182,10 +185,10 @@ public static class CSharpPolicy
             return ownerReason;
         }
         // ADR-036: posted commands, updaters, dockable panes and opening or copying documents act after or outside the guard.
-        if (owner is not null && symbol is not IEventSymbol && ScriptPolicy.DeferredMembers.Contains(symbol.Name)
-            && owner.ContainingNamespace?.ToDisplayString().StartsWith("Autodesk.Revit", StringComparison.Ordinal) == true)
+        if (owner is not null && symbol is not IEventSymbol && host.Deferred.Contains(symbol.Name)
+            && owner.ContainingNamespace?.ToDisplayString().StartsWith(host.ApiRoot, StringComparison.Ordinal) == true)
         {
-            return ScriptPolicy.Reason(symbol.Name, ScriptPolicy.Default);
+            return host.Reason(symbol.Name);
         }
         if (owner?.ToDisplayString() == "System.Type" && !s_typeMembers.Contains(symbol.Name))
         {
@@ -205,8 +208,9 @@ public static class CSharpPolicy
         return null;
     }
 
-    private static string? TypeRefusal(ITypeSymbol type)
+    private static string? TypeRefusalIn(ITypeSymbol type, HostProfile host)
     {
+        string? TypeRefusal(ITypeSymbol t) => TypeRefusalIn(t, host);
         switch (type)
         {
             case IArrayTypeSymbol a:
@@ -230,7 +234,7 @@ public static class CSharpPolicy
             {
                 full = full[..generic];
             }
-            if (DeniedTypes.Contains(full))
+            if (host.CSharpDeniedTypes.Contains(full))
             {
                 return full + " is not allowed";
             }
@@ -239,7 +243,7 @@ public static class CSharpPolicy
             {
                 ns = string.Empty;
             }
-            if (!AllowedNamespaces.Contains(ns))
+            if (!host.CSharpNamespaces.Contains(ns))
             {
                 return "namespace " + ns + " is not allowed (" + full + ")";
             }

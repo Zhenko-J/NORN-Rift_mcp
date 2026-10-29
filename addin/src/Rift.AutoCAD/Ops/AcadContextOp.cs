@@ -73,10 +73,11 @@ internal sealed class AcadContextOp : IOperationHandler
                 : new JsonObject { ["mode"] = mode, ["label"] = WorkMode.Label(mode) },
             ["policy"] = new JsonObject
             {
-                // M6 tranche 1: AutoCAD answers the context only; scripts and changes come with the next tranches.
+                // M6 tranche 2: run_query reads the drawing; changes come with tranche 4.
                 ["read_only"] = true,
                 ["milestone"] = "M6",
-                ["run_modes"] = new JsonArray(),
+                ["run_modes"] = new JsonArray("query"),
+                ["script_variables"] = new JsonArray("doc", "db", "ed", "DbS", "Geo", "Acad", "System", "h", "inputs", "report_progress"),
                 ["document_class"] = active is null ? null : DocumentClassifier.Name(DocumentClassifier.Classify(PathOf(active), config)),
             },
             ["command_context"] = AcadDispatcher.InCommandContext,
