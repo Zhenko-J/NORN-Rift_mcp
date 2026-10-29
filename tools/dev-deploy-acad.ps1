@@ -32,12 +32,19 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
 if (Test-Path -LiteralPath $target) {
     # Replace the files in place; a file left over from an older build stays (nothing is deleted without the user).
     Write-Host "updating $target"
 } else {
     Write-Host "creating $target"
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
 }
-Copy-Item -Path (Join-Path $source '*') -Destination $target -Recurse -Force
+# -LiteralPath everywhere: a checkout path may hold brackets, which -Path reads as a wildcard pattern.
+Get-ChildItem -LiteralPath $source | Copy-Item -Destination $target -Recurse -Force
+$expected = (Get-ChildItem -LiteralPath $source -Recurse -File).Count
+$copied = (Get-ChildItem -LiteralPath $target -Recurse -File).Count
+if ($copied -lt $expected) {
+    Write-Host "only $copied of $expected file(s) reached $target" -ForegroundColor Red
+    exit 1
+}
 Write-Host "RIFT for AutoCAD deployed to $target. Start AutoCAD, open a drawing, type RIFTSTATUS." -ForegroundColor Green
