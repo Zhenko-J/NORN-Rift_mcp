@@ -9,7 +9,7 @@ Dossier ouvert le 2026-10-29. Question de départ : « tu serais capable de conn
 
 ## Tranches
 - [x] Tranche 1 — balle traçante : `get_context` AutoCAD par le vrai tube, amorce + contexte isolé, `list_targets` montre Revit et AutoCAD ; preuve « une entrée d'annulation » (2026-10-29, recetté dans AutoCAD 2026 build 25.1.122 ; mesures dans ADR-039 **Evidence**)
-- [ ] Tranche 2 — `run_query` dans AutoCAD sous profil d'hôte et garde de lecture
+- [x] Tranche 2 — `run_query` dans AutoCAD sous profil d'hôte et garde de lecture (2026-10-29, recettée : 8 contrôles sur 8 de `prototypes/acad_query_check.py`)
 - [ ] Tranche 3 — lecture typée : `acad_describe_drawing` et les 5 outils de liste
 - [ ] Tranche 4 — écritures gardées : calques et unités (`run_modify`, `acad_map_layers`…)
 - [ ] Tranche 5 — cartouches et création simple
@@ -39,5 +39,11 @@ Dossier ouvert le 2026-10-29. Question de départ : « tu serais capable de conn
   - `SendStringToExecute` est perdu depuis le contexte de commande : envoyer une commande est une opération du contexte d'application ;
   - le bac à sable de Claude Code bloque l'écriture dans `%APPDATA%` : le déploiement de développement se lance hors bac à sable ; `Copy-Item -Path` lit les crochets du chemin du dépôt comme un motif — `setup.ps1` est à vérifier sur ce point en tranche 8 ;
   - un dessin de test doit porter le marqueur exact (`SANDBOX`…), une faute de frappe le classe « non marqué ».
+- Tranche 2, résultats de la recette (2026-10-29) — à reprendre dans les tranches suivantes :
+  - les événements d'objets d'AutoCAD ne partent qu'à la validation d'une transaction : une garde qui annule doit lire `TransactionManager.GetAllObjects()` (nouveaux, modifiés, effacés) avant d'annuler ; même méthode pour le reçu de la garde d'écriture (tranche 4) ;
+  - `TopTransaction` rend un nouvel objet à chaque appel : jamais de comparaison par référence ; annuler par l'objet propriétaire ; un objet `Transaction` d'une transaction terminée ne doit jamais atteindre le finaliseur (plantage d'AutoCAD constaté une fois) ;
+  - une écriture annulée met `DBMOD` à 1 : le critère A2 se mesure sur des lectures seulement, et `WRITE_IN_QUERY` fait foi pour A3 ;
+  - décision n° 4 de la porte 3 tranchée : la liste AutoCAD refuse `DocumentManager` au lieu de `Add`, et laisse de côté les événements par objet (`Modified`, `Erased`…), trop courants comme noms ; la sentinelle entre deux runs arrête un gestionnaire laissé sur un objet ;
+  - les scripts AutoCAD lisent par `db.TransactionManager.TopTransaction` (la transaction de la garde) ; `tx` n'est pas fourni.
 - Règle du mainteneur : ne jamais retirer un élément existant sans demande explicite. D'où : `acad_map_layers` ne retire jamais un calque vidé ; le retrait passe par `acad_purge`, confirmé dans le chat.
 - Dépôt public : aucun nom d'organisation, de client, de projet, de gabarit ni de chemin de poste dans ces documents.
