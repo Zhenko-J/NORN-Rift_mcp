@@ -441,7 +441,7 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
         if spec_.status != "implemented" or spec_.name not in _typed.ARGS:
             continue
         mcp.add_tool(
-            _typed.make_tool(spec_.name, spec_.risk == "never_auto", guarded),
+            _typed.make_tool(spec_.name, spec_.risk == "never_auto", guarded, spec_.hosts),
             name=spec_.name,
             description=spec_.description + UNTRUSTED,
             annotations=annotations(spec_),

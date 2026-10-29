@@ -35,7 +35,13 @@
       "mcp__rift__survey",
       "mcp__rift__result_ref",
       "mcp__rift__list_baked_tools",
-      "mcp__rift__list_targets"
+      "mcp__rift__list_targets",
+      "mcp__rift__acad_describe_drawing",
+      "mcp__rift__acad_list_layers",
+      "mcp__rift__acad_list_blocks",
+      "mcp__rift__acad_list_xrefs",
+      "mcp__rift__acad_list_layouts",
+      "mcp__rift__acad_find_entities"
     ],
     "ask": [
       "mcp__rift__run_query",

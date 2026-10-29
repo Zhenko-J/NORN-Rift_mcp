@@ -22,15 +22,22 @@ public sealed record TypedTool(string Name, bool Writes, string Source, bool Del
 public sealed class TypedToolCatalog
 {
     public const string ResourcePrefix = "Rift.Scripting.Tools.";
+
+    /// <summary>ADR-038: AutoCAD's typed tools (<c>Tools/AutoCad/*.py</c>, all named <c>acad_*</c>), under their own prefix.</summary>
+    public const string AcadResourcePrefix = "Rift.Scripting.AcadTools.";
     public const string CommonName = "_common";
 
     private readonly Dictionary<string, TypedTool> _byName;
 
-    public TypedToolCatalog(IEnumerable<TypedTool> tools)
+    public TypedToolCatalog(IEnumerable<TypedTool> tools, int preludeLines = 0)
     {
         ArgumentNullException.ThrowIfNull(tools);
         _byName = tools.ToDictionary(t => t.Name, StringComparer.Ordinal);
+        Prelude = preludeLines;
     }
+
+    /// <summary>Number of lines of this catalogue's own prelude (each host has one).</summary>
+    public int Prelude { get; }
 
     public static TypedToolCatalog Default { get; } = Load(typeof(TypedToolCatalog).Assembly);
 
@@ -45,14 +52,24 @@ public sealed class TypedToolCatalog
 
     public static TypedToolCatalog Load(Assembly assembly)
     {
+        TypedToolCatalog revit = Load(assembly, HostProfile.Revit);
+        PreludeLines = revit.Prelude;
+        return revit;
+    }
+
+    /// <summary>The typed tools of host <paramref name="profile"/> (ADR-038): Revit's, or AutoCAD's <c>acad_*</c> tools.</summary>
+    public static TypedToolCatalog Load(Assembly assembly, HostProfile profile)
+    {
         ArgumentNullException.ThrowIfNull(assembly);
-        string common = Read(assembly, ResourcePrefix + CommonName + ".py")
-            ?? throw new InvalidOperationException("typed tool prelude missing: " + CommonName + ".py");
-        PreludeLines = common.Split('\n').Length;
+        ArgumentNullException.ThrowIfNull(profile);
+        string prefix = profile.Name == HostProfile.Revit.Name ? ResourcePrefix : AcadResourcePrefix;
+        string common = Read(assembly, prefix + CommonName + ".py")
+            ?? throw new InvalidOperationException("typed tool prelude missing: " + prefix + CommonName + ".py");
+        int preludeLines = common.Split('\n').Length;
         var tools = new List<TypedTool>();
-        foreach (string resource in assembly.GetManifestResourceNames().Where(r => r.StartsWith(ResourcePrefix, StringComparison.Ordinal) && r.EndsWith(".py", StringComparison.Ordinal)))
+        foreach (string resource in assembly.GetManifestResourceNames().Where(r => r.StartsWith(prefix, StringComparison.Ordinal) && r.EndsWith(".py", StringComparison.Ordinal)))
         {
-            string name = resource[ResourcePrefix.Length..^3];
+            string name = resource[prefix.Length..^3];
             if (name == CommonName)
             {
                 continue;
@@ -68,7 +85,7 @@ public sealed class TypedToolCatalog
             };
             tools.Add(new TypedTool(name, writes, common + "\n" + body, deletes));
         }
-        return new TypedToolCatalog(tools);
+        return new TypedToolCatalog(tools, preludeLines);
     }
 
     private static string? Read(Assembly assembly, string resource)

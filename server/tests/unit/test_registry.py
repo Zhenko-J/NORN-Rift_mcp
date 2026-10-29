@@ -29,7 +29,7 @@ def test_m1_to_m3_are_shipped_and_m4_in_part() -> None:
         "get_change_records",
         "cancel_job",
     ]
-    assert {t.wave for t in implemented()} == {"M1", "M2", "M3", "M4"}
+    assert {t.wave for t in implemented()} == {"M1", "M2", "M3", "M4", "M6"}
     designed = {t.name for t in TOOLS if t.status == "designed"}
     assert designed == set()
     assert len(implemented()) == len(TOOLS) - len(designed)
@@ -165,3 +165,28 @@ def test_writes_that_overwrite_are_annotated_destructive() -> None:
         spec = by_name[name]
         assert spec.destructive, name
         assert spec.risk == "never_auto", name
+
+
+def test_autocad_tools() -> None:
+    """M6 test 13 (ADR-038): AutoCAD's tools are named acad_*, served by AutoCAD only, and the
+    reads are auto, read-only fixed reads."""
+    acad = [t for t in TOOLS if t.name.startswith("acad_")]
+    assert {t.name for t in acad} >= {
+        "acad_describe_drawing",
+        "acad_list_layers",
+        "acad_list_blocks",
+        "acad_list_xrefs",
+        "acad_list_layouts",
+        "acad_find_entities",
+    }
+    for t in acad:
+        assert t.hosts == ("autocad",), t.name
+        assert t.wave == "M6", t.name
+    for t in TOOLS:
+        if not t.name.startswith("acad_"):
+            assert "revit" in t.hosts, t.name
+    for name in ("acad_describe_drawing", "acad_list_layers", "acad_find_entities"):
+        spec = get(name)
+        assert (spec.risk, spec.read_only, spec.status) == ("auto", True, "implemented")
+    assert get("run_query").hosts == ("revit", "autocad")
+    assert get("run_modify").hosts == ("revit",)

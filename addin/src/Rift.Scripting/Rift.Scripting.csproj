@@ -20,5 +20,7 @@
     <EmbeddedResource Include="Presets\*.py" LogicalName="Rift.Scripting.Presets.%(Filename)%(Extension)" />
     <!-- Typed tools (M3, ADR-032): one script per tool, _common.py prepended at load time by TypedToolCatalog. -->
     <EmbeddedResource Include="Tools\*.py" LogicalName="Rift.Scripting.Tools.%(Filename)%(Extension)" />
+    <!-- ADR-038: the AutoCAD typed tools, under their own prefix so that the Revit catalogue never sees them. -->
+    <EmbeddedResource Include="Tools\AutoCad\*.py" LogicalName="Rift.Scripting.AcadTools.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

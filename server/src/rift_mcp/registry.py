@@ -21,16 +21,18 @@ from typing import Literal
 
 Risk = Literal["auto", "ask", "never_auto"]
 Status = Literal["implemented", "designed"]
-Wave = Literal["M1", "M2", "M3", "M4"]
+Wave = Literal["M1", "M2", "M3", "M4", "M6"]
 
-WAVES: tuple[Wave, ...] = ("M1", "M2", "M3", "M4")
-CURRENT_WAVE: Wave = "M4"
+#: M5 (ribbon and in-Revit UI) added no tool, so it is not a tool wave.
+WAVES: tuple[Wave, ...] = ("M1", "M2", "M3", "M4", "M6")
+CURRENT_WAVE: Wave = "M6"
 
 WAVE_TITLES: dict[str, str] = {
     "M1": "read-only end to end",
     "M2": "guarded writes",
     "M3": "typed library, wave 1",
     "M4": "free code wave 2 and operations",
+    "M6": "RIFT in AutoCAD",
 }
 
 #: Remote operations that only read the model through fixed code (ADR-012). ``risk="auto"`` is
@@ -82,6 +84,13 @@ FIXED_READ_OPS: frozenset[str] = frozenset(
             "audit_model",
             "survey",
             "result_ref",
+            # M6 (ADR-038): AutoCAD's fixed reads.
+            "acad_describe_drawing",
+            "acad_list_layers",
+            "acad_list_blocks",
+            "acad_list_xrefs",
+            "acad_list_layouts",
+            "acad_find_entities",
         )
     }
 )
@@ -976,6 +985,69 @@ TOOLS: tuple[ToolSpec, ...] = (
         "rvt-mcp:revit_activate_view",
         status="implemented",
     ),
+    # ── M6 — RIFT in AutoCAD (ADR-038): typed reads of the active drawing ─────────────────────
+    replace(
+        _read(
+            "acad_describe_drawing",
+            "M6",
+            "autocad",
+            "AutoCAD: what the active drawing holds, in one answer: units, layers with their "
+            "number of objects, blocks with their insertions, external references with their "
+            "state, layouts with their title blocks, totals by class. Counts cover model space "
+            "and the paper spaces, not the contents of block definitions.",
+        ),
+        status="implemented",
+    ),
+    replace(
+        _read(
+            "acad_list_layers",
+            "M6",
+            "autocad",
+            "AutoCAD: layers with colour, linetype, lineweight, on, frozen, locked, plottable and "
+            "their number of objects; name_like filters with wildcards.",
+        ),
+        status="implemented",
+    ),
+    replace(
+        _read(
+            "acad_list_blocks",
+            "M6",
+            "autocad",
+            "AutoCAD: block definitions with their attribute definitions and their insertions in "
+            "model space and paper spaces (external references excepted).",
+        ),
+        status="implemented",
+    ),
+    replace(
+        _read(
+            "acad_list_xrefs",
+            "M6",
+            "autocad",
+            "AutoCAD: external references with their saved path, status (resolved, not found, "
+            "unloaded), attach or overlay, nesting and insertions.",
+        ),
+        status="implemented",
+    ),
+    replace(
+        _read(
+            "acad_list_layouts",
+            "M6",
+            "autocad",
+            "AutoCAD: layouts in tab order with device, paper and scale, and their title blocks "
+            "(block references with attributes) with the attribute values.",
+        ),
+        status="implemented",
+    ),
+    replace(
+        _read(
+            "acad_find_entities",
+            "M6",
+            "autocad",
+            "AutoCAD: entities by layer (wildcards), DXF class, space and window, with handle, "
+            "layer and extents; at most limit rows, the total is counted.",
+        ),
+        status="implemented",
+    ),
 )
 
 
@@ -985,7 +1057,14 @@ MULTI_HOST: frozenset[str] = frozenset(
     {"get_context", "list_targets", "switch_target", "choose_mode", "run_query"}
 )
 
-TOOLS = tuple(replace(t, hosts=("revit", "autocad")) if t.name in MULTI_HOST else t for t in TOOLS)
+TOOLS = tuple(
+    replace(t, hosts=("revit", "autocad"))
+    if t.name in MULTI_HOST
+    else replace(t, hosts=("autocad",))
+    if t.name.startswith("acad_")
+    else t
+    for t in TOOLS
+)
 
 
 class RegistryError(ValueError):

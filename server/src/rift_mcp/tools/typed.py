@@ -302,6 +302,34 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     ],
     # elements
     "list_levels": [],
+    # M6 — AutoCAD (ADR-038): objects are referred to by handle; counts cover model and paper spaces
+    "acad_describe_drawing": [],
+    "acad_list_layers": [
+        ("name_like", str | None, None, "only layers whose name matches (wildcards * and ?)"),
+    ],
+    "acad_list_blocks": [
+        ("name_like", str | None, None, "only blocks whose name matches (wildcards * and ?)"),
+        ("include_anonymous", bool, False, "also list anonymous blocks (*U, *D…)"),
+    ],
+    "acad_list_xrefs": [],
+    "acad_list_layouts": [],
+    "acad_find_entities": [
+        ("layer", str | None, None, "layer name, wildcards * and ? allowed"),
+        (
+            "dxf_class",
+            str | None,
+            None,
+            "DXF class: LINE, LWPOLYLINE, INSERT, TEXT, MTEXT…",
+        ),
+        ("space", Literal["model", "paper", "all"], "all", "model space, paper spaces or both"),
+        (
+            "within",
+            dict[str, list[float]] | None,
+            None,
+            "window {min: [x, y], max: [x, y]} the extents must fall inside",
+        ),
+        ("limit", int, 500, "at most this many rows (1-5000); the total is still counted"),
+    ],
     "list_views": [("view_type", str | None, None, "FloorPlan, CeilingPlan, Section, Elevation…")],
     # Revit window (M4): the selection and the view change, the model does not
     "select_elements": [("element_ids", Ids, REQUIRED, "element ids; an empty list clears")],
@@ -495,18 +523,19 @@ def readable(exc: RiftError) -> RiftError:
     return RiftError(exc.code, text.strip()[:500], exc.details)
 
 
-Guarded = Callable[
-    [int | None, Callable[[Any], Awaitable[dict[str, Any]]]], Awaitable[dict[str, Any]]
-]
+Guarded = Callable[..., Awaitable[dict[str, Any]]]
 
 
 def make_tool(
-    name: str, writes: bool, guarded: Guarded
+    name: str, writes: bool, guarded: Guarded, hosts: tuple[str, ...] = ("revit",)
 ) -> Callable[..., Awaitable[dict[str, Any]]]:
-    """An MCP tool function whose signature (hence its input schema) comes from ``ARGS``."""
+    """An MCP tool function whose signature (hence its input schema) comes from ``ARGS``; the
+    call goes to an instance of ``hosts`` (ADR-038)."""
 
     async def tool(**kwargs: Any) -> dict[str, Any]:
-        return await guarded(kwargs.get("pid"), lambda c: call_typed(c, name, writes, kwargs))
+        return await guarded(
+            kwargs.get("pid"), lambda c: call_typed(c, name, writes, kwargs), hosts
+        )
 
     tool.__name__ = name
     tool.__signature__ = signature(name, writes)  # type: ignore[attr-defined]

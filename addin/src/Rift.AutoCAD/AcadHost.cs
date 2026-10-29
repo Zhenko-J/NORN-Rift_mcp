@@ -107,7 +107,13 @@ public sealed class AcadHost : IDisposable
                 new AcadContextOp(_version, () => _config, EngineState),
                 new CompileOp(engine, csharpEngine),
                 runQuery,
-                new ToolOp(new IToolHandler[] { new AcadProbeOp(() => _config) }),
+                new ToolOp(new IToolHandler[]
+                {
+                    new AcadProbeOp(() => _config),
+                    // ADR-038: AutoCAD's own typed tools (acad_*), run through the query and modify paths of run_query.
+                    new Rift.Scripting.Tools.TypedToolOp(
+                        Rift.Scripting.Tools.TypedToolCatalog.Load(typeof(Rift.Scripting.Tools.TypedToolCatalog).Assembly, _profile), runQuery),
+                }),
             },
             jobs, _dispatcher, () => new TargetInfo(pid, _secrets.Generation, null), _log,
             startTimeout: TimeSpan.FromSeconds(_config.StartTimeoutS), lease: _lease,

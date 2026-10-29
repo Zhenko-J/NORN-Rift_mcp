@@ -2,7 +2,7 @@
   "server": "rift",
   "version": "1.0.0",
   "protocol": "2.1",
-  "current_wave": "M4",
+  "current_wave": "M6",
   "waves": [
     {
       "id": "M1",
@@ -19,6 +19,10 @@
     {
       "id": "M4",
       "title": "free code wave 2 and operations"
+    },
+    {
+      "id": "M6",
+      "title": "RIFT in AutoCAD"
     }
   ],
   "tools": [
@@ -1621,6 +1625,108 @@
         "rvt-mcp:revit_activate_view"
       ],
       "description": "Ask Revit to make a view active; it switches once the call has returned. The model does not change."
+    },
+    {
+      "name": "acad_describe_drawing",
+      "wave": "M6",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_describe_drawing",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: what the active drawing holds, in one answer: units, layers with their number of objects, blocks with their insertions, external references with their state, layouts with their title blocks, totals by class. Counts cover model space and the paper spaces, not the contents of block definitions."
+    },
+    {
+      "name": "acad_list_layers",
+      "wave": "M6",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_list_layers",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: layers with colour, linetype, lineweight, on, frozen, locked, plottable and their number of objects; name_like filters with wildcards."
+    },
+    {
+      "name": "acad_list_blocks",
+      "wave": "M6",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_list_blocks",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: block definitions with their attribute definitions and their insertions in model space and paper spaces (external references excepted)."
+    },
+    {
+      "name": "acad_list_xrefs",
+      "wave": "M6",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_list_xrefs",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: external references with their saved path, status (resolved, not found, unloaded), attach or overlay, nesting and insertions."
+    },
+    {
+      "name": "acad_list_layouts",
+      "wave": "M6",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_list_layouts",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: layouts in tab order with device, paper and scale, and their title blocks (block references with attributes) with the attribute values."
+    },
+    {
+      "name": "acad_find_entities",
+      "wave": "M6",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_find_entities",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: entities by layer (wildcards), DXF class, space and window, with handle, layer and extents; at most limit rows, the total is counted."
     }
   ],
   "prompts": [
