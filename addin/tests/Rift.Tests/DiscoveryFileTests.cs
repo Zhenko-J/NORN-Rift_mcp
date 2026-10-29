@@ -112,7 +112,7 @@ public sealed class DiscoveryFileTests : IDisposable
     [Fact]
     public void Prefixes_do_not_touch_each_other()
     {
-        // M5 test 6 (ADR-038): AutoCAD writes acad-<pid>.*, and each host purges only its own dead pids.
+        // M6 test 6 (ADR-038): AutoCAD writes acad-<pid>.*, and each host purges only its own dead pids.
         var revit = new DiscoveryFile(_dir, FileLog.Null);
         var acad = new DiscoveryFile(_dir, FileLog.Null, DiscoveryFile.AcadPrefix);
         Assert.Equal(Path.Combine(_dir, "acad-400.json"), acad.Write(Info(400, 1)));
@@ -132,7 +132,7 @@ public sealed class DiscoveryFileTests : IDisposable
     [Fact]
     public void InstanceInfo_host_fields()
     {
-        // M5 test 7 (protocol 2.1): host and host_version are added; a Revit record keeps revit_version.
+        // M6 test 7 (protocol 2.1): host and host_version are added; a Revit record keeps revit_version.
         var revit = new DiscoveryFile(_dir, FileLog.Null);
         JsonNode r = JsonNode.Parse(File.ReadAllText(revit.Write(Info(600, 1) with { HostVersion = "2026" })))!;
         Assert.Equal("revit", r["host"]!.GetValue<string>());

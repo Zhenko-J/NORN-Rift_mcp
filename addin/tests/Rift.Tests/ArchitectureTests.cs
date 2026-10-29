@@ -21,11 +21,11 @@ public sealed class ArchitectureTests
         AssemblyName[] refs = anchor.Assembly.GetReferencedAssemblies();
         Assert.DoesNotContain(refs, r => r.Name!.StartsWith("RevitAPI", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(refs, r => r.Name!.Contains("pyRevit", StringComparison.OrdinalIgnoreCase));
-        // M5 test 10 (ADR-038): nor the AutoCAD API.
+        // M6 test 10 (ADR-038): nor the AutoCAD API.
         Assert.DoesNotContain(refs, r => s_acadApi.Contains(r.Name, StringComparer.OrdinalIgnoreCase));
     }
 
-    /// <summary>M5 test 10 (ADR-038): each host's assembly references its own API only (read from the built files).</summary>
+    /// <summary>M6 test 10 (ADR-038): each host's assembly references its own API only (read from the built files).</summary>
     [Theory]
     [InlineData("Rift.AutoCAD", "RevitAPI")]
     [InlineData("Rift.AutoCAD.Bootstrap", "RevitAPI")]

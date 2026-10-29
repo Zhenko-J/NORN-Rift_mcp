@@ -73,9 +73,9 @@ internal sealed class AcadContextOp : IOperationHandler
                 : new JsonObject { ["mode"] = mode, ["label"] = WorkMode.Label(mode) },
             ["policy"] = new JsonObject
             {
-                // M5 tranche 1: AutoCAD answers the context only; scripts and changes come with the next tranches.
+                // M6 tranche 1: AutoCAD answers the context only; scripts and changes come with the next tranches.
                 ["read_only"] = true,
-                ["milestone"] = "M5",
+                ["milestone"] = "M6",
                 ["run_modes"] = new JsonArray(),
                 ["document_class"] = active is null ? null : DocumentClassifier.Name(DocumentClassifier.Classify(PathOf(active), config)),
             },

@@ -1,10 +1,10 @@
-# Architecture : M5 — RIFT dans AutoCAD
+# Architecture : M6 — RIFT dans AutoCAD
 
 Rédigée le 2026-10-29 après lecture du code au commit `34a6960`. Porte 1 approuvée : une seule installation, deux logiciels.
 
 ## Code existant lu
 
-| Fichier | Ce qu'il fait aujourd'hui | Ce que M5 en fait |
+| Fichier | Ce qu'il fait aujourd'hui | Ce que M6 en fait |
 |---|---|---|
 | `addin/src/Rift.Core/**` (transport, sécurité, bail, tâches, journal, routeur, découverte, politique) | cœur sans référence à Revit, testé hors Revit | **réutilisé tel quel** par le côté AutoCAD ; quelques noms à rendre neutres (voir « Ce qui est propre à Revit dans le cœur ») |
 | `Rift.Core/Protocol/RequestRouter.cs` | décode, authentifie, mène le bail, met la tâche en file sur le fil API via `IJobRunner`, renvoie `REVIT_BUSY` si la tâche ne démarre pas | réutilisé ; le code d'occupation devient un paramètre de l'hôte (`REVIT_BUSY` reste pour Revit) |
@@ -35,7 +35,7 @@ Rédigée le 2026-10-29 après lecture du code au commit `34a6960`. Porte 1 appr
 
 À rendre neutre **sans rien changer pour Revit** (critère 6) :
 
-| Élément | Aujourd'hui | M5 |
+| Élément | Aujourd'hui | M6 |
 |---|---|---|
 | `ErrorCodes.RevitBusy` | seul code d'occupation | inchangé pour Revit ; AutoCAD renvoie `ACAD_BUSY` (ajout mineur du protocole) |
 | `DiscoveryFile` | préfixe `revit-` en dur | préfixe passé au constructeur ; Revit garde `revit-` |
@@ -104,7 +104,7 @@ Rédigée le 2026-10-29 après lecture du code au commit `34a6960`. Porte 1 appr
 | .NET SDK | 8.0.400 (`global.json`), C# 12 | inchangé ; `BannedApiAnalyzers` s'applique à `Rift.AutoCAD` |
 | IronPython | 3.4.2 | inchangé ; options de trace obligatoires (ADR-016) ; auto-test de trace refait au démarrage d'AutoCAD |
 | Roslyn | version actuelle de `Rift.Scripting` | compile contre les assemblages AutoCAD chargés par AutoCAD |
-| Revit | 2026.3 | **inchangé** ; recette Revit rejouée en fin de M5 (critère 6) |
+| Revit | 2026.3 | **inchangé** ; recette Revit rejouée en fin de M6 (critère 6) |
 | CPython, `mcp`, `pydantic`, `psutil`, `anyio` | inchangés | — |
 
 ## Points à trancher à la porte 2 (proposés, à confirmer)

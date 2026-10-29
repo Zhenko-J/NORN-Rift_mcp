@@ -108,7 +108,7 @@ class ClientPool:
         resolver: Callable[[tuple[Host, ...], int | None, int | None], int | None] | None = None,
     ) -> None:
         self._factory = factory or default_client_factory
-        # A test factory without a resolver keeps the pre-M5 rule: the pid asked, else the pinned.
+        # A test factory without a resolver keeps the pre-M6 rule: the pid asked, else the pinned.
         self._resolver = resolver or (
             default_resolver
             if factory is None

@@ -1,4 +1,4 @@
-# Plan de tranches : M5 — RIFT dans AutoCAD
+# Plan de tranches : M6 — RIFT dans AutoCAD
 
 Rédigé le 2026-10-29 après approbation de la porte 3. Chaque tranche va de l'assistant au dessin et se termine par quelque chose qu'on peut lancer. Numéros de tests et de contrôles : ceux de `03-conception.md`.
 
@@ -72,7 +72,7 @@ Rédigé le 2026-10-29 après approbation de la porte 3. Chaque tranche va de l'
 
 ## Tranche 9 — recette et documentation
 
-- `docs/PROTOCOL.md` 2.1, `SECURITY.md` (limite de la garde AutoCAD, variables système si elles restent hors transaction), README (feuille de route M5, table des outils générée), `agents/install.md`, `agents/first-session.md`, CHANGELOG.
+- `docs/PROTOCOL.md` 2.1, `SECURITY.md` (limite de la garde AutoCAD, variables système si elles restent hors transaction), README (feuille de route M6, table des outils générée), `agents/install.md`, `agents/first-session.md`, CHANGELOG.
 - Contrôle **A10** : `rift-mcp selftest` Revit et la recette Revit rejoués sans écart, sur une copie `SANDBOX`.
 - Contrôle **A11** : nettoyage des trois DWG chronométré à la main puis avec l'assistant (critère 2 : moins de 5 minutes au lieu de 30) ; c'est toi qui fais la partie « à la main ».
 

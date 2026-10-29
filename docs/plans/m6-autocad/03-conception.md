@@ -1,4 +1,4 @@
-# Conception : M5 — RIFT dans AutoCAD
+# Conception : M6 — RIFT dans AutoCAD
 
 Rédigée le 2026-10-29 après approbation de la porte 2. Signatures, pile d'appels, tests et incertitudes ; pas de corps de méthode.
 

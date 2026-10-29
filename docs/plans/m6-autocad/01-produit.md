@@ -1,4 +1,4 @@
-# Produit : M5 — RIFT dans AutoCAD
+# Produit : M6 — RIFT dans AutoCAD
 
 ## Problème
 
@@ -31,13 +31,13 @@ Ce que veut l'utilisateur : poser à son assistant, sur le dessin ouvert dans Au
 
 > RIFT parle maintenant aussi à AutoCAD. Ouvrez un DWG reçu d'un géomètre ou d'un bureau d'études, demandez à votre assistant ce qu'il contient : calques, blocs, références externes, unités et présentations, en une réponse. Demandez-lui de remettre les calques à votre charte, de retirer ce qui encombre, de remplir les cartouches de toutes les présentations ou de sortir les PDF : en Heimdall, il vous montre d'abord ce qu'il va changer, chaque modification gardée s'annule d'un seul « Annuler », et rien n'est supprimé sans votre accord dans le chat. C'est la même installation, les mêmes modes et les mêmes garde-fous que pour Revit ; l'assistant voit les deux logiciels et dit toujours auquel il s'adresse.
 
-## Ce que M5 ne fait pas (volontairement)
+## Ce que M6 ne fait pas (volontairement)
 
 - **AutoCAD LT n'est pas concerné** : il ne permet pas à un programme extérieur de piloter le dessin. Seul AutoCAD complet est visé.
 - **Une seule version : AutoCAD 2026**, comme Revit 2026 pour RIFT aujourd'hui.
 - **Pas les objets métier des variantes verticales** (Civil 3D, AutoCAD Architecture, MEP) : seulement les objets du dessin AutoCAD courant (lignes, polylignes, textes, cotes, hachures, blocs et attributs, calques, références externes, présentations). Ces variantes fonctionnent, mais leurs objets propres ne sont lus que comme objets génériques.
 - **Pas de passage automatique AutoCAD → Revit** (insérer le DWG nettoyé dans la maquette) : l'assistant peut enchaîner les deux à la demande, mais aucun outil ne le fait d'un bloc à ce jalon.
-- **Pas de dessin « créatif »** (tracer un plan à partir d'une esquisse) : M5 lit, range, renseigne et exporte. Créer des objets simples (texte, ligne, bloc inséré) est permis ; produire un plan ne l'est pas.
+- **Pas de dessin « créatif »** (tracer un plan à partir d'une esquisse) : M6 lit, range, renseigne et exporte. Créer des objets simples (texte, ligne, bloc inséré) est permis ; produire un plan ne l'est pas.
 - **Pas de bouton ni de fenêtre dans AutoCAD**, comme dans Revit depuis ADR-037 : rien n'est demandé dans AutoCAD ; une commande d'état dit seulement si RIFT est chargé, à qui il parle et depuis quand.
 
 ## Écrans

@@ -163,7 +163,7 @@ def test_reload_follows_the_generation_and_rejects_another_process(tmp_path: Pat
 
 
 def test_lists_both_hosts(tmp_path: Path) -> None:
-    """M5 test 11 (ADR-038): revit- and acad- records are listed; an old record is Revit's."""
+    """M6 test 11 (ADR-038): revit- and acad- records are listed; an old record is Revit's."""
     _write(tmp_path, 1, host="revit", host_version="2026")
     _write_acad(tmp_path, 2)
     _write(tmp_path, 3)  # written before protocol 2.1: no host field
@@ -184,7 +184,7 @@ def _code(call: object) -> str:
 
 
 def test_resolve_target(tmp_path: Path) -> None:
-    """M5 test 12 (ADR-038): each host's tools go to that host; wrong pids are refused."""
+    """M6 test 12 (ADR-038): each host's tools go to that host; wrong pids are refused."""
     _write(tmp_path, 10)
     _write_acad(tmp_path, 20)
     both = list_instances(tmp_path)

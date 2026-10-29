@@ -171,7 +171,7 @@ public sealed class RequestRouterTests
     [Fact]
     public void Busy_code_comes_from_host()
     {
-        // M5 test 9 (ADR-038): AutoCAD's router reports ACAD_BUSY; Revit's keeps REVIT_BUSY.
+        // M6 test 9 (ADR-038): AutoCAD's router reports ACAD_BUSY; Revit's keeps REVIT_BUSY.
         var runner = new FakeRunner(TimeSpan.FromSeconds(2));
         var router = new RequestRouter(new IOperationHandler[] { new Handler("context", true, _ => null) }, new JobTable(TimeSpan.FromMinutes(1)),
             runner, () => new TargetInfo(42, 1, null), FileLog.Null, TimeSpan.FromMilliseconds(100),

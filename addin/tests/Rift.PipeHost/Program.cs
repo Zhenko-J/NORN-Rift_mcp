@@ -222,7 +222,7 @@ internal static class Program
         int pid = Environment.ProcessId;
         string dir = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "rift-pipehost-" + pid.ToString(CultureInfo.InvariantCulture));
         var log = new FileLog(Path.Combine(dir, "pipehost-" + pid.ToString(CultureInfo.InvariantCulture) + ".log"));
-        // RIFT_PIPEHOST_HOST=autocad: stand in for AutoCAD (M5 test 14): acad-<pid> files, host "autocad" in record and context.
+        // RIFT_PIPEHOST_HOST=autocad: stand in for AutoCAD (M6 test 14): acad-<pid> files, host "autocad" in record and context.
         s_acad = Environment.GetEnvironmentVariable("RIFT_PIPEHOST_HOST") == "autocad";
         var discovery = new DiscoveryFile(dir, log, s_acad ? DiscoveryFile.AcadPrefix : DiscoveryFile.RevitPrefix);
         var secrets = new SecretStore(discovery.KeyPathFor(pid), log);

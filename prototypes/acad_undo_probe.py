@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M5 tranche 1 prototype (ADR-039): undo and inactive-drawing questions, asked to a real AutoCAD.
+"""M6 tranche 1 prototype (ADR-039): undo and inactive-drawing questions, asked to a real AutoCAD.
 
 Run with AutoCAD open on a drawing whose file name carries a SANDBOX marker (the probe refuses any
 other drawing), and, for the inactive-drawing question, a second drawing open:

@@ -1,7 +1,7 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 <#
 .SYNOPSIS
-  Development deployment of the AutoCAD bundle (M5 tranche 1, ADR-038): copies addin/dist/acad-2026/RIFT.bundle into
+  Development deployment of the AutoCAD bundle (M6 tranche 1, ADR-038): copies addin/dist/acad-2026/RIFT.bundle into
   %APPDATA%\Autodesk\ApplicationPlugins\RIFT.bundle after checking its SHA256SUMS.txt.
 .DESCRIPTION
   AutoCAD must be closed: it loads the bundles of ApplicationPlugins at start-up and keeps their DLLs locked, and with

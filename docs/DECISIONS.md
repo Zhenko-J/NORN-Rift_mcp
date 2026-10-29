@@ -383,7 +383,7 @@ Status: accepted 2026-10-26 at the maintainer's request. Supersedes ADR-033 (the
 
 ## ADR-038 — RIFT drives two hosts: Revit and AutoCAD, through one install and one server
 
-Status: accepted 2026-10-29 at the maintainer's request (M5, gates 1-3 of `docs/plans/m5-autocad/`).
+Status: accepted 2026-10-29 at the maintainer's request (M6, gates 1-3 of `docs/plans/m6-autocad/`).
 
 **Context.** Drawings still arrive and leave as DWG; preparing them is manual work the assistant cannot see. AutoCAD 2026 (R25.1) runs on .NET 8 like Revit 2026, and the core of RIFT (pipe, signatures, lease, jobs, journal, routing, discovery) holds no reference to Revit; in `Rift.Scripting` the run path already goes through `IRunHost`, and Revit shows up only in the refused names, the blocked-call pattern, the C# namespaces, `CSharpHostShape` and the transaction types of the checkpoint rewriter. A separate product would mean a second install and a second way of working for the same user.
 
@@ -394,11 +394,11 @@ Status: accepted 2026-10-29 at the maintainer's request (M5, gates 1-3 of `docs/
 4. **Tools.** AutoCAD tools are prefixed `acad_`; a name never designates two hosts. `ToolSpec.hosts` defaults to `("revit",)`; common tools (`get_context`, `run_query`, `run_modify`, `list_targets`, `switch_target`, `choose_mode`, `confirm_change`, `record_change`, jobs) take `("revit", "autocad")`. The server resolves the target per call: an explicit pid of the wrong host is `WRONG_HOST` before anything is sent; otherwise the pinned target when it is of the right host; otherwise the only instance of that host, `NO_TARGET` or `AMBIGUOUS_TARGET`.
 5. **Nothing asked in AutoCAD.** No ribbon, no activity card, no dialog; a `RIFTSTATUS` command prints the connection state. No pause at this milestone. Only the active drawing is a target: a change aimed at another drawing is refused (`DOCUMENT_CHANGED`).
 
-**Consequences.** Revit's behaviour, records and codes do not change (M5 ends with the Revit acceptance replayed). The repository builds two more projects in the `A26` configurations. Tool names, permission rules and the tool table stay generated (`rift-mcp tools --check`).
+**Consequences.** Revit's behaviour, records and codes do not change (M6 ends with the Revit acceptance replayed). The repository builds two more projects in the `A26` configurations. Tool names, permission rules and the tool table stay generated (`rift-mcp tools --check`).
 
 ## ADR-039 — Guards and undo inside AutoCAD
 
-Status: accepted 2026-10-29, with open points settled by M5 tranche 1 (recorded below under **Evidence** when measured).
+Status: accepted 2026-10-29, with open points settled by M6 tranche 1 (recorded below under **Evidence** when measured).
 
 **Context.** Revit offers transaction groups that can be rolled back or assimilated into one undo entry, and pre-events that can cancel a save or an export. AutoCAD offers top-level transactions on a drawing database (commit or abort), document locks, command and application contexts, and object events (`ObjectAppended`, `ObjectModified`, `ObjectErased`); it does not let an add-in veto a save from an event.
 
@@ -409,12 +409,13 @@ Status: accepted 2026-10-29, with open points settled by M5 tranche 1 (recorded 
 4. **What cannot be vetoed is refused by name.** Saving, closing, opening, plotting and sending commands are refused in the script policy of the AutoCAD profile (as ADR-036 does for deferred Revit code); events only detect and report. This is weaker than the Revit guard and `SECURITY.md` says so. System variables and drawing header values may not be rolled back with a transaction: tools that set them restore them themselves, and `run_query` cannot promise `WRITE_IN_QUERY` for them.
 5. **Plotting** (`acad_export_pdf`) runs outside any guard with the saved page setups, background plotting off for its duration and restored.
 
-**Consequences.** One undo entry per kept change is a requirement of M5 (gate 1, criterion 3): if neither execution path gives it, M5 stops after tranche 1 and the criterion is discussed again.
+**Consequences.** One undo entry per kept change is a requirement of M6 (gate 1, criterion 3): if neither execution path gives it, M6 stops after tranche 1 and the criterion is discussed again.
 
-**Evidence** (2026-10-29, AutoCAD 2026 build 25.1.122, French UI, M5 tranche 1, `prototypes/acad_undo_probe.py` on a SANDBOX drawing with a second unsaved drawing open).
+**Evidence** (2026-10-29, AutoCAD 2026 build 25.1.122, French UI, M6 tranche 1, `prototypes/acad_undo_probe.py` on a SANDBOX drawing with a second unsaved drawing open).
 - ✅ The bootstrap loads `Rift.AutoCAD` in the isolated context `rift`; `AcDbMgd` resolves in `Default` (one type identity); IronPython 3.4.2 counts 108 trace events, the cooperative timeout is available.
 - ✅ `get_context` answers through the signed pipe `rift-acad-<pid>`; a job run through `ExecuteInCommandContextAsync` from the main-thread dispatcher reports `command_context: true`.
 - ✅ A transaction can be opened (and aborted) on an open drawing that is not active, under `LockDocument` (§2: the read guard can cover every open drawing).
 - ⚠️ Every job run in the command context becomes a command named `EXECUTEFUNCTION` with its own undo entry, **reads included**, and prints `*Annuler*` twice on the command line: three `U` typed by the user undid three empty `EXECUTEFUNCTION` entries left by reads. Consequence: only jobs that may write enter the command context; reads run in the application context. The undo entry of a kept change is labelled `EXECUTEFUNCTION`, not the change title (the title stays in the journal and the receipt).
 - ⚠️ `Document.SendStringToExecute` called from inside the command context was lost (the probe's `_.U` never ran): posting commands is an application-context operation.
-- Pending: one `U` after a job of two committed transactions — re-measured once reads leave the command context.
+- ✅ With reads in the application context (`command_context: false` for `context` and the checking probes), one job of two committed transactions run in the command context is undone by **one** `U` typed afterwards: both lines erased. §1 holds without the `RIFTRUN` fallback.
+- ✅ `list_targets` lists the AutoCAD instance (`host: autocad`, protocol 2.1) and a running Revit whose add-in predates 2.1 (record without `host`, read as Revit), with the hint that each host's tools go to their own instance.

@@ -474,7 +474,7 @@ def acad_host(tmp_path: Path) -> Iterator[dict[str, Any]]:
 
 
 def test_pipehost_autocad(acad_host: dict[str, Any]) -> None:
-    """M5 test 14 (ADR-038): an AutoCAD stand-in is found under acad-<pid> and answers by the
+    """M6 test 14 (ADR-038): an AutoCAD stand-in is found under acad-<pid> and answers by the
     real signed pipe with host autocad."""
     assert list((acad_host["dir"]).glob("acad-*.json"))
     assert not list((acad_host["dir"]).glob("revit-*.json"))

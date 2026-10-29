@@ -21,7 +21,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 namespace Rift.AutoCAD.Ops;
 
 /// <summary>
-/// M5 tranche 1 prototype (ADR-039, uncertainties 1 and 2): measures, on a SANDBOX drawing only, whether what one job
+/// M6 tranche 1 prototype (ADR-039, uncertainties 1 and 2): measures, on a SANDBOX drawing only, whether what one job
 /// commits inside the command context is undone by a single <c>U</c>, and whether a transaction can be held on an open
 /// drawing that is not active. Not an MCP tool: reached only through <c>op: tool</c> by the acceptance script; removed or
 /// turned into a selftest check once the answers are recorded in ADR-039.

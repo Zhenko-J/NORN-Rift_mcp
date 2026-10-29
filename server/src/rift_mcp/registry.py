@@ -977,7 +977,7 @@ TOOLS: tuple[ToolSpec, ...] = (
 )
 
 
-#: ADR-038: tools served by both hosts. Grows slice by slice in M5 as each tool is made to work in
+#: ADR-038: tools served by both hosts. Grows slice by slice in M6 as each tool is made to work in
 #: AutoCAD; every other tool is Revit's, except the ``acad_*`` tools, which are AutoCAD's.
 MULTI_HOST: frozenset[str] = frozenset(
     {"get_context", "list_targets", "switch_target", "choose_mode"}
