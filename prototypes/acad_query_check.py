@@ -104,6 +104,12 @@ async def main() -> int:
         cs_run = (cs.get("run") or {}) if cs.get("ok") else {}
         checks["read_csharp"] = (cs_run.get("result") or {}).get("layers") == counts.get("layers")
 
+        # A2 (read part): reads leave DBMOD as it was. An aborted write may still raise DBMOD: AutoCAD
+        # flags the attempt even though nothing is kept (ADR-039 evidence); it is reported, not checked.
+        again = await query(client, COUNT_PY)
+        g_counts = ((again.get("run") or {}).get("result")) or {}
+        checks["a2_reads_leave_dbmod"] = g_counts.get("dbmod") == counts.get("dbmod")
+
         write = await query(client, WRITE_PY)
         out["a3_write_in_query"] = write
         w_run = write.get("run") or (write.get("error") or {}).get("details") or {}
@@ -114,7 +120,7 @@ async def main() -> int:
             "reason"
         ) == "WRITE_IN_QUERY" or "WRITE_IN_QUERY" in json.dumps(write)
         checks["a3_model_unchanged"] = a_counts.get("model_objects") == counts.get("model_objects")
-        checks["a3_dbmod_unchanged"] = a_counts.get("dbmod") == counts.get("dbmod")
+        out["dbmod_after_aborted_write"] = a_counts.get("dbmod")
 
         save = await query(client, SAVE_PY)
         out["a4_save"] = save
