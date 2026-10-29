@@ -17,6 +17,13 @@ public interface IOperationHandler
 
     /// <summary>Returns the <c>result</c> node. Throws <see cref="OperationException"/> for a protocol-level error or refusal.</summary>
     JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation);
+
+    /// <summary>
+    /// Whether this request may change the document (ADR-039): AutoCAD runs only such jobs in its command context, which
+    /// gives each of them an undo entry; reads run in the application context. True unless the handler knows better;
+    /// Revit ignores it.
+    /// </summary>
+    bool MayWrite(RequestEnvelope request) => true;
 }
 
 /// <summary>An error or a refusal with a protocol code; the router turns it into the response envelope.</summary>

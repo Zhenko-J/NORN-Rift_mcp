@@ -40,6 +40,9 @@ internal sealed class AcadContextOp : IOperationHandler
 
     public bool NeedsApiThread => true;
 
+    /// <summary>A read: runs in the application context, leaves no undo entry (ADR-039 evidence).</summary>
+    public bool MayWrite(RequestEnvelope request) => false;
+
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
         DocumentCollection docs = AcApp.DocumentManager;

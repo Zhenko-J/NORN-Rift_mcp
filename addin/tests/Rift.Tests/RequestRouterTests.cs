@@ -46,9 +46,12 @@ public sealed class RequestRouterTests
 
         public int Enqueued { get; private set; }
 
+        public Job? Last { get; private set; }
+
         public void Enqueue(Job job)
         {
             Enqueued++;
+            Last = job;
             _ = Task.Run(async () =>
             {
                 await Task.Delay(_startDelay);
@@ -120,6 +123,49 @@ public sealed class RequestRouterTests
         ResponseEnvelope r = Send(router, "{\"v\":\"2.0\",\"id\":\"e\",\"op\":\"context\"}");
         Assert.Equal(ErrorCodes.RevitBusy, r.Error!.Code);
         Assert.Equal("fake modal dialog", r.Error.Message);
+    }
+
+    private sealed class ReadHandler : IOperationHandler
+    {
+        public string Op => "context";
+
+        public bool NeedsApiThread => true;
+
+        public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation) => null;
+
+        public bool MayWrite(RequestEnvelope request) => false;
+    }
+
+    [Fact]
+    public void Job_carries_whether_the_request_may_write()
+    {
+        // ADR-039 evidence: AutoCAD gives every command-context job an undo entry, so reads must say they are reads.
+        var runner = new FakeRunner(TimeSpan.Zero);
+        Send(Router(runner, null, null, new ReadHandler()), "{\"v\":\"2.1\",\"id\":\"r\",\"op\":\"context\"}");
+        Assert.False(runner.Last!.MayWrite);
+        Send(Router(runner, null, null, new Handler("run", true, _ => null)), "{\"v\":\"2.1\",\"id\":\"w\",\"op\":\"run\"}");
+        Assert.True(runner.Last!.MayWrite);
+    }
+
+    [Fact]
+    public void Tool_op_asks_the_serving_handler_whether_it_writes()
+    {
+        var tools = new Rift.Scripting.Runs.ToolOp(new Rift.Scripting.Runs.IToolHandler[] { new ProbeLike() });
+        static RequestEnvelope Req(string name) => new("2.1", "t", "tool", 30, null, null, new JsonObject { ["name"] = name });
+        Assert.True(tools.MayWrite(Req("probe.make")));
+        Assert.False(tools.MayWrite(Req("probe.check")));
+        Assert.False(tools.MayWrite(Req("unknown.tool")));
+    }
+
+    private sealed class ProbeLike : Rift.Scripting.Runs.IToolHandler
+    {
+        public string Prefix => "probe.";
+
+        public System.Collections.Generic.IEnumerable<string> Names => new[] { "probe.make", "probe.check" };
+
+        public JsonNode? Execute(string name, RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation) => null;
+
+        public bool MayWrite(string name, RequestEnvelope request) => name == "probe.make";
     }
 
     [Fact]

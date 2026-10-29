@@ -36,9 +36,9 @@ public sealed class JobTable
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
     }
 
-    public Job Create(string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work)
+    public Job Create(string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true)
     {
-        var job = new Job(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), op, work);
+        var job = new Job(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), op, work, mayWrite);
         lock (_gate)
         {
             Purge();

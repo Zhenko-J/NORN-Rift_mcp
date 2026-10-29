@@ -22,6 +22,9 @@ public interface IToolHandler
     bool Serves(string name) => name.StartsWith(Prefix, StringComparison.Ordinal);
 
     JsonNode? Execute(string name, RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation);
+
+    /// <summary>Whether tool <paramref name="name"/> may change the document (ADR-039); true unless the handler knows better.</summary>
+    bool MayWrite(string name, RequestEnvelope request) => true;
 }
 
 /// <summary>
@@ -44,9 +47,20 @@ public sealed class ToolOp : IOperationHandler
 
     public IEnumerable<string> Names => _handlers.SelectMany(h => h.Names);
 
+    /// <summary>The serving handler's answer; an unknown name is refused before it runs, so it writes nothing.</summary>
+    public bool MayWrite(RequestEnvelope request)
+    {
+        string name = NameOf(request);
+        IToolHandler? handler = _handlers.FirstOrDefault(h => h.Serves(name));
+        return handler is not null && handler.MayWrite(name, request);
+    }
+
+    private static string NameOf(RequestEnvelope request) =>
+        request.Args?["name"] is JsonValue v && v.TryGetValue(out string? s) ? s : string.Empty;
+
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
-        string name = request.Args?["name"] is JsonValue v && v.TryGetValue(out string? s) ? s : string.Empty;
+        string name = NameOf(request);
         foreach (IToolHandler handler in _handlers)
         {
             if (handler.Serves(name))

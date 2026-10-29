@@ -410,3 +410,11 @@ Status: accepted 2026-10-29, with open points settled by M5 tranche 1 (recorded 
 5. **Plotting** (`acad_export_pdf`) runs outside any guard with the saved page setups, background plotting off for its duration and restored.
 
 **Consequences.** One undo entry per kept change is a requirement of M5 (gate 1, criterion 3): if neither execution path gives it, M5 stops after tranche 1 and the criterion is discussed again.
+
+**Evidence** (2026-10-29, AutoCAD 2026 build 25.1.122, French UI, M5 tranche 1, `prototypes/acad_undo_probe.py` on a SANDBOX drawing with a second unsaved drawing open).
+- ✅ The bootstrap loads `Rift.AutoCAD` in the isolated context `rift`; `AcDbMgd` resolves in `Default` (one type identity); IronPython 3.4.2 counts 108 trace events, the cooperative timeout is available.
+- ✅ `get_context` answers through the signed pipe `rift-acad-<pid>`; a job run through `ExecuteInCommandContextAsync` from the main-thread dispatcher reports `command_context: true`.
+- ✅ A transaction can be opened (and aborted) on an open drawing that is not active, under `LockDocument` (§2: the read guard can cover every open drawing).
+- ⚠️ Every job run in the command context becomes a command named `EXECUTEFUNCTION` with its own undo entry, **reads included**, and prints `*Annuler*` twice on the command line: three `U` typed by the user undid three empty `EXECUTEFUNCTION` entries left by reads. Consequence: only jobs that may write enter the command context; reads run in the application context. The undo entry of a kept change is labelled `EXECUTEFUNCTION`, not the change title (the title stays in the journal and the receipt).
+- ⚠️ `Document.SendStringToExecute` called from inside the command context was lost (the probe's `_.U` never ran): posting commands is an application-context operation.
+- Pending: one `U` after a job of two committed transactions — re-measured once reads leave the command context.

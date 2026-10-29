@@ -22,17 +22,21 @@ public sealed class Job : IDisposable
     private readonly CancellationTokenSource _cancel = new();
     private readonly object _gate = new();
 
-    internal Job(string id, string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work)
+    internal Job(string id, string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true)
     {
         Id = id;
         Op = op;
         Work = work;
+        MayWrite = mayWrite;
         QueuedUtc = DateTimeOffset.UtcNow;
     }
 
     public string Id { get; }
 
     public string Op { get; }
+
+    /// <summary>The handler's <see cref="Protocol.IOperationHandler.MayWrite"/> for the request (ADR-039).</summary>
+    public bool MayWrite { get; }
 
     public JobState State { get; private set; }
 

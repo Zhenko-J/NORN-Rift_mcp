@@ -41,6 +41,9 @@ internal sealed class AcadProbeOp : IToolHandler
 
     public IEnumerable<string> Names => s_names;
 
+    /// <summary>Only the probe that commits lines runs as a command; posting the U and checking run in the application context.</summary>
+    public bool MayWrite(string name, RequestEnvelope request) => name == "probe.undo.make";
+
     public JsonNode? Execute(string name, RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
         Document doc = AcApp.DocumentManager.MdiActiveDocument

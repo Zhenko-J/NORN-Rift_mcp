@@ -19,9 +19,10 @@ namespace Rift.AutoCAD.Dispatch;
 /// <summary>
 /// Carries jobs from the pipe thread to AutoCAD's main thread (ADR-039 §1). The main-thread <see cref="Dispatcher"/> captured
 /// at start-up runs <see cref="Pump"/> in the application context; when AutoCAD is quiescent (no command in progress, no
-/// modal dialog) the job runs inside <see cref="DocumentCollection.ExecuteInCommandContextAsync"/>, so that what a job
-/// commits is one command and therefore one undo entry; otherwise the pump retries every 250 ms and
-/// <see cref="BusyReason"/> names what holds AutoCAD. Without any open drawing the job runs in the application context.
+/// modal dialog) a job that may write (<see cref="Job.MayWrite"/>) runs inside
+/// <see cref="DocumentCollection.ExecuteInCommandContextAsync"/>, so that what it commits is one command and therefore one
+/// undo entry; a read runs in the application context, where it leaves no undo entry and nothing on the command line.
+/// Otherwise the pump retries every 250 ms and <see cref="BusyReason"/> names what holds AutoCAD.
 /// Never lets an exception escape towards AutoCAD.
 /// </summary>
 internal sealed class AcadDispatcher : IJobRunner
@@ -104,9 +105,10 @@ internal sealed class AcadDispatcher : IJobRunner
             }
             DocumentCollection docs = AcApp.DocumentManager;
             Document? active = docs.MdiActiveDocument;
-            if (active is null)
+            if (active is null || !job.MayWrite)
             {
-                RunGuarded(job, null, inCommand: false);
+                // ADR-039: a job in the command context is an EXECUTEFUNCTION command with its own undo entry; reads stay out.
+                RunGuarded(job, active, inCommand: false);
             }
             else
             {
