@@ -123,6 +123,18 @@ public sealed class RequestRouterTests
     }
 
     [Fact]
+    public void Busy_code_comes_from_host()
+    {
+        // M5 test 9 (ADR-038): AutoCAD's router reports ACAD_BUSY; Revit's keeps REVIT_BUSY.
+        var runner = new FakeRunner(TimeSpan.FromSeconds(2));
+        var router = new RequestRouter(new IOperationHandler[] { new Handler("context", true, _ => null) }, new JobTable(TimeSpan.FromMinutes(1)),
+            runner, () => new TargetInfo(42, 1, null), FileLog.Null, TimeSpan.FromMilliseconds(100),
+            busyCode: ErrorCodes.AcadBusy, hostName: "AutoCAD");
+        ResponseEnvelope r = Send(router, "{\"v\":\"2.1\",\"id\":\"e\",\"op\":\"context\"}");
+        Assert.Equal(ErrorCodes.AcadBusy, r.Error!.Code);
+    }
+
+    [Fact]
     public void Long_job_is_accepted_then_found_by_job_op()
     {
         var runner = new FakeRunner(TimeSpan.Zero);

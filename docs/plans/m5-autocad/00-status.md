@@ -27,5 +27,11 @@ Dossier ouvert le 2026-10-29. Question de départ : « tu serais capable de conn
 - Porte 1 tranchée le 2026-10-29 : RIFT devient multi-logiciel (une installation, l'assistant voit Revit et AutoCAD, mêmes modes Heimdall/Loki).
 - Porte 2 rédigée le 2026-10-29 : profil d'hôte dans `Rift.Scripting`, nouveau projet `Rift.AutoCAD` + amorce, outils `acad_*`, protocole 2.1 additif ; 8 points à trancher et 3 incertitudes pour la balle traçante listés en fin de `02-architecture.md`.
 - Porte 3 rédigée le 2026-10-29 : `HostProfile`, 20 outils `acad_*` (16 scripts + export PDF + 3 opérations de dessin), `resolve_target` côté serveur, 14 tests automatiques et 11 contrôles de recette, 6 décisions les moins sûres en fin de `03-conception.md`.
+- Tranche 1, écarts au plan constatés en codant (2026-10-29) :
+  - pas de configuration `A26` : une seule version d'AutoCAD, donc `Rift.AutoCAD` et son amorce se construisent dans toutes les configurations de la solution (`Release R26` compris) et se déposent dans `addin/dist/acad-2026/RIFT.bundle` ; la CI vérifie leurs empreintes ;
+  - paquet `AutoCAD.NET` **25.1.0** (net8.0) : la 25.1.1 ne vise que net10.0 et ne correspond pas à l'AutoCAD 2026 du poste (.NET 8, build 25.1.122) ;
+  - le refus « document changé » reprend le code existant `DOCUMENT_MISMATCH` au lieu d'un nouveau `DOCUMENT_CHANGED` ;
+  - `ExecuteInCommandContextAsync` rend un `DocumentCollection.ExecutionResult` attendable (pas une `Task`) ; les tâches partent du `Dispatcher` du fil principal capturé au démarrage (priorité `ApplicationIdle`), avec reprise toutes les 250 ms tant qu'AutoCAD n'est pas au repos ;
+  - le prototype d'annulation est une opération `probe.*` de l'add-in (refusée hors dessin SANDBOX, absente des outils MCP) pilotée par `prototypes/acad_undo_probe.py` ; elle disparaîtra ou deviendra un contrôle de `selftest` une fois ADR-039 complété.
 - Règle du mainteneur : ne jamais retirer un élément existant sans demande explicite. D'où : `acad_map_layers` ne retire jamais un calque vidé ; le retrait passe par `acad_purge`, confirmé dans le chat.
 - Dépôt public : aucun nom d'organisation, de client, de projet, de gabarit ni de chemin de poste dans ces documents.

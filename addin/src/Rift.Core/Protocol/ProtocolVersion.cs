@@ -4,7 +4,7 @@ namespace Rift.Core.Protocol;
 /// <summary>Wire protocol version (docs/PROTOCOL.md). Major mismatch → PROTOCOL_MISMATCH.</summary>
 public static class ProtocolVersion
 {
-    public const string Current = "2.0";
+    public const string Current = "2.1";
     public const string FrameMagic = "RIFT/1";
     public const int MaxHeaderBytes = 256;
     public const int MaxBodyBytes = 1024 * 1024;

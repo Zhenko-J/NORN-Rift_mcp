@@ -16,7 +16,7 @@ pyRevit MCP extension (MIT, tool names only), ``rvt-mcp:<tool>`` for bimwright/r
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 Risk = Literal["auto", "ask", "never_auto"]
@@ -100,6 +100,8 @@ class ToolSpec:
     idempotent: bool = False
     origin: tuple[str, ...] = ("rift",)
     status: Status = "designed"
+    #: ADR-038: the hosts whose add-in serves this tool. ``acad_*`` tools are AutoCAD's only.
+    hosts: tuple[str, ...] = ("revit",)
 
 
 def _shipped(wave: Wave) -> Status:
@@ -975,6 +977,15 @@ TOOLS: tuple[ToolSpec, ...] = (
 )
 
 
+#: ADR-038: tools served by both hosts. Grows slice by slice in M5 as each tool is made to work in
+#: AutoCAD; every other tool is Revit's, except the ``acad_*`` tools, which are AutoCAD's.
+MULTI_HOST: frozenset[str] = frozenset(
+    {"get_context", "list_targets", "switch_target", "choose_mode"}
+)
+
+TOOLS = tuple(replace(t, hosts=("revit", "autocad")) if t.name in MULTI_HOST else t for t in TOOLS)
+
+
 class RegistryError(ValueError):
     """The registry breaks an ADR-012 rule."""
 
@@ -1000,6 +1011,10 @@ def validate(tools: tuple[ToolSpec, ...] = TOOLS) -> None:
             problems.append(f"{t.name}: free code is never read-only")
         if t.status == "implemented" and t.wave != CURRENT_WAVE and t.wave not in _done_waves():
             problems.append(f"{t.name}: implemented in a wave not started")
+        if not t.hosts or any(h not in ("revit", "autocad") for h in t.hosts):
+            problems.append(f"{t.name}: unknown hosts {t.hosts}")
+        if t.name.startswith("acad_") != (t.hosts == ("autocad",)):
+            problems.append(f"{t.name}: AutoCAD-only tools, and only they, are named acad_*")
     if problems:
         raise RegistryError("; ".join(problems))
 

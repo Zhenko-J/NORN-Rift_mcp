@@ -41,6 +41,8 @@ public sealed class RequestRouter : IRequestHandler
     private readonly TimeSpan _defaultTimeout;
     private readonly LeaseManager? _lease;
     private readonly PauseGate? _pause;
+    private readonly string _busyCode;
+    private readonly string _hostName;
     private readonly object _modeGate = new();
     private string? _modeClient;
     private string? _mode;
@@ -67,9 +69,14 @@ public sealed class RequestRouter : IRequestHandler
     /// refused with <c>LEASE_HELD</c> for any other client while the lease is live.</param>
     /// <param name="pause">When given and paused (ADR-029 §2), every authenticated request is refused with <c>PAUSED</c> before
     /// the handler lookup and the lease: no handler runs, no lease is taken, no job is created.</param>
+    /// <param name="busyCode">The code of a job that did not start in time: <c>REVIT_BUSY</c>, or <c>ACAD_BUSY</c> in AutoCAD (ADR-038).</param>
+    /// <param name="hostName">The host named in the default busy sentence.</param>
     public RequestRouter(IEnumerable<IOperationHandler> handlers, JobTable jobs, IJobRunner apiThread, Func<TargetInfo> target, FileLog log,
-        TimeSpan? startTimeout = null, TimeSpan? defaultTimeout = null, LeaseManager? lease = null, PauseGate? pause = null)
+        TimeSpan? startTimeout = null, TimeSpan? defaultTimeout = null, LeaseManager? lease = null, PauseGate? pause = null,
+        string busyCode = ErrorCodes.RevitBusy, string hostName = "Revit")
     {
+        _busyCode = busyCode;
+        _hostName = hostName;
         foreach (IOperationHandler h in handlers)
         {
             _handlers[h.Op] = h;
@@ -237,11 +244,11 @@ public sealed class RequestRouter : IRequestHandler
             _apiThread.Enqueue(job);
             if (!job.WaitStarted(_startTimeout))
             {
-                string reason = _apiThread.BusyReason() ?? "Revit did not start the job in time";
+                string reason = _apiThread.BusyReason() ?? _hostName + " did not start the job in time";
                 // A job the client is told failed must never run later behind its back: cancel it unless it just started.
-                if (JobTable.TryCancelBeforeStart(job, new ErrorInfo(ErrorCodes.RevitBusy, null, reason)))
+                if (JobTable.TryCancelBeforeStart(job, new ErrorInfo(_busyCode, null, reason)))
                 {
-                    return ResponseEnvelope.Fail(request.Id, ErrorCodes.RevitBusy, reason, SafeTarget(), sw.ElapsedMilliseconds,
+                    return ResponseEnvelope.Fail(request.Id, _busyCode, reason, SafeTarget(), sw.ElapsedMilliseconds,
                         new JsonObject { ["busy_reason"] = reason, ["job_id"] = job.Id, ["cancelled"] = true });
                 }
             }

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Bootstrap named in PackageContents.xml: creates the isolated AssemblyLoadContext and loads Rift.AutoCAD (ADR-021, ADR-038).
+       It must have NO dependency besides the AutoCAD API reference assemblies. One AutoCAD version (2026, R25.1): no per-year
+       configuration, it builds in every configuration of the solution. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>Rift.AutoCAD.Bootstrap</AssemblyName>
+    <RootNamespace>Rift.AutoCAD.Bootstrap</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AcadVersion>2026</AcadVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AutoCAD.NET" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Build order only: the bootstrap loads Rift.AutoCAD at runtime by path, never through a compile-time reference. -->
+    <ProjectReference Include="..\Rift.AutoCAD\Rift.AutoCAD.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Rift.Core\Brand.cs" Link="Brand.cs" />
+    <Compile Include="..\Rift.Addin\RiftLoadContext.cs" Link="RiftLoadContext.cs" />
+    <None Include="PackageContents.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Stage: addin/dist/acad-2026/RIFT.bundle/{PackageContents.xml, Contents/rift/...} (ADR-038), with SHA256SUMS.txt like Revit's. -->
+  <Target Name="StageAcad" AfterTargets="Build">
+    <PropertyGroup>
+      <StageDir>$(MSBuildThisFileDirectory)..\..\dist\acad-$(AcadVersion)\RIFT.bundle\</StageDir>
+      <AcadOutDir>$(MSBuildThisFileDirectory)..\Rift.AutoCAD\bin\$(Configuration)\</AcadOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <StageAcadFiles Include="$(AcadOutDir)**\*.*" Exclude="$(AcadOutDir)**\*.pdb;$(AcadOutDir)runtimes\**;$(AcadOutDir)**\__pycache__\**" />
+    </ItemGroup>
+    <RemoveDir Directories="$(StageDir)" />
+    <Copy SourceFiles="$(OutDir)PackageContents.xml" DestinationFolder="$(StageDir)" />
+    <Copy SourceFiles="$(OutDir)Rift.AutoCAD.Bootstrap.dll" DestinationFolder="$(StageDir)Contents\rift\" />
+    <Copy SourceFiles="@(StageAcadFiles)" DestinationFiles="@(StageAcadFiles->'$(StageDir)Contents\rift\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\..\tools\write_sha256sums.ps1&quot; -Folder &quot;$(StageDir)Contents\rift&quot;" />
+    <Message Importance="high" Text="RIFT staged for AutoCAD $(AcadVersion) → $(StageDir)" />
+  </Target>
+</Project>

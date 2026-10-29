@@ -102,6 +102,7 @@ public sealed class FakeGuard : IRunGuard
 internal static class Program
 {
     private static readonly string[] s_capabilities = { "context", "lease", "job", "compile", "run", "tool" };
+    private static bool s_acad;
 
     /// <summary>
     /// Stand-ins for the audit presets (the real ones import the Revit API): same tool name and document name as p1, a float
@@ -196,6 +197,16 @@ internal static class Program
                 return new JsonObject { ["context_runs"] = Volatile.Read(ref s_contextRuns) };
             }
             Interlocked.Increment(ref s_contextRuns);
+            if (s_acad)
+            {
+                return new JsonObject
+                {
+                    ["host"] = "autocad",
+                    ["autocad"] = new JsonObject { ["version"] = "fake", ["release"] = "PipeHost" },
+                    ["document"] = new JsonObject { ["title"] = "FAKE_SANDBOX.dwg", ["path"] = null },
+                    ["echo"] = request.Args?.DeepClone(),
+                };
+            }
             return new JsonObject
             {
                 ["revit"] = new JsonObject { ["version"] = "fake", ["build"] = "PipeHost" },
@@ -211,7 +222,9 @@ internal static class Program
         int pid = Environment.ProcessId;
         string dir = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "rift-pipehost-" + pid.ToString(CultureInfo.InvariantCulture));
         var log = new FileLog(Path.Combine(dir, "pipehost-" + pid.ToString(CultureInfo.InvariantCulture) + ".log"));
-        var discovery = new DiscoveryFile(dir, log);
+        // RIFT_PIPEHOST_HOST=autocad: stand in for AutoCAD (M5 test 14): acad-<pid> files, host "autocad" in record and context.
+        s_acad = Environment.GetEnvironmentVariable("RIFT_PIPEHOST_HOST") == "autocad";
+        var discovery = new DiscoveryFile(dir, log, s_acad ? DiscoveryFile.AcadPrefix : DiscoveryFile.RevitPrefix);
         var secrets = new SecretStore(discovery.KeyPathFor(pid), log);
         var auth = new RequestAuthenticator(secrets, new NonceCache(ProtocolVersion.NonceLifetime));
         var jobs = new JobTable(TimeSpan.FromMinutes(5));
@@ -242,6 +255,10 @@ internal static class Program
         }
         var info = new InstanceInfo(pid, started, "pipe", listener.PipeName, "fake", "PipeHost", "none", "0.0.0-pipehost",
             secrets.Generation, ProtocolVersion.Current, s_capabilities, DateTimeOffset.UtcNow);
+        if (s_acad)
+        {
+            info = info with { RevitVersion = string.Empty, Host = InstanceInfo.AcadHost, HostVersion = "2026" };
+        }
         discovery.Write(info);
         secrets.Rotated += generation => discovery.Write(info with { Generation = generation, WrittenUtc = DateTimeOffset.UtcNow });
         listener.Start();

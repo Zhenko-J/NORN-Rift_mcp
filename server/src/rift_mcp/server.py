@@ -22,7 +22,15 @@ from pydantic import Field
 from . import __version__
 from . import mode as _mode
 from .client import RevitClient
-from .discovery import choose_target, live_instances, read_secret
+from .discovery import (
+    HOST_NAMES,
+    REVIT,
+    Host,
+    choose_target,
+    live_instances,
+    read_secret,
+    resolve_target,
+)
 from .errors import RiftError
 from .mode import ModeState
 from .registry import TOOLS, ToolSpec, get, get_prompt, get_resource
@@ -69,6 +77,27 @@ INSTRUCTIONS = (
 FORGET_ON = frozenset({"TARGET_CHANGED", "TARGET_LOST"})
 
 
+def _host(client: RevitClient) -> str:
+    return getattr(client.instance, "host", "revit")
+
+
+def _check_host(client: RevitClient, hosts: tuple[Host, ...]) -> RevitClient:
+    if _host(client) not in hosts:
+        inst = client.instance
+        raise RiftError(
+            "WRONG_HOST",
+            f"pid {inst.pid} is {HOST_NAMES.get(_host(client), _host(client))}; this tool works in "
+            + " or ".join(HOST_NAMES[h] for h in hosts),
+            {"pid": inst.pid, "host": _host(client), "hosts": list(hosts)},
+        )
+    return client
+
+
+def default_resolver(hosts: tuple[Host, ...], pid: int | None, pinned: int | None) -> int:
+    """ADR-038: the pid a call of a tool served by ``hosts`` goes to (live records only)."""
+    return resolve_target(live_instances(), hosts=hosts, pid=pid, pinned=pinned).pid
+
+
 class ClientPool:
     """One RevitClient per target pid, created lazily, dropped when its target changed."""
 
@@ -76,25 +105,40 @@ class ClientPool:
         self,
         factory: Callable[[int | None], RevitClient] | None = None,
         modes: ModeState | None = None,
+        resolver: Callable[[tuple[Host, ...], int | None, int | None], int | None] | None = None,
     ) -> None:
         self._factory = factory or default_client_factory
+        # A test factory without a resolver keeps the pre-M5 rule: the pid asked, else the pinned.
+        self._resolver = resolver or (
+            default_resolver
+            if factory is None
+            else (lambda _h, pid, pinned: pid if pid is not None else pinned)
+        )
         self._clients: dict[int, RevitClient] = {}
         #: ADR-037: the working mode of this MCP session, shared by every client of the pool.
         self.modes = modes or ModeState()
-        #: The instance pinned by switch_target (M4): calls without a pid go there.
+        #: The instance pinned by switch_target (M4): calls without a pid go there when it is of the
+        #: tool's host; a tool of the other host goes to that host's only instance (ADR-038).
         self.pinned: int | None = None
 
-    def get(self, pid: int | None = None) -> RevitClient:
-        if pid is None:
-            pid = self.pinned
+    def get(self, pid: int | None = None, hosts: tuple[Host, ...] = REVIT) -> RevitClient:
         if pid is not None and pid in self._clients:
-            return self._clients[pid]
-        if pid is None and len(self._clients) == 1:
-            return next(iter(self._clients.values()))
-        client = self._factory(pid)
+            return _check_host(self._clients[pid], hosts)
+        if pid is None:
+            pinned = self._clients.get(self.pinned) if self.pinned is not None else None
+            if pinned is not None and _host(pinned) in hosts:
+                return pinned
+            if self.pinned is None or pinned is not None:
+                same = [c for c in self._clients.values() if _host(c) in hosts]
+                if len(same) == 1:
+                    return same[0]
+        target = self._resolver(hosts, pid, self.pinned)
+        if target is not None and target in self._clients:
+            return _check_host(self._clients[target], hosts)
+        client = self._factory(target)
         client.modes = self.modes
         self._clients[client.instance.pid] = client
-        return client
+        return _check_host(client, hosts)
 
     def forget(self, client: RevitClient) -> None:
         if self._clients.get(client.instance.pid) is client:
@@ -146,10 +190,10 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
 
     @mcp.tool(name=spec.name, description=spec.description, annotations=annotations(spec))
     async def get_context(pid: int | None = None) -> dict[str, Any]:
-        """Return the context of the running Revit; pass pid when several instances run."""
+        """Return the context of the running Revit or AutoCAD; pass pid when several run."""
         client: RevitClient | None = None
         try:
-            client = pool.get(pid)
+            client = pool.get(pid, spec.hosts)  # type: ignore[arg-type]
             response = await client.call("context", {}, timeout_s=60, tool="get_context")
             return {
                 "ok": True,
@@ -312,10 +356,12 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
         except OSError as exc:
             return {"ok": False, "error": {"code": "WRITE_FAILED", "message": str(exc)}}
 
-    async def guarded(pid: int | None, call: Callable[[RevitClient], Any]) -> dict[str, Any]:
+    async def guarded(
+        pid: int | None, call: Callable[[RevitClient], Any], hosts: tuple[Host, ...] = REVIT
+    ) -> dict[str, Any]:
         client: RevitClient | None = None
         try:
-            client = pool.get(pid)
+            client = pool.get(pid, hosts)
             return await call(client)
         except RiftError as exc:
             if client is not None and exc.code in FORGET_ON:
@@ -428,7 +474,7 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
 
     @mcp.tool(name=lt.name, description=lt.description, annotations=annotations(lt))
     async def list_targets() -> dict[str, Any]:
-        """Revit instances served on this machine (discovery files, live processes only)."""
+        """Revit and AutoCAD instances served on this machine (live processes only)."""
         return _ops.list_targets(live_instances(), pool.pinned)
 
     st = get("switch_target")
@@ -445,7 +491,9 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
             return {"ok": False, "error": exc.to_dict()}
         pool.pinned = pid
         out = await guarded(
-            pid, lambda c: c.call("context", {}, timeout_s=60, tool="switch_target")
+            pid,
+            lambda c: c.call("context", {}, timeout_s=60, tool="switch_target"),
+            st.hosts,  # type: ignore[arg-type]
         )
         if out.get("ok") is False:
             pool.pinned = None

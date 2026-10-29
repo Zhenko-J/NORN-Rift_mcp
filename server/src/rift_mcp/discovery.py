@@ -1,8 +1,9 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""Find the Revit instances served by the add-in (ADR-003).
+"""Find the Revit and AutoCAD instances served by the add-in (ADR-003, ADR-038).
 
 Each running add-in writes ``%LOCALAPPDATA%\\rift\\instances\\revit-<pid>.json``
-(shareable metadata) next to ``revit-<pid>.key`` (the secret, never logged).
+(shareable metadata) next to ``revit-<pid>.key`` (the secret, never logged); in AutoCAD the
+files are ``acad-<pid>.json`` and ``acad-<pid>.key`` and the record says ``host: autocad``.
 A record is trusted only when its pid is alive **and** that process was created at
 ``process_start_utc`` (``psutil``, ±2 s): a pid reused by another program after a Revit
 crash is not a target (ADR-002).
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import psutil
 
@@ -23,6 +25,18 @@ from .errors import RiftError
 
 #: Tolerance between the add-in's ``Process.StartTime`` and psutil's ``create_time``.
 START_TOLERANCE_S = 2.0
+
+Host = Literal["revit", "autocad"]
+
+#: Discovery file prefix of each host (ADR-038).
+PREFIXES: dict[str, str] = {"revit": "revit", "autocad": "acad"}
+
+#: How each host is named in sentences.
+HOST_NAMES: dict[str, str] = {"revit": "Revit", "autocad": "AutoCAD"}
+
+REVIT: tuple[Host, ...] = ("revit",)
+AUTOCAD: tuple[Host, ...] = ("autocad",)
+BOTH: tuple[Host, ...] = ("revit", "autocad")
 
 
 def data_root() -> Path:
@@ -50,15 +64,26 @@ class Instance:
     protocol: str
     capabilities: tuple[str, ...]
     path: Path
+    #: Protocol 2.1: ``revit`` or ``autocad``; a record without it is Revit's.
+    host: Host = "revit"
+    host_version: str | None = None
 
     @property
     def key_path(self) -> Path:
         return self.path.with_suffix(".key")
 
+    @property
+    def host_name(self) -> str:
+        return HOST_NAMES.get(self.host, self.host)
+
 
 def _parse(path: Path) -> Instance | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+        host = str(data.get("host") or "revit")
+        if host not in PREFIXES:
+            return None
+        host_version = data.get("host_version")
         return Instance(
             pid=int(data["pid"]),
             process_start_utc=datetime.fromisoformat(data["process_start_utc"]),
@@ -71,6 +96,8 @@ def _parse(path: Path) -> Instance | None:
             protocol=str(data.get("protocol", "?")),
             capabilities=tuple(data.get("capabilities", ())),
             path=path,
+            host=host,  # type: ignore[arg-type]
+            host_version=None if host_version is None else str(host_version),
         )
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -81,9 +108,13 @@ def list_instances(root: Path | None = None) -> list[Instance]:
     directory = instances_dir(root)
     if not directory.is_dir():
         return []
-    found = [
-        inst for p in sorted(directory.glob("revit-*.json")) if (inst := _parse(p)) is not None
-    ]
+    found: list[Instance] = []
+    for host, prefix in PREFIXES.items():
+        for p in sorted(directory.glob(f"{prefix}-*.json")):
+            inst = _parse(p)
+            # Trusted only under its own host's prefix: an acad- file cannot claim Revit.
+            if inst is not None and inst.host == host:
+                found.append(inst)
     found.sort(key=lambda i: i.path.stat().st_mtime, reverse=True)
     return found
 
@@ -147,3 +178,48 @@ def choose_target(instances: list[Instance], pid: int | None = None) -> Instance
             {"pids": [i.pid for i in instances]},
         )
     return instances[0]
+
+
+def _names(hosts: tuple[Host, ...]) -> str:
+    return " or ".join(HOST_NAMES[h] for h in hosts)
+
+
+def resolve_target(
+    instances: list[Instance],
+    *,
+    hosts: tuple[Host, ...] = REVIT,
+    pid: int | None = None,
+    pinned: int | None = None,
+) -> Instance:
+    """The instance a call of a tool served by ``hosts`` goes to (ADR-038).
+
+    An explicit pid must be of one of ``hosts`` (``WRONG_HOST`` otherwise, before anything is
+    sent); else the pinned instance when it is of one of ``hosts``; else the only instance of
+    those hosts, ``NO_TARGET`` when there is none and ``AMBIGUOUS_TARGET`` when there are several.
+    """
+    if pid is not None:
+        for inst in instances:
+            if inst.pid == pid:
+                if inst.host not in hosts:
+                    raise RiftError(
+                        "WRONG_HOST",
+                        f"pid {pid} is {inst.host_name}; this tool works in {_names(hosts)}",
+                        {"pid": pid, "host": inst.host, "hosts": list(hosts)},
+                    )
+                return inst
+        raise RiftError("NO_TARGET", f"no RIFT instance with pid {pid}")
+    candidates = [i for i in instances if i.host in hosts]
+    if pinned is not None:
+        for inst in candidates:
+            if inst.pid == pinned:
+                return inst
+    if not candidates:
+        raise RiftError("NO_TARGET", f"no running {_names(hosts)} with the RIFT add-in was found")
+    if len(candidates) > 1:
+        raise RiftError(
+            "AMBIGUOUS_TARGET",
+            f"several {_names(hosts)} instances run the add-in; pass pid or pin one with "
+            "switch_target",
+            {"targets": [{"pid": i.pid, "host": i.host} for i in candidates]},
+        )
+    return candidates[0]

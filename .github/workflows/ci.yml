@@ -72,6 +72,15 @@ jobs:
       - name: verify staged hashes (SHA256SUMS.txt covers every staged file, ADR-022)
         shell: pwsh
         run: pwsh -NoProfile -File tools/verify_sha256sums.ps1 -Folder "addin/dist/20${{ matrix.revit }}/rift"
+      - name: verify staged hashes of the AutoCAD bundle (ADR-038)
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/verify_sha256sums.ps1 -Folder "addin/dist/acad-2026/RIFT.bundle/Contents/rift"
+      - name: staged AutoCAD bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: rift-autocad-2026
+          path: addin/dist/acad-2026
+          retention-days: 14
       - name: staged add-in
         uses: actions/upload-artifact@v4
         with:

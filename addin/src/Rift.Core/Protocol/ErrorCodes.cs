@@ -11,6 +11,12 @@ public static class ErrorCodes
     public const string LeaseHeld = "LEASE_HELD";
     public const string Paused = "PAUSED";
     public const string RevitBusy = "REVIT_BUSY";
+
+    /// <summary>ADR-038: AutoCAD did not start the job in time (a command in progress, a modal dialog).</summary>
+    public const string AcadBusy = "ACAD_BUSY";
+
+    /// <summary>ADR-038: a tool of one host was aimed at another host. Produced by the server; declared for the shared table.</summary>
+    public const string WrongHost = "WRONG_HOST";
     public const string ListenerDead = "LISTENER_DEAD";
     public const string AgentConflict = "AGENT_CONFLICT";
 

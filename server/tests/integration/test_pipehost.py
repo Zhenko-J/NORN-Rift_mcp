@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from rift_mcp import PROTOCOL_VERSION
 from rift_mcp.client import RevitClient
 from rift_mcp.discovery import Instance, list_instances, live_instances, read_secret
 from rift_mcp.errors import RiftError
@@ -103,7 +104,7 @@ def _stats(client: RevitClient) -> int:
 
 def test_health_lease_context_second_client_and_oversize(host: dict[str, Any]) -> None:
     health = pipe.health(host["PIPE"])
-    assert health.body == {"v": "2.0", "pid": int(host["PID"])}
+    assert health.body == {"v": PROTOCOL_VERSION, "pid": int(host["PID"])}
     assert health.server_pid == int(host["PID"])
 
     first = _client(host, "pytest-a")
@@ -444,3 +445,45 @@ def test_paused_host_refuses(paused_host: dict[str, Any]) -> None:
         assert info.value.details is not None
         assert info.value.details["paused_since_utc"]
         assert not client.leased
+
+
+@pytest.fixture
+def acad_host(tmp_path: Path) -> Iterator[dict[str, Any]]:
+    env = dict(os.environ, RIFT_PIPEHOST_HOST="autocad")
+    proc = subprocess.Popen(  # noqa: S603 - our own build output
+        [str(EXE), "30", str(tmp_path)],
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        env=env,
+    )
+    info: dict[str, Any] = {"dir": tmp_path}
+    assert proc.stdout is not None
+    while True:
+        line = proc.stdout.readline().strip()
+        assert line, "PipeHost exited before READY"
+        if line == "READY":
+            break
+        key, _, value = line.partition(" ")
+        info[key] = value
+    try:
+        yield info
+    finally:
+        proc.kill()
+        proc.wait(5)
+
+
+def test_pipehost_autocad(acad_host: dict[str, Any]) -> None:
+    """M5 test 14 (ADR-038): an AutoCAD stand-in is found under acad-<pid> and answers by the
+    real signed pipe with host autocad."""
+    assert list((acad_host["dir"]).glob("acad-*.json"))
+    assert not list((acad_host["dir"]).glob("revit-*.json"))
+    inst = _target(acad_host)
+    assert inst.host == "autocad"
+    assert inst.host_version == "2026"
+    assert inst.key_path.name.startswith("acad-")
+    client = _client(acad_host, "pytest-acad")
+    ctx = client.call_sync("context")
+    assert ctx["status"] == "ok"
+    assert ctx["result"]["host"] == "autocad"
+    assert ctx["target"]["pid"] == inst.pid

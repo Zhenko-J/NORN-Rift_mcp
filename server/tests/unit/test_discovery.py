@@ -11,14 +11,41 @@ from pathlib import Path
 import pytest
 
 from rift_mcp.discovery import (
+    AUTOCAD,
+    BOTH,
+    REVIT,
     choose_target,
     list_instances,
     live_instances,
     read_secret,
     reload,
+    resolve_target,
     verify_alive,
 )
 from rift_mcp.errors import RiftError
+
+
+def _write_acad(directory: Path, pid: int, **extra: object) -> Path:
+    data = {
+        "pid": pid,
+        "process_start_utc": "2026-10-29T08:00:00+00:00",
+        "transport": "pipe",
+        "pipe": f"rift-acad-{pid}",
+        "revit_version": "",
+        "build": "25.1",
+        "engine": "ironpython-3.4",
+        "addin_version": "0.1.0",
+        "generation": 1,
+        "protocol": "2.1",
+        "capabilities": ["context"],
+        "written_utc": "2026-10-29T08:00:01+00:00",
+        "host": "autocad",
+        "host_version": "2026",
+    }
+    data.update(extra)
+    path = directory / f"acad-{pid}.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
 
 
 def _write(directory: Path, pid: int, **extra: object) -> Path:
@@ -133,3 +160,46 @@ def test_reload_follows_the_generation_and_rejects_another_process(tmp_path: Pat
     assert reload(inst) is None
     (tmp_path / "revit-600.json").unlink()
     assert reload(inst) is None
+
+
+def test_lists_both_hosts(tmp_path: Path) -> None:
+    """M5 test 11 (ADR-038): revit- and acad- records are listed; an old record is Revit's."""
+    _write(tmp_path, 1, host="revit", host_version="2026")
+    _write_acad(tmp_path, 2)
+    _write(tmp_path, 3)  # written before protocol 2.1: no host field
+    _write_acad(tmp_path, 4, host="revit")  # an acad- file cannot claim to be Revit
+    by_pid = {i.pid: i for i in list_instances(tmp_path)}
+    assert sorted(by_pid) == [1, 2, 3]
+    assert by_pid[1].host == "revit"
+    assert by_pid[2].host == "autocad"
+    assert by_pid[2].host_version == "2026"
+    assert by_pid[2].key_path.name == "acad-2.key"
+    assert by_pid[3].host == "revit"
+
+
+def _code(call: object) -> str:
+    with pytest.raises(RiftError) as info:
+        call()  # type: ignore[operator]
+    return info.value.code
+
+
+def test_resolve_target(tmp_path: Path) -> None:
+    """M5 test 12 (ADR-038): each host's tools go to that host; wrong pids are refused."""
+    _write(tmp_path, 10)
+    _write_acad(tmp_path, 20)
+    both = list_instances(tmp_path)
+
+    assert resolve_target(both, hosts=AUTOCAD).pid == 20
+    assert resolve_target(both, hosts=REVIT).pid == 10
+    assert _code(lambda: resolve_target(both, hosts=BOTH)) == "AMBIGUOUS_TARGET"
+    assert resolve_target(both, hosts=BOTH, pinned=20).pid == 20
+    # Pinned AutoCAD, a Revit tool: Revit's only instance.
+    assert resolve_target(both, hosts=REVIT, pinned=20).pid == 10
+    assert _code(lambda: resolve_target(both, hosts=AUTOCAD, pid=10)) == "WRONG_HOST"
+    assert resolve_target(both, hosts=BOTH, pid=10).pid == 10
+
+    revit_only = [i for i in both if i.host == "revit"]
+    with pytest.raises(RiftError) as none:
+        resolve_target(revit_only, hosts=AUTOCAD)
+    assert none.value.code == "NO_TARGET"
+    assert "AutoCAD" in none.value.message

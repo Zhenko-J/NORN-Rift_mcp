@@ -5,7 +5,11 @@ using System.Text.Json.Serialization;
 
 namespace Rift.Core.Discovery;
 
-/// <summary>Shareable metadata of one Revit instance, written to <c>instances\revit-&lt;pid&gt;.json</c> (ADR-003).</summary>
+/// <summary>
+/// Shareable metadata of one host instance, written to <c>instances\revit-&lt;pid&gt;.json</c> or
+/// <c>instances\acad-&lt;pid&gt;.json</c> (ADR-003, ADR-038). <see cref="Host"/> and <see cref="HostVersion"/> are additions of
+/// protocol 2.1; an AutoCAD record leaves <see cref="RevitVersion"/> empty.
+/// </summary>
 public sealed record InstanceInfo(
     int Pid,
     [property: JsonPropertyName("process_start_utc")] DateTimeOffset ProcessStartUtc,
@@ -18,4 +22,16 @@ public sealed record InstanceInfo(
     int Generation,
     string Protocol,
     IReadOnlyList<string> Capabilities,
-    [property: JsonPropertyName("written_utc")] DateTimeOffset WrittenUtc);
+    [property: JsonPropertyName("written_utc")] DateTimeOffset WrittenUtc)
+{
+    public const string RevitHost = "revit";
+    public const string AcadHost = "autocad";
+
+    /// <summary><c>revit</c> or <c>autocad</c>; a record without it is Revit's.</summary>
+    [JsonPropertyName("host")]
+    public string Host { get; init; } = RevitHost;
+
+    /// <summary>Version of the host application (Revit: same as <see cref="RevitVersion"/>; AutoCAD: <c>2026</c>).</summary>
+    [JsonPropertyName("host_version")]
+    public string? HostVersion { get; init; }
+}

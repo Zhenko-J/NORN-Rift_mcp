@@ -110,6 +110,42 @@ public sealed class DiscoveryFileTests : IDisposable
     }
 
     [Fact]
+    public void Prefixes_do_not_touch_each_other()
+    {
+        // M5 test 6 (ADR-038): AutoCAD writes acad-<pid>.*, and each host purges only its own dead pids.
+        var revit = new DiscoveryFile(_dir, FileLog.Null);
+        var acad = new DiscoveryFile(_dir, FileLog.Null, DiscoveryFile.AcadPrefix);
+        Assert.Equal(Path.Combine(_dir, "acad-400.json"), acad.Write(Info(400, 1)));
+        Assert.Equal(Path.Combine(_dir, "acad-400.key"), acad.KeyPathFor(400));
+        revit.Write(Info(500, 1));
+
+        Assert.Equal(1, acad.PurgeDeadPids(_ => false));
+        Assert.False(File.Exists(Path.Combine(_dir, "acad-400.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "revit-500.json")));
+
+        acad.Write(Info(401, 1));
+        Assert.Equal(1, revit.PurgeDeadPids(_ => false));
+        Assert.False(File.Exists(Path.Combine(_dir, "revit-500.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "acad-401.json")));
+    }
+
+    [Fact]
+    public void InstanceInfo_host_fields()
+    {
+        // M5 test 7 (protocol 2.1): host and host_version are added; a Revit record keeps revit_version.
+        var revit = new DiscoveryFile(_dir, FileLog.Null);
+        JsonNode r = JsonNode.Parse(File.ReadAllText(revit.Write(Info(600, 1) with { HostVersion = "2026" })))!;
+        Assert.Equal("revit", r["host"]!.GetValue<string>());
+        Assert.Equal("2026", r["revit_version"]!.GetValue<string>());
+
+        var acad = new DiscoveryFile(_dir, FileLog.Null, DiscoveryFile.AcadPrefix);
+        InstanceInfo info = Info(601, 1) with { RevitVersion = "", Host = InstanceInfo.AcadHost, HostVersion = "2026" };
+        JsonNode a = JsonNode.Parse(File.ReadAllText(acad.Write(info)))!;
+        Assert.Equal("autocad", a["host"]!.GetValue<string>());
+        Assert.Equal("2026", a["host_version"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void Delete_removes_the_record()
     {
         var discovery = new DiscoveryFile(_dir, FileLog.Null);

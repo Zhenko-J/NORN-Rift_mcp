@@ -30,6 +30,8 @@ EXPORT_ROWS = 100_000
 def target_row(inst: Instance, pinned: int | None) -> dict[str, Any]:
     return {
         "pid": inst.pid,
+        "host": inst.host,
+        "host_version": inst.host_version or inst.revit_version,
         "revit_version": inst.revit_version,
         "build": inst.build,
         "addin_version": inst.addin_version,
@@ -45,7 +47,16 @@ def list_targets(instances: list[Instance], pinned: int | None) -> dict[str, Any
     if pinned is not None and all(r["pid"] != pinned for r in rows):
         out["warning"] = f"the pinned pid {pinned} no longer runs RIFT; switch_target again"
     if len(rows) > 1 and pinned is None:
-        out["hint"] = "several Revit instances: pass pid to each call or pin one with switch_target"
+        hosts = {r["host"] for r in rows}
+        if len(rows) > len(hosts):
+            out["hint"] = (
+                "several instances of one host: pass pid to each call or pin one with switch_target"
+            )
+        else:
+            out["hint"] = (
+                "Revit and AutoCAD both run: each host's tools go to its own instance; "
+                "get_context and the other common tools need a pid or a pinned target"
+            )
     return out
 
 
@@ -55,7 +66,7 @@ def check_target(instances: list[Instance], pid: int) -> Instance:
             return inst
     raise RiftError(
         "NO_TARGET",
-        f"no Revit with the RIFT add-in runs with pid {pid}",
+        f"no Revit or AutoCAD with the RIFT add-in runs with pid {pid}",
         {"pids": [i.pid for i in instances]},
     )
 

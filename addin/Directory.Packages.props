@@ -7,6 +7,9 @@
     <!-- Revit API reference assemblies (build-time only, never redistributed). One pair of lines per supported year. -->
     <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="2026.3.0" />
     <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.3.0" />
+    <!-- AutoCAD API reference assemblies (ADR-038, build-time only, never redistributed): AutoCAD 2026 = R25.1 on .NET 8.
+         25.1.1 targets net10.0 only: it is not the API of the AutoCAD 2026 builds that run on .NET 8. -->
+    <PackageVersion Include="AutoCAD.NET" Version="25.1.0" />
     <!-- Embedded script engine (ADR-016). -->
     <PackageVersion Include="IronPython" Version="3.4.2" />
     <PackageVersion Include="IronPython.StdLib" Version="3.4.2" />

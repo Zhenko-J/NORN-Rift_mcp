@@ -12,25 +12,41 @@ using Rift.Core.Security;
 
 namespace Rift.Core.Discovery;
 
-/// <summary>Atomic writer of discovery files (temp file + move), with purge of files whose pid is dead.</summary>
+/// <summary>
+/// Atomic writer of discovery files (temp file + move), with purge of files whose pid is dead. Each host writes under its
+/// own prefix (ADR-038: <c>revit-</c>, <c>acad-</c>) and purges only its own files.
+/// </summary>
 public sealed class DiscoveryFile
 {
+    public const string RevitPrefix = "revit";
+    public const string AcadPrefix = "acad";
+
     private readonly string _dir;
     private readonly FileLog _log;
+    private readonly string _stem;
 
-    public DiscoveryFile(string instancesDir, FileLog log)
+    public DiscoveryFile(string instancesDir, FileLog log, string prefix = RevitPrefix)
     {
+        ArgumentException.ThrowIfNullOrEmpty(prefix);
         _dir = instancesDir;
         _log = log;
+        Prefix = prefix;
+        _stem = prefix + "-";
     }
 
-    public static string FileName(int pid) => "revit-" + pid.ToString(CultureInfo.InvariantCulture) + ".json";
+    public string Prefix { get; }
 
-    public static string KeyFileName(int pid) => "revit-" + pid.ToString(CultureInfo.InvariantCulture) + ".key";
+    public static string FileName(int pid) => RevitPrefix + "-" + pid.ToString(CultureInfo.InvariantCulture) + ".json";
 
-    public string PathFor(int pid) => Path.Combine(_dir, FileName(pid));
+    public static string KeyFileName(int pid) => RevitPrefix + "-" + pid.ToString(CultureInfo.InvariantCulture) + ".key";
 
-    public string KeyPathFor(int pid) => Path.Combine(_dir, KeyFileName(pid));
+    public string FileNameFor(int pid) => _stem + pid.ToString(CultureInfo.InvariantCulture) + ".json";
+
+    public string KeyFileNameFor(int pid) => _stem + pid.ToString(CultureInfo.InvariantCulture) + ".key";
+
+    public string PathFor(int pid) => Path.Combine(_dir, FileNameFor(pid));
+
+    public string KeyPathFor(int pid) => Path.Combine(_dir, KeyFileNameFor(pid));
 
     /// <summary>Writes the record atomically; returns the final path.</summary>
     public string Write(InstanceInfo info)
@@ -72,8 +88,8 @@ public sealed class DiscoveryFile
     }
 
     /// <summary>
-    /// Removes every <c>revit-&lt;pid&gt;.*</c> file (record, key, leftover temp file) whose pid is not alive. Files that do not
-    /// follow the naming scheme are left alone. Returns the number of dead pids cleaned.
+    /// Removes every <c>&lt;prefix&gt;-&lt;pid&gt;.*</c> file (record, key, leftover temp file) whose pid is not alive. Files that
+    /// do not follow the naming scheme, other hosts' files included, are left alone. Returns the number of dead pids cleaned.
     /// </summary>
     public int PurgeDeadPids(Func<int, bool> isAlive)
     {
@@ -83,12 +99,12 @@ public sealed class DiscoveryFile
         }
         var verdicts = new Dictionary<int, bool>();
         var cleaned = new HashSet<int>();
-        foreach (string file in Directory.EnumerateFiles(_dir, "revit-*"))
+        foreach (string file in Directory.EnumerateFiles(_dir, _stem + "*"))
         {
             string name = Path.GetFileName(file);
             int dot = name.IndexOf('.', StringComparison.Ordinal);
-            if (dot <= "revit-".Length
-                || !int.TryParse(name.AsSpan("revit-".Length, dot - "revit-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out int pid))
+            if (dot <= _stem.Length
+                || !int.TryParse(name.AsSpan(_stem.Length, dot - _stem.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int pid))
             {
                 continue;
             }

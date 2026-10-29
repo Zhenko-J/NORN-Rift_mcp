@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RIFT for AutoCAD 2026 (R25.1, ADR-038). Platform AutoCAD* is full AutoCAD and its verticals; AutoCAD LT has no .NET API. -->
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" ProductType="Application" Name="RIFT"
+                    AppVersion="1.0.0" Description="RIFT: an MCP assistant connection to the drawing open in AutoCAD."
+                    Author="Zhenko-J" Icon="" HelpFile=""
+                    ProductCode="{6C1A2F3E-8B57-4E0D-9F2C-5A4B7D1E0C93}" UpgradeCode="{B4E8D2A1-3C6F-4A97-8E15-0D2C9F7B6A48}">
+  <CompanyDetails Name="Zhenko-J" />
+  <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+  <Components Description="RIFT add-in">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="RIFT" Version="1.0.0" ModuleName="./Contents/rift/Rift.AutoCAD.Bootstrap.dll"
+                    AppDescription="RIFT bootstrap: loads Rift.AutoCAD in an isolated load context." LoadOnAutoCADStartup="True">
+      <Commands GroupName="RIFT">
+        <Command Local="RIFTSTATUS" Global="RIFTSTATUS" />
+      </Commands>
+    </ComponentEntry>
+  </Components>
+</ApplicationPackage>

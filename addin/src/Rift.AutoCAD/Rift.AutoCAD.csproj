@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything that touches the AutoCAD API (ADR-038). Loaded by Rift.AutoCAD.Bootstrap in an isolated AssemblyLoadContext
+       (ADR-021). One AutoCAD version (2026, R25.1, .NET 8): it builds in every configuration of the solution. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>Rift.AutoCAD</AssemblyName>
+    <RootNamespace>Rift.AutoCAD</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- The main-thread Dispatcher of AutoCAD (WindowsBase) carries the jobs to the application context. -->
+    <UseWPF>true</UseWPF>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>true</GenerateDependencyFile>
+    <!-- Process is used only to read the process start time and to test whether a pid is alive (discovery purge), never to spawn. -->
+    <NoWarn>$(NoWarn);RS0030</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Reference assemblies only: never copied, absent from deps.json, resolved in AutoCAD's own load context. -->
+    <PackageReference Include="AutoCAD.NET" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Rift.Core\Rift.Core.csproj" />
+    <ProjectReference Include="..\Rift.Scripting\Rift.Scripting.csproj" />
+  </ItemGroup>
+</Project>

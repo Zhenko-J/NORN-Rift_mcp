@@ -55,7 +55,10 @@ public sealed class PipeListener : IDisposable
     /// </summary>
     public event Action<AuthResult>? Unauthorized;
 
-    public static string DefaultName(int pid) => Brand.Id + "-revit-" + pid.ToString(CultureInfo.InvariantCulture);
+    public static string DefaultName(int pid) => DefaultName(pid, "revit");
+
+    /// <summary><c>rift-&lt;prefix&gt;-&lt;pid&gt;</c>: one pipe per host process (ADR-038, <c>rift-acad-&lt;pid&gt;</c> for AutoCAD).</summary>
+    public static string DefaultName(int pid, string prefix) => Brand.Id + "-" + prefix + "-" + pid.ToString(CultureInfo.InvariantCulture);
 
     public void Start()
     {

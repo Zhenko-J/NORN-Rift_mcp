@@ -215,7 +215,7 @@ public sealed class Host : IDisposable, IUiHost
         }
         _info = new InstanceInfo(pid, started, "pipe", _listener.PipeName, app.ControlledApplication.VersionNumber,
             app.ControlledApplication.VersionBuild, "ironpython-3.4", _version, _secrets.Generation, ProtocolVersion.Current,
-            s_capabilities, DateTimeOffset.UtcNow);
+            s_capabilities, DateTimeOffset.UtcNow) { HostVersion = app.ControlledApplication.VersionNumber };
         string path = _discovery.Write(_info);
         // Ten consecutive authentication failures rotate the secret (ADR-002/003): the discovery file follows the new
         // generation so that a client re-reading it knows the key file changed.
