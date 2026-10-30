@@ -68,10 +68,15 @@ async def test_choose_mode_takes_the_users_answer_from_the_chat_without_a_form()
     assert pool.modes.chosen_by == "chat"
 
 
-@pytest.mark.parametrize(("form_answer", "expected"), [("heimdall", "heimdall"), (False, None)])
-async def test_with_a_form_the_users_answer_wins_over_the_assistants(
-    form_answer: Any, expected: str | None
+@pytest.mark.parametrize(
+    ("form_answer", "expected", "by"), [("heimdall", "heimdall", "form"), (False, "loki", "chat")]
+)
+async def test_with_a_form_the_users_answer_wins_and_a_declined_form_leaves_the_chat_answer(
+    form_answer: Any, expected: str, by: str
 ) -> None:
+    """2026-10-30: Claude Code answers "decline" without showing the form; the user's answer in
+    the chat (the argument) then stands, it is not read as a refusal."""
+
     async def form(_message: str, schema: type) -> Any:
         return schema(mode=form_answer) if form_answer else False
 
@@ -79,11 +84,8 @@ async def test_with_a_form_the_users_answer_wins_over_the_assistants(
     server = build_server(pool)
     pool.modes.ask = form  # the client's form (elicitation), as the server would show it
     out = _payload(await server.call_tool("choose_mode", {"mode": "loki"}))
-    assert pool.modes.mode == expected
-    if expected is None:
-        assert out["error"]["code"] == "USER_DECLINED"
-    else:
-        assert out["ok"] is True and pool.modes.chosen_by == "form"
+    assert out["ok"] is True
+    assert (pool.modes.mode, pool.modes.chosen_by) == (expected, by)
 
 
 # -- Heimdall: dry run first ----------------------------------------------------------------------

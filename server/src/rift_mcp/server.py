@@ -180,9 +180,10 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
             return None
         if result.action == "accept":
             return result.data
-        # decline is the user's no; cancel (closed, or a client that answers without the user) is
-        # no answer at all: the question then goes to the chat (2026-10-27 acceptance).
-        return False if result.action == "decline" else None
+        # Anything but accept is no answer at all, and the question goes to the chat: Claude Code
+        # announces forms but answers "decline" without showing them (2026-10-30), so a decline
+        # cannot be read as the user's no. A deletion still needs the user's yes in the chat.
+        return None
 
     modes.ask = ask
 
@@ -225,15 +226,11 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
             + _mode.MODE_TEXT[_mode.LOKI],
             _mode.ModeChoice,
         )
-        if answer is False:
-            return {
-                "ok": False,
-                "error": {
-                    "code": "USER_DECLINED",
-                    "message": "the user closed the form without choosing: no mode, reads only",
-                },
-            }
-        if answer is not None and getattr(answer, "mode", None) in _mode.MODES:
+        if (
+            answer is not None
+            and answer is not False
+            and getattr(answer, "mode", None) in _mode.MODES
+        ):
             modes.choose(answer.mode, "form")
             return {"ok": True, **modes.describe()}
         if mode is None:
