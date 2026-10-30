@@ -22,6 +22,9 @@ public static class ErrorCodes
 
     /// <summary>ADR-037: the request declares no working mode (Heimdall or Loki): reads only until the user chooses one in the chat.</summary>
     public const string ModeRequired = "MODE_REQUIRED";
+
+    /// <summary>The request declares another working mode than the one the add-in holds (switched in Revit or in another chat): call again.</summary>
+    public const string ModeChanged = "MODE_CHANGED";
     public const string NoDocument = "NO_DOCUMENT";
     public const string DocumentMismatch = "DOCUMENT_MISMATCH";
     public const string ExpectedDocumentRequired = "EXPECTED_DOCUMENT_REQUIRED";

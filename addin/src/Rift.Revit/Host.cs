@@ -66,6 +66,7 @@ public sealed class Host : IDisposable, IUiHost
     private readonly ActivityLog _activity = new();
     private readonly BakedStore _baked = new(Path.Combine(s_root, "baked"));
     private RequestRouter? _router;
+    private readonly ModeGate _modes = new();
     private IntPtr _mainWindow;
     private RiftConfig _config = RiftConfig.Default;
     private Lazy<IronPythonEngine>? _engine;
@@ -158,6 +159,7 @@ public sealed class Host : IDisposable, IUiHost
             new IOperationHandler[]
             {
                 new LeaseOp(_lease),
+                new ModeOp(_modes),
                 new JobOp(jobs),
                 new ContextOp(_version, () => _config, EngineState),
                 new CompileOp(engine, csharpEngine),
@@ -173,7 +175,7 @@ public sealed class Host : IDisposable, IUiHost
                 }),
             },
             jobs, _dispatcher, () => new TargetInfo(pid, _secrets.Generation, null), _log,
-            startTimeout: TimeSpan.FromSeconds(_config.StartTimeoutS), lease: _lease, pause: _pause);
+            startTimeout: TimeSpan.FromSeconds(_config.StartTimeoutS), lease: _lease, pause: _pause, modes: _modes);
         _baked.Proposed += p =>
         {
             _log.Write("baked command proposed: " + p.Name + " (" + p.Mode + ")");
@@ -181,10 +183,14 @@ public sealed class Host : IDisposable, IUiHost
         };
         // ADR-037: the working mode is chosen in the chat; Revit only shows which one the client declared.
         _router = router;
-        router.ModeDeclared += (client, mode) =>
+        _modes.Changed += (mode, source) =>
         {
-            _log.Write("mode " + WorkMode.Label(mode) + " declared by " + client);
-            EnqueueUi(_ => _card?.Show(CardContent.Mode(client, mode)));
+            _log.Write("mode " + WorkMode.Label(mode) + " set by " + source);
+            EnqueueUi(_ =>
+            {
+                Ribbon.SetMode(mode);
+                _card?.Show(CardContent.Mode(source, mode));
+            });
         };
         // History (UI gate 3): one line per request, a long job updated in place when it ends.
         router.Recorded += _activity.Upsert;
@@ -291,6 +297,10 @@ public sealed class Host : IDisposable, IUiHost
                     // button changes at once (UI gate 3, uncertainty 4).
                     Ribbon.SetPaused(now.State == ServerState.Paused, now.SinceUtc);
                     return null;
+                case "mode.toggle":
+                    // ADR-037 revision 2026-10-30: the user switches Heimdall / Loki from the ribbon; the chat follows.
+                    Ribbon.SetMode(_modes.Toggle("Revit"));
+                    return null;
                 case "status.open":
                     try
                     {
@@ -335,7 +345,7 @@ public sealed class Host : IDisposable, IUiHost
         return new StatusSnapshot(_version, pause is { State: ServerState.Paused }, pause?.SinceUtc, _listener?.PipeName, _listener?.Served ?? 0,
             holder is null ? null : holder.Name + " " + holder.Version, holder?.Since, _lease?.Until, _secrets?.Generation ?? 0, _lastRefusal,
             EngineLine(), _card?.Enabled ?? _config.ActivityCard, _log.Path, coexistence,
-            holder is null || _router?.CurrentMode is not { } mode ? null : WorkMode.Label(mode));
+            _modes.Mode is { } mode ? WorkMode.Label(mode) + " · set by " + _modes.Source : null);
     }
 
     ActivitySnapshot IUiHost.Activity() => _activity.Snapshot();

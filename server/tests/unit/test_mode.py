@@ -304,3 +304,54 @@ async def test_loki_freezes_a_baked_command_at_once() -> None:
     await state.before(
         "tool", {"name": "baked.accept", "inputs": {"id": "p1", "sha256": "ab"}}, None
     )
+
+
+# -- the mode switch in the Revit ribbon (ADR-037 revision 2026-10-30) ---------------------------
+
+
+async def test_the_server_follows_a_switch_made_in_revit() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "context",
+        {"status": "ok", "result": {}, "target": {"pid": 1, "generation": 1, "mode": "heimdall"}},
+    )
+    client = _client_in(addin, m.LOKI)
+    await client.call("context", {})
+    assert (client.modes.mode, client.modes.chosen_by) == ("heimdall", "revit")
+
+
+async def test_a_refusal_after_a_switch_still_tells_the_server_the_new_mode() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {
+            "status": "refused",
+            "error": {"code": "MODE_CHANGED", "message": "the working mode is Heimdall"},
+            "result": {"mode": "heimdall"},
+            "target": {"pid": 1, "generation": 1, "mode": "heimdall"},
+        },
+    )
+    client = _client_in(addin, m.LOKI)
+    with pytest.raises(RiftError) as changed:
+        await client.call("tool", _tool("rename_family_type", False, type=5), expected_document=DOC)
+    assert changed.value.code == "MODE_CHANGED"
+    assert client.modes.mode == "heimdall"
+
+
+async def test_no_mode_held_by_the_add_in_leaves_the_servers_choice() -> None:
+    state = m.ModeState(mode=m.LOKI, chosen_by="chat")
+    state.sync(None)
+    assert (state.mode, state.chosen_by) == ("loki", "chat")
+
+
+async def test_choose_mode_sets_the_mode_on_the_revit_add_in() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("mode", {"status": "ok", "result": {"mode": "loki"}})
+    pool = ClientPool(lambda _pid: _client(addin))
+    server = build_server(pool)
+    out = _payload(await server.call_tool("choose_mode", {"mode": "loki"}))
+    assert out["ok"] is True and out["revit"] == "set"
+    assert addin.calls[-1]["op"] == "mode" and addin.calls[-1]["args"] == {"mode": "loki"}

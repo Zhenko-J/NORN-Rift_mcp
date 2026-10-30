@@ -50,8 +50,8 @@ public sealed record CardContent(PastilleState State, string Label, string Aside
     }
 
     /// <summary>ADR-037: the working mode the user chose in the chat, as the client declared it.</summary>
-    public static CardContent Mode(string client, string mode) =>
-        new(PastilleState.Done, "mode", WorkMode.Label(mode) + " · " + client, null, null);
+    public static CardContent Mode(string source, string mode) =>
+        new(PastilleState.Done, "mode", WorkMode.Label(mode) + " · set by " + source, null, null);
 
     /// <summary>The assistant proposed a baked command: it waits in the inbox (ADR-034).</summary>
     public static CardContent Inbox(string name) =>

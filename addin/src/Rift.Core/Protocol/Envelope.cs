@@ -16,7 +16,8 @@ public sealed record RequestEnvelope(
 
 public sealed record ErrorInfo(string Code, string? Type = null, string? Message = null, string? Traceback = null);
 
-public sealed record TargetInfo(int Pid, int Generation, JsonNode? Document);
+/// <param name="Mode">The working mode the add-in holds (ADR-037 revision 2026-10-30), so that the server follows a switch made in Revit.</param>
+public sealed record TargetInfo(int Pid, int Generation, JsonNode? Document, string? Mode = null);
 
 /// <summary>Response body. <c>Status</c> is one of ok, error, refused, accepted, running.</summary>
 public sealed record ResponseEnvelope(

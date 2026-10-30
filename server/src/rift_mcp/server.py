@@ -51,6 +51,9 @@ INSTRUCTIONS = (
     "otherwise); before deleting, closing or synchronising RIFT asks the user (a form, or "
     "CONFIRM_IN_CHAT: ask them in the chat and call confirm_change with the token only on their "
     "yes). Loki: minimum guards; pass dry_run false to keep a change at once, nothing is asked. "
+    "The user can also switch the mode from the RIFT ribbon in Revit: get_context shows the mode "
+    "the add-in holds, and a call made in the old mode answers MODE_CHANGED (call again, and "
+    "never switch back without the user). "
     "Until a mode is chosen, reads work and changes answer MODE_REQUIRED. Nothing is asked in "
     "Revit. Work in the document shown in Revit; make a SANDBOX copy only when the user asks for "
     "one; with several documents open, ask the user which one. Every change names its document "
@@ -208,6 +211,19 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
                 pool.forget(client)
             return {"ok": False, "error": exc.to_dict()}
 
+    async def push(mode: str) -> dict[str, Any]:
+        """Sets the mode on the Revit add-in, which holds it with the ribbon switch (ADR-037
+        revision 2026-10-30). Without a reachable Revit the next call declares it and the add-in
+        adopts it."""
+        try:
+            client = pool.get(None)
+            await client.call("mode", {"mode": mode}, timeout_s=15, tool="choose_mode")
+            return {"revit": "set"}
+        except RiftError as exc:
+            return {"revit": "not set now (" + exc.code + "): the next call sets it"}
+        except Exception as exc:  # noqa: BLE001 - the mode is chosen; Revit adopts it on the next call
+            return {"revit": "not set now (" + type(exc).__name__ + "): the next call sets it"}
+
     cm = get("choose_mode")
 
     @mcp.tool(name=cm.name, description=cm.description, annotations=annotations(cm))
@@ -232,7 +248,7 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
             and getattr(answer, "mode", None) in _mode.MODES
         ):
             modes.choose(answer.mode, "form")
-            return {"ok": True, **modes.describe()}
+            return {"ok": True, **modes.describe(), **await push(answer.mode)}
         if mode is None:
             return {
                 "ok": False,
@@ -243,7 +259,7 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
                 },
             }
         modes.choose(mode, "chat")
-        return {"ok": True, **modes.describe()}
+        return {"ok": True, **modes.describe(), **await push(mode)}
 
     cc = get("confirm_change")
 

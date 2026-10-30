@@ -96,6 +96,14 @@ class ModeState:
         self.mode = mode
         self.chosen_by = chosen_by
 
+    def sync(self, held: Any) -> None:
+        """Follows the mode the add-in holds (``target.mode``): the user may have switched it
+        from the RIFT ribbon in Revit (ADR-037 revision 2026-10-30). Nothing changes when the
+        add-in holds none."""
+        if held in MODES and held != self.mode:
+            self.mode = held
+            self.chosen_by = "revit"
+
     def describe(self) -> dict[str, Any]:
         if self.mode is None:
             return {

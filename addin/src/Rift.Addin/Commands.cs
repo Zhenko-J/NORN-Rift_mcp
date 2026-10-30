@@ -59,6 +59,14 @@ public sealed class HistoryCommand : RelayCommand
     protected override string Command => "history.open";
 }
 
+/// <summary>The working-mode switch (ADR-037 revision 2026-10-30): Heimdall ↔ Loki.</summary>
+[Transaction(TransactionMode.Manual)]
+[Regeneration(RegenerationOption.Manual)]
+public sealed class ModeCommand : RelayCommand
+{
+    protected override string Command => "mode.toggle";
+}
+
 /// <summary>Keeps the server and status buttons usable with no document open (Revit greys out commands otherwise).</summary>
 public sealed class AlwaysAvailable : IExternalCommandAvailability
 {

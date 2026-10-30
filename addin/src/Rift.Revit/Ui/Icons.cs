@@ -36,6 +36,12 @@ internal static class Icons
     /// <summary>Lucide "list": the Tools button (the catalogue).</summary>
     public const string List = "list";
 
+    /// <summary>Lucide "shield": the mode switch in Heimdall (and before a mode is chosen).</summary>
+    public const string Shield = "shield";
+
+    /// <summary>Lucide "flame": the mode switch in Loki.</summary>
+    public const string Flame = "flame";
+
     /// <summary>Lucide "message-square": the activity card switch.</summary>
     public const string Card = "message-square";
 
@@ -53,6 +59,14 @@ internal static class Icons
 
     private static readonly Dictionary<string, string[]> s_paths = new(StringComparer.Ordinal)
     {
+        [Shield] = new[]
+        {
+            "M12 22 C12 22 20 18 20 12 L20 5 L12 2 L4 5 L4 12 C4 18 12 22 12 22 Z",
+        },
+        [Flame] = new[]
+        {
+            "M8.5 14.5 A2.5 2.5 0 0 0 11 12 C11 10.62 10.5 10 10 9 C8.928 6.857 9.776 4.946 12 3 C12.5 5.5 14 7.9 16 9.5 C18 11.1 19 13 19 15 A7 7 0 1 1 5 15 C5 13.847 5.433 12.706 6 12 A2.5 2.5 0 0 0 8.5 14.5 Z",
+        },
         [Gauge] = new[]
         {
             "M12 14 L16 10",

@@ -46,6 +46,7 @@ public sealed class RequestRouter : IRequestHandler
     private readonly object _modeGate = new();
     private string? _modeClient;
     private string? _mode;
+    private readonly ModeGate? _modes;
 
     /// <summary>
     /// ADR-037: raised when an admitted client declares a working mode it had not declared before (client name, mode);
@@ -73,8 +74,9 @@ public sealed class RequestRouter : IRequestHandler
     /// <param name="hostName">The host named in the default busy sentence.</param>
     public RequestRouter(IEnumerable<IOperationHandler> handlers, JobTable jobs, IJobRunner apiThread, Func<TargetInfo> target, FileLog log,
         TimeSpan? startTimeout = null, TimeSpan? defaultTimeout = null, LeaseManager? lease = null, PauseGate? pause = null,
-        string busyCode = ErrorCodes.RevitBusy, string hostName = "Revit")
+        string busyCode = ErrorCodes.RevitBusy, string hostName = "Revit", ModeGate? modes = null)
     {
+        _modes = modes;
         _busyCode = busyCode;
         _hostName = hostName;
         foreach (IOperationHandler h in handlers)
@@ -117,6 +119,41 @@ public sealed class RequestRouter : IRequestHandler
             return tool.Length <= 64 ? tool : tool[..64];
         }
         return request.Op;
+    }
+
+    /// <summary>Ops that only describe the session or wait on a job: they go through with the add-in's mode.</summary>
+    private static readonly HashSet<string> s_modeFree = new(StringComparer.Ordinal) { "context", "job", "lease", "compile", "mode" };
+
+    /// <summary>
+    /// ADR-037 revision 2026-10-30: the add-in holds the mode. A request whose mode differs is refused with <c>MODE_CHANGED</c>
+    /// (its target tells the server the current one), unless it only describes the session; a first declared mode is
+    /// adopted. The request then carries the add-in's mode, which every handler reads.
+    /// </summary>
+    private ResponseEnvelope? ApplyMode(ref RequestEnvelope request, Stopwatch sw)
+    {
+        string? declared = WorkMode.Of(request);
+        string? held = _modes!.Mode;
+        if (held is null)
+        {
+            if (declared is not null && !string.Equals(request.Op, "mode", StringComparison.Ordinal))
+            {
+                _modes.Set(declared, ClientString(request, "name") ?? "chat");
+            }
+            return null;
+        }
+        if (!string.Equals(declared, held, StringComparison.Ordinal) && !s_modeFree.Contains(request.Op))
+        {
+            return ResponseEnvelope.Refuse(request.Id, ErrorCodes.ModeChanged,
+                "the working mode is " + WorkMode.Label(held) + " (set by " + (_modes.Source ?? "?") + "): call again; ask the user before switching back",
+                new JsonObject { ["mode"] = held }, SafeTarget(), sw.ElapsedMilliseconds);
+        }
+        if (!string.Equals(request.Op, "mode", StringComparison.Ordinal) && !string.Equals(declared, held, StringComparison.Ordinal))
+        {
+            JsonObject client = request.Client is JsonObject c ? (JsonObject)c.DeepClone() : new JsonObject();
+            client["mode"] = held;
+            request = request with { Client = client };
+        }
+        return null;
     }
 
     private void NoteMode(RequestEnvelope request)
@@ -226,7 +263,18 @@ public sealed class RequestRouter : IRequestHandler
                 return ResponseEnvelope.Refuse(request.Id, ErrorCodes.LeaseHeld, "held by " + (admitted.Holder?.Name ?? "another client"), details,
                     SafeTarget(), sw.ElapsedMilliseconds);
             }
-            NoteMode(request);
+            if (_modes is null)
+            {
+                NoteMode(request);
+            }
+        }
+        if (_modes is not null)
+        {
+            ResponseEnvelope? changed = ApplyMode(ref request, sw);
+            if (changed is not null)
+            {
+                return changed;
+            }
         }
         try
         {
@@ -319,7 +367,8 @@ public sealed class RequestRouter : IRequestHandler
     {
         try
         {
-            return _target();
+            TargetInfo t = _target();
+            return _modes is null ? t : t with { Mode = _modes.Mode };
         }
         catch (Exception ex)
         {

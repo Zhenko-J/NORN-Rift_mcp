@@ -45,6 +45,11 @@ internal static partial class Ribbon
     internal const string HistoryLong =
         "one line per call: time, tool, result, code and duration, with what a kept change added, modified or deleted\n"
         + "never the script text and never model values; the history is not kept once Revit closes";
+    internal const string NoModeText = "no\nmode";
+    internal const string ModeTip = "the working mode of the assistant: Heimdall or Loki; click to switch";
+    internal const string ModeLong =
+        "Heimdall: every change is dry-run first, and the assistant asks you in the chat before deleting, closing or synchronising\n"
+        + "Loki: minimum guards, changes are kept at once; the assistant can also switch it when you ask in the chat";
     internal const string ProbeTip = "developer check of the embedded IronPython 3.4 engine";
     internal const string ProbeLong = "shown only with developer: true in config.json\nreads nothing from the model and changes nothing";
 
@@ -53,6 +58,8 @@ internal static partial class Ribbon
     private static FileLog s_log = FileLog.Null;
     private static PushButton? s_toggle;
     private static bool s_paused;
+    private static PushButton? s_mode;
+    private static string? s_modeValue;
 
     public static void Build(UIControlledApplication app, string bootstrapPath, bool developer, FileLog log)
     {
@@ -89,6 +96,16 @@ internal static partial class Ribbon
         };
         SetImages(status, Icons.Gauge, ink);
         Add(panel, status, Icons.Gauge);
+
+        // ADR-037 revision 2026-10-30: the working mode, switched from here or chosen in the chat; the last choice wins.
+        var mode = new PushButtonData(Brand.Id + ".mode", NoModeText, bootstrapPath, "Rift.Addin.ModeCommand")
+        {
+            ToolTip = ModeTip,
+            LongDescription = ModeLong,
+            AvailabilityClassName = Availability,
+        };
+        SetImages(mode, Icons.Shield, ink);
+        s_mode = panel.AddItem(mode) as PushButton;
 
         var history = new PushButtonData(Brand.Id + ".history", "history", bootstrapPath, "Rift.Addin.HistoryCommand")
         {
@@ -152,6 +169,33 @@ internal static partial class Ribbon
         }
     }
 
+    /// <summary>Shows the working mode on its button: "Heimdall" (shield) or "Loki" (flame). API or UI thread only; never throws.</summary>
+    public static void SetMode(string? mode)
+    {
+        s_modeValue = mode;
+        PushButton? button = s_mode;
+        if (button is null)
+        {
+            return;
+        }
+        try
+        {
+            button.ItemText = mode switch { "heimdall" => "Heimdall", "loki" => "Loki", _ => NoModeText };
+            PaintMode(button, Ink());
+        }
+        catch (Exception ex)
+        {
+            s_log.Write("ribbon: mode display failed: " + ex.Message);
+        }
+    }
+
+    private static void PaintMode(PushButton button, Color ink)
+    {
+        string icon = s_modeValue == "loki" ? Icons.Flame : Icons.Shield;
+        button.LargeImage = Icons.Render(icon, 32, s_scale, ink);
+        button.Image = Icons.Render(icon, 16, s_scale, ink);
+    }
+
     private static void PaintToggle(PushButton toggle, Color ink)
     {
         string icon = s_paused ? Icons.Pause : Icons.Power;
@@ -181,6 +225,17 @@ internal static partial class Ribbon
             catch (Exception ex)
             {
                 s_log.Write("ribbon: icon " + icon + " repaint failed: " + ex.Message);
+            }
+        }
+        if (s_mode is not null)
+        {
+            try
+            {
+                PaintMode(s_mode, ink);
+            }
+            catch (Exception ex)
+            {
+                s_log.Write("ribbon: mode repaint failed: " + ex.Message);
             }
         }
         if (s_toggle is not null)

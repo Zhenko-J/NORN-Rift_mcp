@@ -194,6 +194,11 @@ class RevitClient:
 
     def _check(self, response: dict[str, Any]) -> dict[str, Any]:
         status = response.get("status")
+        target = response.get("target")
+        if self.modes is not None and isinstance(target, dict) and "mode" in target:
+            # ADR-037 revision 2026-10-30: the add-in holds the mode, switched in Revit
+            # or in the chat.
+            self.modes.sync(target.get("mode"))
         if status in ("ok", "accepted", "running"):
             # Every signed request renewed the lease on the add-in side.
             if self._lease_until is not None:

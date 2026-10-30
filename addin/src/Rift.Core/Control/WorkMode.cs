@@ -41,3 +41,67 @@ public static class WorkMode
     public const string RequiredMessage =
         "no working mode chosen yet: ask the user in the chat whether this session works in Heimdall (almost full auto: dry run first, agreement before deleting) or Loki (minimum guards), then call choose_mode with their answer";
 }
+
+/// <summary>
+/// ADR-037, revision 2026-10-30: the working mode of this Revit, held by the add-in. The chat sets it (op <c>mode</c>, from
+/// <c>choose_mode</c>) and so does the user from the ribbon switch; the last choice wins. A request that declares another
+/// mode is refused with <c>MODE_CHANGED</c> (reads that only describe the session are let through) and the response's
+/// <c>target.mode</c> tells the server the current one, so the server's Heimdall guards always follow the user's choice.
+/// It is never remembered between Revit sessions.
+/// </summary>
+public sealed class ModeGate
+{
+    private readonly object _gate = new();
+    private string? _mode;
+    private string? _source;
+
+    /// <summary>Raised when the mode changes (mode, who set it: "Revit" or the client's name).</summary>
+    public event System.Action<string, string>? Changed;
+
+    public string? Mode
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _mode;
+            }
+        }
+    }
+
+    public string? Source
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _source;
+            }
+        }
+    }
+
+    /// <summary>Sets the mode; returns false (and raises nothing) when it was already the current one.</summary>
+    public bool Set(string mode, string source)
+    {
+        string valid = WorkMode.Parse(mode) ?? throw new System.ArgumentException("mode must be heimdall or loki", nameof(mode));
+        lock (_gate)
+        {
+            if (string.Equals(_mode, valid, System.StringComparison.Ordinal))
+            {
+                return false;
+            }
+            _mode = valid;
+            _source = source;
+        }
+        Changed?.Invoke(valid, source);
+        return true;
+    }
+
+    /// <summary>The ribbon switch: no mode or Loki goes to Heimdall, Heimdall goes to Loki. Returns the new mode.</summary>
+    public string Toggle(string source)
+    {
+        string next = Mode == WorkMode.Heimdall ? WorkMode.Loki : WorkMode.Heimdall;
+        Set(next, source);
+        return next;
+    }
+}
