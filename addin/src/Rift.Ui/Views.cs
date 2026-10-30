@@ -45,17 +45,8 @@ public interface IUiHost
     void SetActivityCard(bool enabled);
 
 
-    /// <summary>Baked command proposals waiting for the user (ADR-034).</summary>
-    IReadOnlyList<BakedProposal> Proposals();
-
-    /// <summary>Baked commands the user accepted.</summary>
-    IReadOnlyList<BakedCommand> BakedCommands();
-
-    /// <summary>The user accepted a proposal in the inbox window.</summary>
-    void AcceptBaked(string id);
-
-    /// <summary>The user rejected a proposal in the inbox window.</summary>
-    void RejectBaked(string id);
+    /// <summary>Opens the tool catalogue (from the Status window; it has no ribbon button).</summary>
+    void OpenTools();
 }
 
 /// <summary>One line of History, formatted (UI gate 3): every text is ready to show.</summary>

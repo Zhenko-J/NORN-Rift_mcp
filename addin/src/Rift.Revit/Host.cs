@@ -91,7 +91,7 @@ public sealed class Host : IDisposable, IUiHost
         _config = RiftConfig.Load(Path.Combine(s_root, "config.json"), _log);
         try
         {
-            Ribbon.Build(app, bootstrapPath, _config.Developer, _log, _config.ActivityCard);
+            Ribbon.Build(app, bootstrapPath, _config.Developer, _log);
         }
         catch (Exception ex)
         {
@@ -306,12 +306,6 @@ public sealed class Host : IDisposable, IUiHost
                 case "history.open":
                     UiWindows.Show("history", () => new HistoryWindow(this, Owner(arg)));
                     return null;
-                case "card.toggle":
-                    SetActivityCard(!(_card?.Enabled ?? _config.ActivityCard));
-                    return null;
-                case "inbox.open":
-                    UiWindows.Show("inbox", () => new InboxWindow(this, Owner(arg)));
-                    return null;
                 case "tools.open":
                     UiWindows.Show("tools", () => new ToolsWindow(ToolCatalog.Load(), Owner(arg)));
                     return null;
@@ -346,21 +340,7 @@ public sealed class Host : IDisposable, IUiHost
 
     ActivitySnapshot IUiHost.Activity() => _activity.Snapshot();
 
-    IReadOnlyList<BakedProposal> IUiHost.Proposals() => _baked.Proposals();
-
-    IReadOnlyList<BakedCommand> IUiHost.BakedCommands() => _baked.Commands();
-
-    void IUiHost.AcceptBaked(string id)
-    {
-        BakedCommand c = _baked.Accept(id);
-        _log.Write("baked command accepted by the user: " + c.Name + " sha256=" + c.Sha256);
-    }
-
-    void IUiHost.RejectBaked(string id)
-    {
-        _baked.Reject(id);
-        _log.Write("baked command proposal rejected by the user");
-    }
+    void IUiHost.OpenTools() => Invoke("tools.open", null);
 
     void IUiHost.TogglePause() => Invoke("server.toggle", null);
 
@@ -392,7 +372,6 @@ public sealed class Host : IDisposable, IUiHost
             }
         }
         _config = _config with { ActivityCard = enabled };
-        Ribbon.SetCard(enabled);
         try
         {
             _config.Save(Path.Combine(s_root, "config.json"));

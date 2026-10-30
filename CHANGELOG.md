@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `list_view_templates` returns the names of the parameters each template controls (`controlled_parameters`) with their count (`controlled_count`); `include_parameters: false` keeps only the count (benchmark F-A3).
 
 ### Removed
+- The `card`, `inbox` and `tools` buttons of the RIFT panel (2026-10-30): the panel keeps **server on**, **status** and **history**; the activity-card switch and the tool catalogue are in the Status window. The inbox window is gone: baked commands are reviewed in the chat with the new `accept_baked_tool {id, sha256}` and `reject_baked_tool {id}` (ADR-034 revised by ADR-037; Heimdall asks the user before accepting; `list_baked_tools` now returns each proposal's id, script and SHA-256).
 - With ADR-037: the session window in Revit (ADR-033) and its Status button; the `session_prompt` setting (an existing value is ignored); the codes `SESSION_PENDING`, `SANDBOX_REQUIRED` and the add-in's `USER_DECLINED` (the Revit confirmation dialog `rift.confirm`); the Revit confirmation dialogs of `save_document`, `close_document` and `sync_with_central`; the forced Keep/Discard of `remove_parameter_binding` and `unload_family` (their agreement moves to the chat in Heimdall).
 
 ### Fixed

@@ -221,13 +221,9 @@ public sealed class ActivityTests
         public Rift.Core.Baked.BakedStore Baked { get; } =
             new(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rift-inbox-" + Guid.NewGuid().ToString("N")));
 
-        public System.Collections.Generic.IReadOnlyList<Rift.Core.Baked.BakedProposal> Proposals() => Baked.Proposals();
+        public int ToolsOpened { get; private set; }
 
-        public System.Collections.Generic.IReadOnlyList<Rift.Core.Baked.BakedCommand> BakedCommands() => Baked.Commands();
-
-        public void AcceptBaked(string id) => Baked.Accept(id);
-
-        public void RejectBaked(string id) => Baked.Reject(id);
+        public void OpenTools() => ToolsOpened++;
     }
 
     private static void OnSta(Action action)
@@ -268,7 +264,6 @@ public sealed class ActivityTests
                 new RiftWindowProbe(new StatusWindow(host, IntPtr.Zero)),
                 new RiftWindowProbe(new HistoryWindow(host, IntPtr.Zero)),
                 new RiftWindowProbe(new ToolsWindow(ToolCatalog.Load(), IntPtr.Zero)),
-                new RiftWindowProbe(new InboxWindow(host, IntPtr.Zero)),
             })
             {
                 Assert.StartsWith("RIFT · ", w.Window.Title, StringComparison.Ordinal);

@@ -55,7 +55,7 @@ public sealed record CardContent(PastilleState State, string Label, string Aside
 
     /// <summary>The assistant proposed a baked command: it waits in the inbox (ADR-034).</summary>
     public static CardContent Inbox(string name) =>
-        new(PastilleState.Running, "inbox", name + " proposed · review it in the RIFT inbox before it can run", null, null);
+        new(PastilleState.Running, "inbox", name + " proposed · the assistant asks you in the chat before it can run", null, null);
 
     /// <summary>The user resumed the server from the ribbon.</summary>
     public static CardContent Resumed() =>

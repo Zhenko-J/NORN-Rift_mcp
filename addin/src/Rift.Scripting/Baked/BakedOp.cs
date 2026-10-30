@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 
 using Rift.Core.Baked;
+using Rift.Core.Control;
 using Rift.Core.Protocol;
 using Rift.Scripting.Runs;
 
@@ -22,8 +23,10 @@ public sealed class BakedOp : IToolHandler
     public const string Propose = "baked.propose";
     public const string List = "baked.list";
     public const string Run = "baked.run";
+    public const string Accept = "baked.accept";
+    public const string Reject = "baked.reject";
 
-    private static readonly string[] s_names = { Propose, List, Run };
+    private static readonly string[] s_names = { Propose, List, Run, Accept, Reject };
 
     private readonly BakedStore _store;
     private readonly RunQueryOp _runner;
@@ -39,6 +42,35 @@ public sealed class BakedOp : IToolHandler
     public string Prefix => "baked.";
 
     public IEnumerable<string> Names => s_names;
+
+    /// <summary>
+    /// ADR-034 revised by ADR-037: the user accepts or rejects a proposal in the chat, through the assistant, never in Revit.
+    /// Accepting needs a working mode (in Heimdall the server asks the user first) and the SHA-256 the user was shown, so
+    /// that the command frozen is exactly the script they read.
+    /// </summary>
+    private JsonNode Review(bool accept, RequestEnvelope request, JsonObject inputs)
+    {
+        if (WorkMode.Of(request) is null)
+        {
+            throw new OperationException(ErrorCodes.ModeRequired, WorkMode.RequiredMessage, refused: true);
+        }
+        string id = Str(inputs, "id") ?? throw new OperationException(ErrorCodes.BadRequest, "id is required (list_baked_tools gives it)", refused: true);
+        BakedProposal p = _store.Proposals().FirstOrDefault(x => x.Id == id)
+            ?? throw new OperationException(ErrorCodes.BadRequest, "no proposal with that id is waiting (list_baked_tools)", refused: true);
+        if (!accept)
+        {
+            _store.Reject(id);
+            return new JsonObject { ["rejected"] = p.Name, ["id"] = id };
+        }
+        string? sha = Str(inputs, "sha256");
+        if (sha is null || !string.Equals(sha, p.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new OperationException(ErrorCodes.HashMismatch, "sha256 does not match the proposal: show the user its current script, then pass its sha256",
+                new JsonObject { ["sha256"] = p.Sha256 }, refused: true);
+        }
+        BakedCommand c = _store.Accept(id);
+        return new JsonObject { ["accepted"] = c.Name, ["mode"] = c.Mode, ["sha256"] = c.Sha256 };
+    }
 
     public JsonNode? Execute(string name, RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
@@ -63,7 +95,7 @@ public sealed class BakedOp : IToolHandler
                     ["proposed"] = p.Name,
                     ["id"] = p.Id,
                     ["sha256"] = p.Sha256,
-                    ["next"] = "the user reviews and accepts it in Revit (RIFT panel, inbox); it cannot run before",
+                    ["next"] = "show the user the script and ask them in the chat; accept_baked_tool with this id and sha256 only on their yes (it cannot run before), reject_baked_tool otherwise",
                 };
             }
             case List:
@@ -79,10 +111,17 @@ public sealed class BakedOp : IToolHandler
                     }).ToArray()),
                     ["pending"] = new JsonArray(_store.Proposals().Select(p => (JsonNode?)new JsonObject
                     {
+                        ["id"] = p.Id,
                         ["name"] = p.Name,
+                        ["description"] = p.Description,
                         ["mode"] = p.Mode,
+                        ["sha256"] = p.Sha256,
+                        ["script"] = p.Script,
                     }).ToArray()),
                 };
+            case Accept:
+            case Reject:
+                return Review(name == Accept, request, inputs);
             case Run:
             {
                 BakedCommand c = _store.Find(Str(inputs, "name"));

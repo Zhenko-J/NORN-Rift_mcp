@@ -121,6 +121,19 @@ OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
         60,
     ),
     "list_baked_tools": ("baked.list", [], 60),
+    "accept_baked_tool": (
+        "baked.accept",
+        [
+            ("id", str, REQUIRED, "the proposal's id (list_baked_tools)"),
+            ("sha256", str, REQUIRED, "the SHA-256 of the script the user was shown"),
+        ],
+        60,
+    ),
+    "reject_baked_tool": (
+        "baked.reject",
+        [("id", str, REQUIRED, "the proposal's id (list_baked_tools)")],
+        60,
+    ),
     "run_baked_tool": (
         "baked.run",
         [

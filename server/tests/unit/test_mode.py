@@ -282,3 +282,25 @@ async def test_a_cancelled_mode_form_lets_the_chat_answer() -> None:
     pool.modes.ask = cancelled
     out = _payload(await server.call_tool("choose_mode", {"mode": "heimdall"}))
     assert out["ok"] is True and pool.modes.chosen_by == "chat"
+
+
+# -- baked commands reviewed in the chat (ADR-034 revised by ADR-037, 2026-10-30) ------------------
+
+
+async def test_heimdall_asks_before_freezing_a_baked_command_but_not_before_rejecting_it() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    accept = {"name": "baked.accept", "inputs": {"id": "p1", "sha256": "ab"}}
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", accept, None)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+    assert "baked command" in ask.value.message
+    state.confirm(ask.value.details["token"])
+    await state.before("tool", accept, None)
+    await state.before("tool", {"name": "baked.reject", "inputs": {"id": "p1"}}, None)
+
+
+async def test_loki_freezes_a_baked_command_at_once() -> None:
+    state = m.ModeState(mode=m.LOKI)
+    await state.before(
+        "tool", {"name": "baked.accept", "inputs": {"id": "p1", "sha256": "ab"}}, None
+    )

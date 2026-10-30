@@ -60,6 +60,7 @@ public sealed class StatusWindow : RiftWindow
             _host.SetActivityCard(!s.CardOn);
             Refresh(true);
         }));
+        verbs.Children.Add(Z.GhostButton("tools", _host.OpenTools));
         if (s.LogPath is not null)
         {
             string path = s.LogPath;

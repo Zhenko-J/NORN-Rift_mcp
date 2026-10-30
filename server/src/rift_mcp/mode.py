@@ -46,9 +46,11 @@ DELETES = frozenset(
         "unload_family",
     }
 )
-#: Document operations that cannot be undone from Revit; ``document.save`` saves at once.
-DOCUMENT_AGREEMENT = frozenset({"document.close", "document.sync"})
-DOCUMENT_CHANGES = DOCUMENT_AGREEMENT | {"document.save"}
+#: Operations without a dry run that Heimdall lets through only on the user's yes: documents that
+#: cannot be undone from Revit, and freezing a baked command (ADR-034 revised by ADR-037).
+DOCUMENT_AGREEMENT = frozenset({"document.close", "document.sync", "baked.accept"})
+#: Operations without a dry run, kept at once (``document.save`` and ``baked.reject`` ask nothing).
+DOCUMENT_CHANGES = DOCUMENT_AGREEMENT | {"document.save", "baked.reject"}
 
 #: Arguments that do not change what a change does (left out of its fingerprint).
 _VOLATILE = frozenset({"dry_run", "timeout_s", "policy", "allow_reference", "wait_s"})
@@ -175,7 +177,12 @@ class ModeState:
         title = (
             (document or {}).get("title") or (document or {}).get("path") or "the active document"
         )
-        question = f"Heimdall: {name} on {title} deletes or cannot be undone from Revit. Go ahead?"
+        if name == "baked.accept":
+            question = "Heimdall: freeze this baked command so that it can run? Go ahead?"
+        else:
+            question = (
+                f"Heimdall: {name} on {title} deletes or cannot be undone from Revit. Go ahead?"
+            )
         receipt = self._receipts.get(fp)
         if receipt:
             question += " Dry run: " + _summary(receipt) + "."

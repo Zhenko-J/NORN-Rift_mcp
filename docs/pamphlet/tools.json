@@ -1280,7 +1280,7 @@
       "origin": [
         "rvt-mcp:revit_list_baked_tools"
       ],
-      "description": "Commands frozen from scripts the user accepted in Revit (name, mode, SHA-256), and the proposals still waiting in the inbox."
+      "description": "Commands frozen from scripts the user accepted (name, mode, SHA-256), and the proposals still waiting, with their id, script and SHA-256 to show the user."
     },
     {
       "name": "propose_baked_tool",
@@ -1297,7 +1297,41 @@
       "origin": [
         "rift"
       ],
-      "description": "Propose to freeze a script as a named command (mode query or modify). It waits in the RIFT inbox in Revit, where the user reads it and accepts or rejects it; it cannot run before."
+      "description": "Propose to freeze a script as a named command (mode query or modify). Show the user the script in the chat: it cannot run before they accept it (accept_baked_tool)."
+    },
+    {
+      "name": "accept_baked_tool",
+      "wave": "M4",
+      "toolset": "baked commands",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:baked.accept",
+      "origin": [
+        "rift"
+      ],
+      "description": "Freeze a proposed command once the user accepted it in the chat, with the SHA-256 of the script they were shown (HASH_MISMATCH otherwise). In Heimdall RIFT asks the user first (a form, or CONFIRM_IN_CHAT then confirm_change). Needs a working mode."
+    },
+    {
+      "name": "reject_baked_tool",
+      "wave": "M4",
+      "toolset": "baked commands",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:baked.reject",
+      "origin": [
+        "rift"
+      ],
+      "description": "Drop a proposed command the user rejected in the chat. Needs a working mode."
     },
     {
       "name": "run_baked_tool",

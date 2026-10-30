@@ -784,8 +784,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M4",
         "baked commands",
         "auto",
-        "Commands frozen from scripts the user accepted in Revit (name, mode, SHA-256), and the "
-        "proposals still waiting in the inbox.",
+        "Commands frozen from scripts the user accepted (name, mode, SHA-256), and the proposals "
+        "still waiting, with their id, script and SHA-256 to show the user.",
         "tool:baked.list",
         read_only=True,
         idempotent=True,
@@ -795,10 +795,23 @@ TOOLS: tuple[ToolSpec, ...] = (
     _op(
         "propose_baked_tool",
         "baked commands",
-        "Propose to freeze a script as a named command (mode query or modify). It waits in the "
-        "RIFT inbox in Revit, where the user reads it and accepts or rejects it; it cannot run "
-        "before.",
+        "Propose to freeze a script as a named command (mode query or modify). Show the user the "
+        "script in the chat: it cannot run before they accept it (accept_baked_tool).",
         "baked.propose",
+    ),
+    _op(
+        "accept_baked_tool",
+        "baked commands",
+        "Freeze a proposed command once the user accepted it in the chat, with the SHA-256 of the "
+        "script they were shown (HASH_MISMATCH otherwise). In Heimdall RIFT asks the user first "
+        "(a form, or CONFIRM_IN_CHAT then confirm_change). Needs a working mode.",
+        "baked.accept",
+    ),
+    _op(
+        "reject_baked_tool",
+        "baked commands",
+        "Drop a proposed command the user rejected in the chat. Needs a working mode.",
+        "baked.reject",
     ),
     ToolSpec(
         "run_baked_tool",
