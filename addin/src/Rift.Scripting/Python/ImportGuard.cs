@@ -23,7 +23,8 @@ public sealed record AgentRestrictions(Func<string, string?> Refusal, IReadOnlyL
 /// interop and threading namespaces), and refuses by name <c>clr</c>, <c>ctypes</c>, <c>subprocess</c>, sockets and the
 /// other modules of ADR-016. <c>exec</c>, <c>eval</c> and <c>compile</c> are wrapped so that code built from strings is
 /// narrowed like the script itself (<see cref="ExceptNarrower"/>) and inherits the guarded builtins. Imports made by the
-/// standard-library modules themselves use the real builtins.
+/// standard-library modules themselves use the real builtins. In the Loki mode (ADR-037 §4) an assistant's script is
+/// unrestricted: the same builtins, but no import is refused.
 /// <para>
 /// ADR-036 (F-R2), for an assistant's script (<see cref="AgentRestrictions"/>): <c>System</c> is a façade built for the run
 /// from <see cref="SystemFacade"/> (no files, processes, environment, reflection, threads); a standard-library module is
@@ -309,15 +310,22 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
     /// Gives <paramref name="scope"/> guarded builtins. <paramref name="onRefused"/> receives the name of every refused
     /// import (the script gets an <c>ImportError</c>); <paramref name="narrow"/> rewrites code passed to exec/eval/compile.
     /// With <paramref name="agent"/>, the script gets the restrictions of ADR-036; the façade <c>System</c> built for this
-    /// run is returned (bind it to the script's <c>System</c> variable), null otherwise.
+    /// run is returned (bind it to the script's <c>System</c> variable), null otherwise. With <paramref name="unrestricted"/>
+    /// (an assistant's script in the Loki mode, ADR-037 §4) no import is refused: <c>clr</c>, <c>subprocess</c>,
+    /// <c>System.Diagnostics</c> and the rest are the real ones.
     /// </summary>
-    public static object? Install(ScriptScope scope, ScriptEngine engine, Action<string> onRefused, Func<string, string>? narrow = null, AgentRestrictions? agent = null)
+    public static object? Install(ScriptScope scope, ScriptEngine engine, Action<string> onRefused, Func<string, string>? narrow = null, AgentRestrictions? agent = null,
+        bool unrestricted = false)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(onRefused);
+        if (unrestricted && agent is not null)
+        {
+            throw new ArgumentException("an unrestricted script has no agent restrictions", nameof(agent));
+        }
         object factory = s_factories.GetValue(engine, CreateFactory);
-        Func<string?, object?, int, string?> check = Check;
+        Func<string?, object?, int, string?> check = unrestricted ? static (_, _, _) => null : Check;
         Func<string, string> narrowFn = narrow ?? (s => ExceptNarrower.Narrow(engine, s));
         Action<string> refused = onRefused;
         object pair = agent is null

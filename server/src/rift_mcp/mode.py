@@ -12,7 +12,8 @@ of Heimdall live here, at the one place every request goes through (:meth:`Revit
   one, otherwise ``CONFIRM_IN_CHAT`` with a token that :func:`ModeState.confirm` accepts once the
   assistant has asked the user in the chat.
 
-Loki has no guard here: changes are kept at once and assistant scripts are trusted (add-in side).
+Loki has no guard here: changes are kept at once and assistant scripts are unrestricted (add-in
+side: no script policy, no import refused, no C# allow-list).
 """
 
 from __future__ import annotations

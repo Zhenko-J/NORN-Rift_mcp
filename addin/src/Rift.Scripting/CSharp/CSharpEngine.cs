@@ -72,6 +72,7 @@ public sealed class CSharpEngine : IScriptEngine
     private readonly CSharpHostShape _shape;
     private readonly int _maxOutputBytes;
     private readonly Lazy<IReadOnlyList<MetadataReference>> _references;
+    private readonly Dictionary<string, MetadataReference> _openCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _runLock = new();
 
     public CSharpEngine(CSharpHostShape shape, int maxOutputBytes = 1024 * 1024)
@@ -88,11 +89,17 @@ public sealed class CSharpEngine : IScriptEngine
     /// <summary>Lines of the wrapper before the script's first line.</summary>
     private int HeaderLines => _shape.Usings.Count + 8;
 
-    /// <summary>Every C# script comes from a client: the allow-list applies whatever <paramref name="trust"/> says (ADR-035, ADR-036).</summary>
-    public CompileResult Compile(string source, string fileName, ScriptTrust trust) => Compile(source, fileName);
+    public CompileResult Compile(string source, string fileName) => Compile(source, fileName, ScriptTrust.Agent);
 
-    public CompileResult Compile(string source, string fileName)
+    /// <summary>
+    /// Every C# script comes from a client: the allow-list applies (ADR-035, ADR-036), except to an
+    /// <see cref="ScriptTrust.Unrestricted"/> script (the Loki mode, ADR-037 §4), which compiles against the whole shared
+    /// framework and every assembly loaded in the host (the user's add-ins) with no symbol refused but event subscriptions.
+    /// The syntax checks and the timeout checks hold in both cases.
+    /// </summary>
+    public CompileResult Compile(string source, string fileName, ScriptTrust trust)
     {
+        bool unrestricted = trust == ScriptTrust.Unrestricted;
         ArgumentNullException.ThrowIfNull(source);
         string sha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source))).ToLowerInvariant();
 
@@ -115,7 +122,7 @@ public sealed class CSharpEngine : IScriptEngine
         // 2. The wrapper, with the script at a known line.
         string wrapper = Wrapper(blockText);
         SyntaxTree tree = CSharpSyntaxTree.ParseText(wrapper, options, fileName == "<agent-script>" ? ScriptFileName : fileName, Encoding.UTF8);
-        var compilation = CSharpCompilation.Create("rift_script_" + sha[..12], new[] { tree }, _references.Value,
+        var compilation = CSharpCompilation.Create("rift_script_" + sha[..12], new[] { tree }, unrestricted ? OpenReferences() : _references.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Debug, allowUnsafe: false,
                 nullableContextOptions: NullableContextOptions.Disable));
         BlockSyntax body = Body(tree);
@@ -130,7 +137,7 @@ public sealed class CSharpEngine : IScriptEngine
                 error.Id + ": " + error.GetMessage(CultureInfo.InvariantCulture));
         }
         SemanticModel model = compilation.GetSemanticModel(tree);
-        IReadOnlyList<CSharpViolation> symbolViolations = CSharpPolicy.CheckSymbols(body, model, HeaderLines, _shape.Profile);
+        IReadOnlyList<CSharpViolation> symbolViolations = CSharpPolicy.CheckSymbols(body, model, HeaderLines, _shape.Profile, unrestricted);
         if (symbolViolations.Count > 0)
         {
             return Refused(symbolViolations);
@@ -147,7 +154,7 @@ public sealed class CSharpEngine : IScriptEngine
             Diagnostic d = result.Diagnostics.First(x => x.Severity == DiagnosticSeverity.Error);
             return new CompileResult(false, null, ScriptLine(d.Location), 0, "internal rewrite error " + d.Id + ": " + d.GetMessage(CultureInfo.InvariantCulture));
         }
-        return new CompileResult(true, new CompiledScript(Language, sha, pe.ToArray()), 0, 0, null);
+        return new CompileResult(true, new CompiledScript(Language, sha, pe.ToArray()) { Trust = trust }, 0, 0, null);
     }
 
     public RunResult Run(CompiledScript script, ScriptContext context, TimeSpan timeout, CancellationToken cancellation)
@@ -292,6 +299,54 @@ public sealed class CSharpEngine : IScriptEngine
         return paths.Where(File.Exists).Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToArray();
     }
 
+    /// <summary>
+    /// The references of an unrestricted script (Loki): the whole shared framework, the host's assemblies, then every
+    /// assembly loaded in the process with a file (the user's add-ins), one per simple name, read again at each compile so
+    /// that an add-in loaded later is seen. The metadata of each file is read once.
+    /// </summary>
+    private IReadOnlyList<MetadataReference> OpenReferences()
+    {
+        var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? path)
+        {
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                byName.TryAdd(Path.GetFileNameWithoutExtension(path), path);
+            }
+        }
+        if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string tpa)
+        {
+            foreach (string p in tpa.Split(Path.PathSeparator))
+            {
+                Add(p);
+            }
+        }
+        Add(typeof(object).Assembly.Location);
+        foreach (string r in _shape.References)
+        {
+            Add(r);
+        }
+        foreach (Assembly loaded in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (!loaded.IsDynamic)
+            {
+                Add(loaded.Location);
+            }
+        }
+        lock (_openCache)
+        {
+            return byName.Values.Select(p =>
+            {
+                if (!_openCache.TryGetValue(p, out MetadataReference? reference))
+                {
+                    reference = MetadataReference.CreateFromFile(p);
+                    _openCache[p] = reference;
+                }
+                return reference;
+            }).ToArray();
+        }
+    }
+
     private static object? ToNet(JsonNode? node) => node switch
     {
         null => null,
@@ -433,6 +488,9 @@ public sealed class CSharpEngine : IScriptEngine
         public ScriptLoadContext()
             : base("rift-script", isCollectible: true)
         {
+            // An unrestricted script may reference an add-in loaded in its own context: take the assembly already loaded.
+            Resolving += (_, name) => AppDomain.CurrentDomain.GetAssemblies()
+                .FirstOrDefault(a => !a.IsDynamic && AssemblyName.ReferenceMatchesDefinition(name, a.GetName()));
         }
 
         // Everything else (the shared framework, RevitAPI) resolves in the default context: one type identity.

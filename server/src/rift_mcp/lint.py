@@ -169,12 +169,18 @@ def _walk(node: Any) -> Any:
         yield from _walk(child)
 
 
-def lint(script: str) -> LintReport:
+#: Rules about the import guard: in the Loki mode the add-in refuses no import (ADR-037 §4).
+GUARD_RULES = frozenset({"E012", "W005"})
+
+
+def lint(script: str, *, unrestricted: bool = False) -> LintReport:
     report = LintReport()
     report.findings.extend(_syntax(script))
     for number, raw in enumerate(script.splitlines(), start=1):
         line = _strip_comment(raw)
         for code, severity, pattern, message in RULES:
+            if unrestricted and code in GUARD_RULES:
+                continue
             if pattern.search(line):
                 report.findings.append(Finding(code, severity, number, message))
     # One finding per code and line is enough.

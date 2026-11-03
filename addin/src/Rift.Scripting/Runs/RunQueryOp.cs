@@ -101,11 +101,11 @@ public sealed class RunQueryOp : IOperationHandler
     }
 
     /// <summary>
-    /// ADR-037 §4: in the Loki mode an assistant script is trusted like RIFT's own scripts (the script policy of ADR-036 is
-    /// not applied); in Heimdall, or without a mode, it is an assistant script.
+    /// ADR-037 §4: in the Loki mode an assistant script is unrestricted (no script policy, no import refused, no C#
+    /// allow-list: it may start programs and call the user's add-ins); in Heimdall, or without a mode, it is an assistant script.
     /// </summary>
     internal static ScriptTrust AgentTrust(RequestEnvelope request) =>
-        WorkMode.Of(request) == WorkMode.Loki ? ScriptTrust.Shipped : ScriptTrust.Agent;
+        WorkMode.Of(request) == WorkMode.Loki ? ScriptTrust.Unrestricted : ScriptTrust.Agent;
 
     /// <summary>
     /// Runs a fixed script shipped with the add-in (an audit preset, ADR-024) through exactly the same path as

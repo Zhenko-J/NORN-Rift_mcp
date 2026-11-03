@@ -8,7 +8,7 @@ namespace Rift.Core.Control;
 /// <summary>
 /// ADR-037: the working mode the user chose in the chat, sent by the server with every request (<c>client.mode</c>).
 /// <c>heimdall</c>: almost full auto, the server keeps a change only after its dry run and asks the user before deleting;
-/// <c>loki</c>: minimum guards, assistant scripts trusted like RIFT's own. No mode: reads only (<c>MODE_REQUIRED</c>).
+/// <c>loki</c>: minimum guards, assistant scripts unrestricted (they may start programs and call the user's add-ins). No mode: reads only (<c>MODE_REQUIRED</c>).
 /// Nothing is asked in Revit.
 /// </summary>
 public static class WorkMode

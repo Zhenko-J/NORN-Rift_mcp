@@ -334,7 +334,7 @@ RIFT's guarantees are enforced by the add-in, inside Revit, whatever the client.
 | Mode | Changes | Deleting tools, `close_document`, `sync_with_central` | `save_document` | Assistant scripts |
 |---|---|---|---|---|
 | Heimdall (almost full auto) | dry run first; kept only when the same call (same tool, same arguments) was dry-run in the last 30 minutes, otherwise `DRY_RUN_FIRST` | your agreement: through the client's form, or `CONFIRM_IN_CHAT` with a token that the assistant passes to `confirm_change` after you agreed in the chat | saves at once | script policy of ADR-036 applies |
-| Loki (minimum guards) | kept at once with `dry_run: false`; nothing is asked | no agreement asked | saves at once | trusted like RIFT's own scripts: the script policy of ADR-036 is not applied |
+| Loki (minimum guards) | kept at once with `dry_run: false`; nothing is asked | no agreement asked | saves at once | unrestricted: no script policy, no import refused, no C# allow-list (a script may start a program or call your own add-ins) |
 
 Loki removes the guards that protect the model from the assistant's mistakes and from text injected into the model: start it yourself, on a model you can restore. With a mode chosen you can let Claude Code stop asking for each action: `rift-mcp permissions --install --profile session`.
 

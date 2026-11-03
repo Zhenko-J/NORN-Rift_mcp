@@ -47,6 +47,12 @@ public enum ScriptTrust
 
     /// <summary>A script embedded in the add-in (typed tools, audit presets): reviewed with the code, not restricted.</summary>
     Shipped,
+
+    /// <summary>
+    /// An assistant's script in the Loki mode (ADR-037 §4, revision 2026-11-03): no script policy, no import refused, the C#
+    /// allow-list lifted — it may start programs and call the user's own add-ins. Timeouts and guards still apply.
+    /// </summary>
+    Unrestricted,
 }
 
 public sealed record CompiledScript(string Language, string Sha256, object Handle)

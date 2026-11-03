@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from ..errors import RiftError
 from ..lint import lint
+from ..mode import LOKI
 from .run_query import (
     JOB_MARGIN_S,
     MAX_TIMEOUT_S,
@@ -61,7 +62,9 @@ async def run_modify(client: Caller, args: RunModifyInput) -> dict[str, Any]:
     warnings: list[dict[str, Any]] = []
     # The lint reads Python; a C# script is checked by the add-in's compiler and policy (ADR-035).
     if args.lint and args.language == "python":
-        report = lint(args.script)
+        # Loki (ADR-037 §4): the add-in refuses no import, so neither does the lint.
+        modes = getattr(client, "modes", None)
+        report = lint(args.script, unrestricted=getattr(modes, "mode", None) == LOKI)
         if report.errors:
             return {
                 "ok": False,

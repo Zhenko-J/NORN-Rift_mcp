@@ -165,7 +165,7 @@ public sealed class RunQueryOpTests : IClassFixture<EngineFixture>, IDisposable
     [InlineData("loki", true)]
     public void Only_loki_lifts_the_script_policy_of_assistant_scripts(string? workMode, bool runs)
     {
-        // ADR-037 §4: in Loki an assistant script is trusted like RIFT's own (the real System), elsewhere ADR-036 applies.
+        // ADR-037 §4: in Loki an assistant script is unrestricted (the real System), elsewhere ADR-036 applies.
         ResponseEnvelope r = Run(Router(), "import System.IO as IO\nresult = IO.Path.GetFileName('C:/a/b.txt')\n", workMode: workMode);
         if (runs)
         {

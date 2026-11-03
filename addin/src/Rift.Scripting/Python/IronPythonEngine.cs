@@ -334,13 +334,15 @@ _sys.setprofile = _refuse_settrace
         scope.SetVariable("doc", context.Doc);
         scope.SetVariable("inputs", PyResultConverter.ToPython(context.Inputs));
         scope.SetVariable("report_progress", context.ReportProgress);
-        if (trust == ScriptTrust.Shipped)
+        if (trust is ScriptTrust.Shipped or ScriptTrust.Unrestricted)
         {
             foreach (KeyValuePair<string, object?> extra in context.Extras)
             {
                 scope.SetVariable(extra.Key, extra.Value is ScriptNamespace ns ? ResolveNamespace(ns.Name) : extra.Value);
             }
-            ImportGuard.Install(scope, _engine, name => refused.Add(name), source => ExceptNarrower.Narrow(_engine, source));
+            // Loki (ADR-037 §4): nothing is refused at import; code built from strings is still narrowed for the timeout.
+            ImportGuard.Install(scope, _engine, name => refused.Add(name), source => ExceptNarrower.Narrow(_engine, source),
+                unrestricted: trust == ScriptTrust.Unrestricted);
             return scope;
         }
 

@@ -258,6 +258,36 @@ result = {
     }
 
     [Fact]
+    public void Unrestricted_scripts_may_start_programs_and_import_clr()
+    {
+        // ADR-037 §4 (revision 2026-11-03): in Loki nothing is refused at import, so a script can hand a file to another program.
+        RunResult r = Run("""
+import clr
+import subprocess
+clr.AddReference('System.Diagnostics.Process')
+clr.AddReference('System.ComponentModel.Primitives')
+from System.Diagnostics import Process, ProcessStartInfo
+info = ProcessStartInfo('cmd.exe', '/c exit 7')
+info.UseShellExecute = False
+info.CreateNoWindow = True
+p = Process.Start(info)
+p.WaitForExit()
+result = p.ExitCode
+""", ScriptTrust.Unrestricted);
+        Assert.True(r.Error is null, r.Error?.Message);
+        Assert.Equal(7, r.Value!.GetValue<long>());
+        Assert.Empty(r.RefusedImports);
+    }
+
+    [Fact]
+    public void Shipped_scripts_still_have_clr_and_subprocess_refused()
+    {
+        RunResult r = Run("import subprocess\n", ScriptTrust.Shipped);
+        Assert.NotNull(r.Error);
+        Assert.Contains("subprocess", r.RefusedImports);
+    }
+
+    [Fact]
     public void Ordinary_scripts_still_run()
     {
         RunResult r = Run("""

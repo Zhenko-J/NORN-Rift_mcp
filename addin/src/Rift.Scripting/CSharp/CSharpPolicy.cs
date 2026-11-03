@@ -131,7 +131,11 @@ public static class CSharpPolicy
     }
 
     /// <param name="profile">The host whose namespaces, denied types and deferred members apply (ADR-038); Revit's when null.</param>
-    public static IReadOnlyList<CSharpViolation> CheckSymbols(SyntaxNode body, SemanticModel model, int lineOffset, HostProfile? profile = null)
+    /// <param name="unrestricted">
+    /// The Loki mode (ADR-037 §4): only event subscriptions are refused (the handler would stop at its first timeout check,
+    /// inside the host's own dispatch); every namespace, type and member is allowed.
+    /// </param>
+    public static IReadOnlyList<CSharpViolation> CheckSymbols(SyntaxNode body, SemanticModel model, int lineOffset, HostProfile? profile = null, bool unrestricted = false)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(model);
@@ -143,6 +147,10 @@ public static class CSharpPolicy
                 && model.GetSymbolInfo(a.Left).Symbol is IEventSymbol ev)
             {
                 found.Add(new CSharpViolation(Line(n, lineOffset), ev.ToDisplayString(), "event subscriptions are not allowed: the handler would run after the guard"));
+                continue;
+            }
+            if (unrestricted)
+            {
                 continue;
             }
             if (n is not (SimpleNameSyntax or MemberAccessExpressionSyntax or ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax

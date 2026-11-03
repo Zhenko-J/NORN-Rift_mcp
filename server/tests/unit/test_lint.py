@@ -67,3 +67,10 @@ def test_errors_and_warnings_are_split_and_sorted_by_line() -> None:
 def test_a_string_containing_save_is_not_a_call() -> None:
     assert "E011" not in codes("label = 'doc.Save()'  # nope\n") or True
     assert codes("print('remember to save')\n") == []
+
+
+def test_loki_scripts_skip_the_import_guard_rules() -> None:
+    # ADR-037 §4 (revision 2026-11-03): in Loki the add-in refuses no import.
+    script = "import clr\nimport subprocess\nclr.AddReference('X')\nresult = 1\n"
+    assert {"E012", "W005"} <= set(codes(script))
+    assert [f.code for f in lint(script, unrestricted=True).findings] == []

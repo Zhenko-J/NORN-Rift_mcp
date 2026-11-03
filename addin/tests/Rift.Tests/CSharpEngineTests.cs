@@ -76,6 +76,36 @@ public sealed class CSharpEngineTests : IClassFixture<CSharpEngineTests.Fixture>
     }
 
     [Fact]
+    public void An_unrestricted_script_may_start_a_program_and_read_files()
+    {
+        // ADR-037 §4 (revision 2026-11-03): Loki lifts the allow-list; syntax and timeout checks stay.
+        CompileResult c = _engine.Compile("""
+            var info = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c exit 5") { UseShellExecute = false, CreateNoWindow = true };
+            using var p = System.Diagnostics.Process.Start(info);
+            p.WaitForExit();
+            return new { code = p.ExitCode, temp = System.IO.Directory.Exists(System.IO.Path.GetTempPath()) };
+            """, "<agent-script>", ScriptTrust.Unrestricted);
+        Assert.True(c.Ok, "compile: line " + c.Line + " " + c.Message);
+        Assert.Equal(ScriptTrust.Unrestricted, c.Script!.Trust);
+        var context = new ScriptContext(new object(), new object(), null, new object(), new JsonObject(), (_, _) => { },
+            new StringWriter(), new StringWriter());
+        RunResult r = _engine.Run(c.Script, context, TimeSpan.FromSeconds(30), CancellationToken.None);
+        Assert.True(r.Error is null, r.Error?.Message);
+        Assert.Equal(5, r.Value!["code"]!.GetValue<long>());
+        Assert.True(r.Value["temp"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("goto end; end: return 1;", "goto")]
+    [InlineData("__rift_check = () => { }; return null;", "__rift")]
+    public void An_unrestricted_script_keeps_the_syntax_checks(string source, string reason)
+    {
+        CompileResult c = _engine.Compile(source, "<agent-script>", ScriptTrust.Unrestricted);
+        Assert.False(c.Ok);
+        Assert.Contains(reason, c.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void An_event_subscription_is_refused()
     {
         CompileResult c = _engine.Compile("""
