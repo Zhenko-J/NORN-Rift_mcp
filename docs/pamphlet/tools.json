@@ -1420,6 +1420,23 @@
       "description": "Heimdall: after CONFIRM_IN_CHAT, record that the user agreed in the chat to the change of this token; then call the same tool again with the same arguments. Never call it without the user's explicit yes."
     },
     {
+      "name": "export_logs",
+      "wave": "M4",
+      "toolset": "session",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:export_logs",
+      "origin": [
+        "rift"
+      ],
+      "description": "Zip the RIFT logs and journals of this machine for the last days (add-in logs, runs, change receipts, config and add-in versions), user and machine names redacted, session keys left out, so the user can send it for support. Written to the Desktop or a folder the user chose; Revit is not called and nothing in the data folder changes."
+    },
+    {
       "name": "export_pdf",
       "wave": "M4",
       "toolset": "exports",

@@ -12,6 +12,8 @@
 - ``selftest [--write] [--keep]`` — acceptance checks of M1-M3 against the open Revit (reads;
   write tools as dry runs on a SANDBOX copy with ``--write``; one kept change with ``--keep``).
 - ``purge [--days N]`` — delete run journals older than N days (default: every journal).
+- ``export-logs [--days N] [--out DIR]`` — the logs and journals of the last N days (default 7),
+  redacted, in one zip to send for support (``support.py``).
 - ``pause`` / ``resume`` — commanded from the Revit ribbon (ADR-029), not from here.
 """
 
@@ -103,6 +105,15 @@ def build_parser() -> argparse.ArgumentParser:
     purge = sub.add_parser("purge", help="delete run journals under the data folder")
     purge.add_argument("--days", type=int, default=0, help="keep journals younger than N days")
 
+    export = sub.add_parser(
+        "export-logs",
+        help="zip the RIFT logs and journals of this machine (redacted) to send for support",
+    )
+    export.add_argument("--days", type=int, default=7, help="the last N days (default 7)")
+    export.add_argument(
+        "--out", default=None, help="absolute folder of the zip (default: the Desktop)"
+    )
+
     sub.add_parser("pause")
     sub.add_parser("resume")
     return parser
@@ -144,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
         return selftest_command(write=args.write, keep=args.keep, pid=args.pid)
     if args.command == "purge":
         return purge(args.days)
+    if args.command == "export-logs":
+        return export_logs_command(args.days, args.out)
     print(NOT_FROM_CLI.format(name=args.command), file=sys.stderr)
     return 2
 
@@ -330,6 +343,19 @@ def purge(days: int) -> int:
     if days == 0 and index.is_file():
         Path(index).unlink(missing_ok=True)
     print(f"purged {deleted} run folder(s) under {runs}")
+    return 0
+
+
+def export_logs_command(days: int, out: str | None) -> int:
+    """Writes the support zip and prints where it is."""
+    from .support import export_logs
+
+    try:
+        report = export_logs(days, Path(out).expanduser() if out else None)
+    except (OSError, ValueError) as exc:
+        print(f"export-logs: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2))
     return 0
 
 

@@ -20,5 +20,6 @@ uv run pytest -q
 | `rift-mcp schemas [--check\|--write]` | the input schemas of the shipped tools as the server advertises them (`docs/pamphlet/schemas.json`) |
 | `rift-mcp selftest [--write] [--keep]` | acceptance checks of M1-M3 against the open Revit: pure reads on any document; the read-guard and timeout checks, and with `--write` dry runs of write tools, on a SANDBOX copy only; `--keep` keeps one change to check its single undo entry |
 | `rift-mcp purge [--days N]` | deletes run journals under `%LOCALAPPDATA%\rift\runs` older than N days (all of them by default) |
+| `rift-mcp export-logs [--days N] [--out DIR]` | zips the logs, run journals, change receipts, config and discovery records of the last N days (default 7), redacted, without `.key` files, to the Desktop by default (`support.py`, ADR-040) |
 
 Every generated file is checked in CI (`--check`) and regenerated with `--write`. Pause and resume are commanded from the RIFT panel of the Revit ribbon (ADR-029), not from the command line.

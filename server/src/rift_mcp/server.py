@@ -520,6 +520,25 @@ def build_server(pool: ClientPool | None = None) -> FastMCP:
             "context": out.get("result"),
         }
 
+    el = get("export_logs")
+
+    @mcp.tool(name=el.name, description=el.description, annotations=annotations(el))
+    async def export_logs(
+        days: Annotated[int, Field(description="the last N days (default 7)", ge=1, le=90)] = 7,
+        write_to: Annotated[
+            str | None, Field(description="absolute folder the user chose (default: Desktop)")
+        ] = None,
+    ) -> dict[str, Any]:
+        """Write rift-logs-<utc>.zip (redacted) for support; Revit is not called."""
+        from .support import export_logs as _export_logs
+
+        try:
+            return _export_logs(days, write_to)
+        except ValueError as exc:
+            return {"ok": False, "error": {"code": "BAD_REQUEST", "message": str(exc)}}
+        except OSError as exc:
+            return {"ok": False, "error": {"code": "WRITE_FAILED", "message": str(exc)}}
+
     ex = get("export_schedule_csv")
 
     @mcp.tool(name=ex.name, description=ex.description, annotations=annotations(ex))

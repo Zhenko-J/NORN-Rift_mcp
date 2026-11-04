@@ -425,3 +425,18 @@ Status: accepted 2026-10-29, with open points settled by M6 tranche 1 (recorded 
 - ⚠️ An aborted write still sets `DBMOD` to 1 (AutoCAD flags the attempt; nothing is kept): `WRITE_IN_QUERY` is the signal, not `DBMOD`.
 - ⚠️ `TransactionManager.TopTransaction` returns a new wrapper on every call. A transaction aborted through one wrapper leaves its other wrappers in an ended state; when the GC finalizes one, AutoCAD's finalizer (`Transaction.CheckTopTransaction`) throws on the finalizer thread and AutoCAD shows an unhandled-exception dialog, then aborts (observed once, fatal `e0434352h`). Guards therefore abort a transaction through its owning wrapper, tell transactions apart by count and unmanaged object, and take any remaining wrapper of an ended transaction off the finalizer queue.
 - ✅ `list_targets` lists the AutoCAD instance (`host: autocad`, protocol 2.1) and a running Revit whose add-in predates 2.1 (record without `host`, read as Revit), with the hint that each host's tools go to their own instance.
+
+## ADR-040 — Log export for support
+
+Status: accepted 2026-11-04.
+
+**Context.** RIFT runs on several machines. To see how it behaves on one of them (errors, refusals, slow runs), its logs and journals must reach whoever looks at them, without the session keys and without the user and machine names. Until now this meant copying folders of `%LOCALAPPDATA%\rift` by hand, `.key` files included.
+
+**Decision.**
+1. `rift-mcp export-logs [--days N] [--out DIR]` writes one `rift-logs-<utc>.zip`: `logs/*.log`, `runs/runs-index.jsonl` and the `runs/<utc>-<run_id>/` folders, `history/*.jsonl`, `config.json`, `instances/*.json` and a `manifest.json` (server version, protocol, Python, OS, period, counts, what was left out), for the last N days (7 by default).
+2. `instances/*.key`, `private-terms.txt` and `baked/` never go in.
+3. Every text file is redacted again on the way into the zip, as the add-in does at write time (ADR-005): the Windows user name becomes `<USER>`, the machine name `<HOST>`, case-insensitively. The zip's name carries neither. The add-in logs, which were not redacted, are covered this way. Project content (scripts, element and document names) is not redacted: the zip is sent privately, never attached to a public issue.
+4. The same export is the `export_logs` tool (`ask`, Revit not called, 1 to 90 days), so an assistant without a shell (Claude Desktop) can produce it on request.
+5. The export reads only: nothing in the data folder is changed or deleted. The zip goes to the Desktop, or `<data folder>\exports` when there is none, or the folder given.
+
+**Consequences.** One command or one sentence to the assistant on another machine gives a zip to look at. The add-in logs keep their raw paths on disk; only the export redacts them.

@@ -90,6 +90,7 @@
       "mcp__rift__switch_target",
       "mcp__rift__choose_mode",
       "mcp__rift__confirm_change",
+      "mcp__rift__export_logs",
       "mcp__rift__export_pdf",
       "mcp__rift__export_dwg",
       "mcp__rift__export_ifc",

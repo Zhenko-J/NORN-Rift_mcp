@@ -869,6 +869,16 @@ TOOLS: tuple[ToolSpec, ...] = (
         "without the user's explicit yes.",
         status="implemented",
     ),
+    _ask(
+        "export_logs",
+        "M4",
+        "session",
+        "Zip the RIFT logs and journals of this machine for the last days (add-in logs, runs, "
+        "change receipts, config and add-in versions), user and machine names redacted, session "
+        "keys left out, so the user can send it for support. Written to the Desktop or a folder "
+        "the user chose; Revit is not called and nothing in the data folder changes.",
+        status="implemented",
+    ),
     _op(
         "export_pdf",
         "exports",

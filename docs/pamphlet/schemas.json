@@ -6120,6 +6120,43 @@
       }
     },
     {
+      "name": "export_logs",
+      "risk": "ask",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "description": "Zip the RIFT logs and journals of this machine for the last days (add-in logs, runs, change receipts, config and add-in versions), user and machine names redacted, session keys left out, so the user can send it for support. Written to the Desktop or a folder the user chose; Revit is not called and nothing in the data folder changes.",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "default": 7,
+            "description": "the last N days (default 7)",
+            "maximum": 90,
+            "minimum": 1,
+            "title": "Days",
+            "type": "integer"
+          },
+          "write_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "absolute folder the user chose (default: Desktop)",
+            "title": "Write To"
+          }
+        },
+        "title": "export_logsArguments",
+        "type": "object"
+      }
+    },
+    {
       "name": "export_pdf",
       "risk": "ask",
       "annotations": {
