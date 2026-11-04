@@ -643,6 +643,13 @@ TOOLS: tuple[ToolSpec, ...] = (
         "rvt-mcp:revit_rename_family_type",
     ),
     _write(
+        "create_family",
+        "M3",
+        "families",
+        "Create a loadable family from a family template and load it into the model (ADR-041). "
+        "For now one type and no geometry; the family document is closed without saving.",
+    ),
+    _write(
         "load_family",
         "M3",
         "families",

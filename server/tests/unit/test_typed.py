@@ -227,3 +227,30 @@ async def test_prompts_and_the_session_resource_are_served() -> None:
     contents = await server.read_resource("rift://session/context")
     body = json.loads(next(iter(contents)).content)
     assert body["context"] == {"document": {"title": "A"}}
+
+
+async def test_create_family_is_a_write_with_template_and_name() -> None:
+    """ADR-041, tranche 1: create_family creates a family from a template and loads it."""
+    tools = {t.name: t for t in await _server(FakeAddin()).list_tools()}
+    tool = tools["create_family"]
+    assert tool.annotations.readOnlyHint is False
+    assert tool.annotations.destructiveHint is False
+    assert set(tool.inputSchema["required"]) == {"template", "name", "expected_document"}
+    assert tool.inputSchema["properties"]["dry_run"]["default"] is True
+
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {"status": "ok", "result": {"tool": "create_family", "result": {}, "run": {}}},
+    )
+    client = _client(addin)
+    await typed.call_typed(
+        client,
+        "create_family",
+        True,
+        {"template": "Metric Generic Model", "name": "Table", "expected_document": "PLAN"},
+    )
+    call = addin.calls[1]
+    assert call["args"]["name"] == "create_family"
+    assert call["args"]["inputs"] == {"template": "Metric Generic Model", "name": "Table"}

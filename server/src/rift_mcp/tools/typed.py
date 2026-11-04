@@ -267,6 +267,16 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("family", Ref | None, None, "family, to disambiguate a type name"),
         ("new_name", str, REQUIRED, "new name"),
     ],
+    "create_family": [
+        (
+            "template",
+            str,
+            REQUIRED,
+            "family template: name of an installed .rft (e.g. 'Metric Generic Model') "
+            "or its absolute path",
+        ),
+        ("name", str, REQUIRED, "name of the new family in the model"),
+    ],
     "load_family": [
         ("path", str, REQUIRED, "absolute path of the .rfa file"),
         ("overwrite", bool, False, "reload a family already in the model"),

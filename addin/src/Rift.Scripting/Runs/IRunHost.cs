@@ -47,8 +47,14 @@ public interface IWriteGuard
     /// </summary>
     IReadOnlyList<OtherDocumentWrite> OtherDocuments => Array.Empty<OtherDocumentWrite>();
 
-    /// <summary>Documents opened or created while the script ran (F-R14): a rollback cannot close them.</summary>
+    /// <summary>
+    /// Documents opened or created while the script ran that the run does not own (F-R14): a rollback cannot close them.
+    /// Since ADR-041 every document born during a modify run is owned (<see cref="Owned"/>) and closed when disarmed.
+    /// </summary>
     IReadOnlyList<string> DocumentsOpened => Array.Empty<string>();
+
+    /// <summary>Documents owned by the run (ADR-041), so far.</summary>
+    IReadOnlyList<OwnedDocument> Owned => Array.Empty<OwnedDocument>();
 
     /// <summary>
     /// Unsubscribes first, rolls back what the script left open, then assimilates the target group when
@@ -93,8 +99,17 @@ public sealed record GuardReport(
     /// <summary>Write guard only: other open documents the script wrote to (their groups were rolled back).</summary>
     public IReadOnlyList<OtherDocumentWrite> OtherDocumentsWritten { get; init; } = Array.Empty<OtherDocumentWrite>();
 
-    /// <summary>Documents opened or created during the run (F-R14). They stay open: the guard never closes a document.</summary>
+    /// <summary>
+    /// Documents opened or created during the run that are still open after it (F-R14): documents the run does not own, and
+    /// owned documents the guard could not close (ADR-041).
+    /// </summary>
     public IReadOnlyList<string> DocumentsOpened { get; init; } = Array.Empty<string>();
+
+    /// <summary>Write guard only (ADR-041): the documents the run owned, closed by the guard when disarmed.</summary>
+    public IReadOnlyList<OwnedDocument> Owned { get; init; } = Array.Empty<OwnedDocument>();
+
+    /// <summary>Write guard only (ADR-041): an owned document could not be closed, so the target was not kept.</summary>
+    public bool OwnedLeftOpen { get; init; }
 }
 
 /// <summary>A document other than the target that a modify run committed transactions into (F-R15).</summary>

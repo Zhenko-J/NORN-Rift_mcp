@@ -75,6 +75,7 @@
       "mcp__rift__assign_material_to_element",
       "mcp__rift__duplicate_family_type",
       "mcp__rift__rename_family_type",
+      "mcp__rift__create_family",
       "mcp__rift__load_family",
       "mcp__rift__replace_family_type",
       "mcp__rift__unload_family",

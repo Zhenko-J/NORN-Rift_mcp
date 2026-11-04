@@ -943,6 +943,23 @@
       "description": "Rename a family type."
     },
     {
+      "name": "create_family",
+      "wave": "M3",
+      "toolset": "families",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_family",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a loadable family from a family template and load it into the model (ADR-041). For now one type and no geometry; the family document is closed without saving."
+    },
+    {
       "name": "load_family",
       "wave": "M3",
       "toolset": "families",

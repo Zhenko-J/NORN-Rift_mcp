@@ -47,6 +47,9 @@ public sealed class RunQueryOp : IOperationHandler
 
     public const string ReasonDocumentOpened = "document_opened";
 
+    /// <summary>ADR-041: a document the run owned could not be closed by the guard, so nothing was kept.</summary>
+    public const string ReasonOwnedLeftOpen = "owned_document_left_open";
+
     private static readonly string[] s_disarmFailed = { "guard_disarm_failed" };
 
     private readonly Func<IScriptEngine> _engine;
@@ -301,7 +304,11 @@ public sealed class RunQueryOp : IOperationHandler
                 reason = "revit_failure";
             }
             report = SafeDisarm(() => guard.Disarm(run?.Leftovers ?? Array.Empty<object>(), keep));
-            if (keep && !report.Kept)
+            if (report.OwnedLeftOpen)
+            {
+                reason = ReasonOwnedLeftOpen;
+            }
+            else if (keep && !report.Kept)
             {
                 reason = report.Notes.Count > 0 ? report.Notes[0] : "guard_discarded";
             }
@@ -321,6 +328,10 @@ public sealed class RunQueryOp : IOperationHandler
                 others.Add(new JsonObject { ["title"] = Sanitizer.Sanitize(w.Title, 260), ["transactions"] = w.Transactions, ["rolled_back"] = true });
             }
             result["other_documents"] = others;
+        }
+        if (report.Owned.Count > 0)
+        {
+            result["documents"] = OwnedJson(report.Owned);
         }
         if (timeoutUnavailable || run is null)
         {
@@ -488,15 +499,18 @@ public sealed class RunQueryOp : IOperationHandler
             message = Sanitizer.Sanitize(run.Error.Type, 64) + (run.Error.Line is int line ? " at line " + line.ToString(CultureInfo.InvariantCulture) : string.Empty)
                 + (modify is null ? string.Empty : "; everything was rolled back");
         }
-        else if (modify is { Reason: ReasonOtherDocumentWrite or ReasonDocumentOpened } elsewhere)
+        else if (modify is { Reason: ReasonOtherDocumentWrite or ReasonDocumentOpened or ReasonOwnedLeftOpen } elsewhere)
         {
             // F-R15 / F-R14: never "committed" with an empty receipt; the answer, the card and the history say why.
             result["outcome"] = "rolled_back";
             result["reason"] = elsewhere.Reason;
             code = ErrorCodes.OtherDocumentWrite;
-            message = elsewhere.Reason == ReasonOtherDocumentWrite
-                ? "the script wrote to another open document; those writes and the target's were rolled back, nothing was kept"
-                : "the script opened or created a document; the target was rolled back, nothing was kept" + LeftOpen(report);
+            message = elsewhere.Reason switch
+            {
+                ReasonOtherDocumentWrite => "the script wrote to another open document; those writes and the target's were rolled back, nothing was kept",
+                ReasonOwnedLeftOpen => "a document the script created or opened could not be closed; the target was rolled back, nothing was kept" + LeftOpen(report),
+                _ => "the script opened or created a document; the target was rolled back, nothing was kept" + LeftOpen(report),
+            };
         }
         else if (modify is { } m)
         {
@@ -552,6 +566,7 @@ public sealed class RunQueryOp : IOperationHandler
             ["changes"] = result["changes"]?.DeepClone(),
             ["other_documents"] = result["other_documents"]?.DeepClone(),
             ["documents_left_open"] = result["documents_left_open"]?.DeepClone(),
+            ["documents"] = result["documents"]?.DeepClone(),
             ["run_log"] = result["run_log"]?.DeepClone(),
             ["reason_given"] = null,
         };
@@ -751,6 +766,22 @@ public sealed class RunQueryOp : IOperationHandler
             merged[kv.Key] = kv.Value;
         }
         return merged;
+    }
+
+    private static JsonArray OwnedJson(IEnumerable<OwnedDocument> owned)
+    {
+        var arr = new JsonArray();
+        foreach (OwnedDocument d in owned)
+        {
+            arr.Add(new JsonObject
+            {
+                ["title"] = Sanitizer.Sanitize(d.Title, 260),
+                ["how"] = d.How == OwnedHow.Created ? "created" : "opened",
+                ["saved_to"] = d.SavedTo,
+                ["closed"] = d.Closed,
+            });
+        }
+        return arr;
     }
 
     private static JsonArray ToArray(IEnumerable<string> items)

@@ -48,6 +48,8 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         "get_schedulable_fields", "set_schedule_sort_filter", "format_schedule_field", "load_family", "replace_family_type",
         // P2 tools that delete: always Keep/Discard in Revit.
         "remove_parameter_binding", "unload_family",
+        // ADR-041: family authoring.
+        "create_family",
     };
 
     private readonly EngineFixture _fixture;
@@ -132,13 +134,27 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(new[]
         {
             "add_schedule_field", "apply_filter_to_view", "apply_view_template", "assign_material_to_element", "bind_shared_parameter",
-            "clear_element_overrides", "create_material", "create_project_parameter", "create_schedule", "create_shared_parameter",
+            "clear_element_overrides", "create_family", "create_material", "create_project_parameter", "create_schedule", "create_shared_parameter",
             "create_sheet", "create_view_filter", "create_view_template_from_view", "delete_elements", "delete_view_template",
             "duplicate_family_type", "duplicate_view_template", "format_schedule_field", "load_family", "override_element_graphics",
             "place_view_on_sheet", "purge_unused", "remove_filter_from_view", "remove_parameter_binding", "rename_family_type",
             "renumber_sheets", "replace_family_type", "set_category_visibility", "set_element_parameters", "set_filter_overrides",
             "set_schedule_sort_filter", "set_type_parameters", "unload_family",
         }, writes);
+    }
+
+    [Fact]
+    public void Create_family_builds_in_a_document_it_owns_and_leaves_closing_to_the_guard()
+    {
+        string body = TypedToolCatalog.Default.Find("create_family")!.Source.Split("# ---- tool body", 2)[1];
+        // ADR-041: the family document is created during the run (owned), loaded into the target, closed by the guard.
+        Assert.Contains("NewFamilyDocument(", body, StringComparison.Ordinal);
+        Assert.Contains(".LoadFamily(doc", body, StringComparison.Ordinal);
+        Assert.Contains("FamilyTemplatePath", body, StringComparison.Ordinal);
+        // An unrelated family with the same name is never reloaded over: the load options refuse and the tool says so.
+        Assert.Contains("already in the model", body, StringComparison.Ordinal);
+        // Tranche 1: no body, no save_to yet.
+        Assert.Contains("not available yet", body, StringComparison.Ordinal);
     }
 
     [Fact]

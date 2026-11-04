@@ -63,6 +63,9 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         public void WriteOther(string title) => _guard.OtherWrites[title] = _guard.OtherWrites.TryGetValue(title, out int n) ? n + 1 : 1;
 
         public void OpenOther(string title) => _guard.Opened.Add(title);
+
+        /// <summary>A document the run creates itself (ADR-041), which the guard closes when disarmed unless it cannot.</summary>
+        public void CreateOwned(string title, bool closes = true) => _guard.OwnedDocs.Add((title, closes));
     }
 
     public sealed class FakeWriteGuard : IWriteGuard
@@ -85,6 +88,10 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
 
         public IReadOnlyList<string> DocumentsOpened => Opened;
 
+        public List<(string Title, bool Closes)> OwnedDocs { get; } = new();
+
+        public IReadOnlyList<OwnedDocument> Owned => OwnedDocs.Select(d => new OwnedDocument(d.Title, OwnedHow.Created, null, false)).ToArray();
+
         public string? ArmedTitle { get; private set; }
 
         public bool? KeepAsked { get; private set; }
@@ -106,11 +113,18 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         public GuardReport Disarm(IReadOnlyList<object> leftovers, bool keep)
         {
             KeepAsked = keep;
-            return new GuardReport(Changes.Total > 0, Changes.Transactions, Blocked.ToArray(), keep ? Array.Empty<string>() : new[] { "target" }, "group", Array.Empty<string>())
+            // Like WriteGuard: owned documents are closed first; one that stays open forbids keeping the target.
+            OwnedDocument[] owned = OwnedDocs.Select(d => new OwnedDocument(d.Title, OwnedHow.Created, null, d.Closes)).ToArray();
+            string[] leftOpen = OwnedDocs.Where(d => !d.Closes).Select(d => d.Title).ToArray();
+            bool kept = keep && leftOpen.Length == 0;
+            return new GuardReport(Changes.Total > 0, Changes.Transactions, Blocked.ToArray(), kept ? Array.Empty<string>() : new[] { "target" }, "group",
+                leftOpen.Length > 0 ? new[] { RunQueryOp.ReasonOwnedLeftOpen } : Array.Empty<string>())
             {
-                Kept = keep,
+                Kept = kept,
                 OtherDocumentsWritten = OtherDocuments,
-                DocumentsOpened = Opened.ToArray(),
+                DocumentsOpened = Opened.Concat(leftOpen).ToArray(),
+                Owned = owned,
+                OwnedLeftOpen = leftOpen.Length > 0,
             };
         }
     }
@@ -342,6 +356,53 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal("C", r.Result["documents_left_open"]![0]!.GetValue<string>());
         Assert.Contains("still open", r.Error.Message, StringComparison.Ordinal);
         Assert.False(host.Guard.KeepAsked);
+    }
+
+    // ── ADR-041: documents owned by the run ──────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(WorkMode.Heimdall)]
+    [InlineData(WorkMode.Loki)]
+    public void A_run_that_created_a_document_and_closed_it_is_kept_and_reports_it(string mode)
+    {
+        var host = new Host("unmarked", @"C:\w\PLAN.rvt");
+        (RequestRouter router, RunJournal journal) = Router(host);
+        ResponseEnvelope r = Modify(router, "doc.CreateOwned('Family1')\ndoc.Add(20, 'Furniture')\nresult = 'loaded'\n",
+            new JsonObject { ["dry_run"] = false }, mode: mode);
+        Assert.Equal("ok", r.Status);
+        Assert.Equal("committed", r.Result!["outcome"]!.GetValue<string>());
+        Assert.Null(r.Result["reason"]);
+        Assert.Null(r.Result["documents_left_open"]);
+        JsonNode owned = Assert.Single(r.Result["documents"]!.AsArray())!;
+        Assert.Equal("Family1", owned["title"]!.GetValue<string>());
+        Assert.Equal("created", owned["how"]!.GetValue<string>());
+        Assert.True(owned["closed"]!.GetValue<bool>());
+        Assert.True(host.Guard.KeepAsked);
+
+        JsonObject line = Assert.Single(journal.ReadHistory(RunJournal.HistoryKey(@"C:\w\PLAN.rvt"), 10));
+        Assert.Equal("Family1", line["documents"]![0]!["title"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_dry_run_that_created_a_document_is_rolled_back_as_a_dry_run_only()
+    {
+        var host = new Host("unmarked", @"C:\w\PLAN.rvt");
+        ResponseEnvelope r = Modify(Router(host).Router, "doc.CreateOwned('Family1')\ndoc.Add(20, 'Furniture')\n");
+        Assert.Equal("rolled_back", r.Result!["outcome"]!.GetValue<string>());
+        Assert.Equal("dry_run", r.Result["reason"]!.GetValue<string>());
+        Assert.True(r.Result["documents"]![0]!["closed"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void An_owned_document_that_could_not_be_closed_condemns_the_run()
+    {
+        var host = new Host("unmarked", @"C:\w\PLAN.rvt");
+        ResponseEnvelope r = Modify(Router(host).Router, "doc.CreateOwned('Family1', False)\ndoc.Add(20, 'Furniture')\n", new JsonObject { ["dry_run"] = false });
+        Assert.Equal(ErrorCodes.OtherDocumentWrite, r.Error!.Code);
+        Assert.Equal("rolled_back", r.Result!["outcome"]!.GetValue<string>());
+        Assert.Equal(RunQueryOp.ReasonOwnedLeftOpen, r.Result["reason"]!.GetValue<string>());
+        Assert.Equal("Family1", r.Result["documents_left_open"]![0]!.GetValue<string>());
+        Assert.False(r.Result["documents"]![0]!["closed"]!.GetValue<bool>());
     }
 
     // ── (e) (f) (j) policy ask ───────────────────────────────────────────────────────────────

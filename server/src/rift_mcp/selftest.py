@@ -19,6 +19,7 @@ no check failed. Nothing is written outside the run journal.
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -31,6 +32,13 @@ from .tools import run_modify as _run_modify
 from .tools import run_query as _run_query
 from .tools import typed as _typed
 from .tools.run_query import Caller
+
+#: ADR-041: generic model family templates, by Revit's language (the first found is used).
+FAMILY_TEMPLATES = (
+    "Metric Generic Model",
+    "Modèle générique métrique",
+    "Generic Model",
+)
 
 #: Typed read tools exercised with no argument (they must answer on any project).
 READS = (
@@ -274,6 +282,56 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
         "dry_run_create_sheet",
         lambda: dry_run("create_sheet", {"number": f"RIFT-{stamp}", "name": "selftest"}, "added"),
     )
+
+    async def family_call(dry: bool) -> dict[str, Any]:
+        # ADR-041: the family template's name depends on the language Revit installed.
+        last: RiftError | None = None
+        for template in FAMILY_TEMPLATES:
+            args = {"template": template, "name": f"RIFT selftest family {stamp}"}
+            try:
+                return await _typed.call_typed(
+                    client,
+                    "create_family",
+                    True,
+                    {**args, "expected_document": title, "dry_run": dry},
+                )
+            except RiftError as exc:
+                if "no family template named" not in str(exc) + json.dumps(exc.details or {}):
+                    raise
+                last = exc
+        raise AssertionError(f"no generic model family template found: {last}")
+
+    async def family_lifecycle() -> str:
+        # ADR-041 / R1: NewFamilyDocument during a run, LoadFamily under the open group,
+        # the family document closed by the guard.
+        if not write:
+            raise _Skip("pass --write to exercise the write path (dry runs only)")
+        if doc_class != "sandbox":
+            raise _Skip("writes are tested on a SANDBOX copy only")
+        out = await family_call(True)
+        assert (out["outcome"], out["reason"]) == ("rolled_back", "dry_run"), (
+            out["outcome"],
+            out["reason"],
+        )
+        documents = out.get("documents") or []
+        assert documents and all(d.get("closed") for d in documents), documents
+        assert (out.get("changes") or {}).get("added", 0) >= 1, out.get("changes")
+        return f"family created, loaded and rolled back; {len(documents)} family document(s) closed"
+
+    await _run(report, "family_lifecycle", family_lifecycle)
+
+    async def family_keep_undo() -> str:
+        # ADR-041 / R3: kept after its dry run, one undo entry 'Agent: create_family'.
+        if not keep:
+            raise _Skip("pass --keep to keep one family (one undo entry to check in Revit)")
+        if doc_class != "sandbox":
+            raise _Skip("writes are tested on a SANDBOX copy only")
+        await family_call(True)
+        out = await family_call(False)
+        assert out["outcome"] == "committed", out["outcome"]
+        return f"committed: undo entry 'Agent: create_family', history {out['history_id']}"
+
+    await _run(report, "family_keep_undo", family_keep_undo)
 
     async def kept_change() -> str:
         if not keep:

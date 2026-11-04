@@ -25,6 +25,9 @@ namespace Rift.Revit.Guard;
 /// script is overridden with Cancel and journaled; the Keep/Discard dialog <c>rift.ask</c> is ours and passes).
 /// <see cref="Disarm"/> unsubscribes <b>first</b>, rolls back what the script left open, then assimilates the target group
 /// (one undo entry) when asked to keep and nothing was left open, or rolls it back; the other groups are always rolled back.
+/// ADR-041: a document born during the run (created or opened by the script) is <b>owned</b> by it: its changes are not a
+/// write elsewhere, it may be closed, and the guard closes it without saving when disarmed, before deciding for the target;
+/// one that cannot be closed forbids keeping the target.
 /// </summary>
 internal sealed class WriteGuard : IWriteGuard, IDisposable
 {
@@ -39,7 +42,8 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
     private readonly List<string> _notes = new();
     private readonly List<string> _dialogs = new();
     private readonly Dictionary<string, int> _otherWritten = new(StringComparer.Ordinal);
-    private readonly List<string> _opened = new();
+    private readonly OwnedDocuments _owned;
+    private List<(object Key, string Title)> _before = new();
     private readonly Dictionary<long, (string Category, string? Name)> _added = new();
     private readonly Dictionary<long, (string Category, string? Name)> _modified = new();
     private readonly HashSet<long> _deleted = new();
@@ -53,6 +57,7 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         _uiapp = uiapp;
         _target = target;
         _log = log;
+        _owned = new OwnedDocuments(WritePermits.None, dryRun: false, System.IO.File.Exists);
     }
 
     public bool FailureRolledBack { get; private set; }
@@ -68,7 +73,10 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
 
     public IReadOnlyList<OtherDocumentWrite> OtherDocuments => _otherWritten.Select(kv => new OtherDocumentWrite(kv.Key, kv.Value)).ToArray();
 
-    public IReadOnlyList<string> DocumentsOpened => _opened;
+    /// <summary>ADR-041: every document born during the run is owned (<see cref="Owned"/>), none is merely "opened".</summary>
+    public IReadOnlyList<string> DocumentsOpened => Array.Empty<string>();
+
+    public IReadOnlyList<OwnedDocument> Owned => _owned.Report;
 
     public ChangeReceipt Changes => ChangeReceipt.From(
         _added.Select(kv => (kv.Key, kv.Value.Category, kv.Value.Name)),
@@ -91,6 +99,7 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         _app.DocumentCreated += OnDocumentCreated;
         _uiapp.DialogBoxShowing += OnDialogBoxShowing;
 
+        _before = OpenDocuments();
         if (_target.IsReadOnly || _target.IsModifiable)
         {
             throw new InvalidOperationException(_target.IsReadOnly ? "the target document is read-only" : "a transaction is already open on the target document");
@@ -141,6 +150,12 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
     {
         Unsubscribe();
         bool leftOpen = RollBackLeftovers(leftovers);
+        string[] ownedLeftOpen = CloseOwned();
+        if (ownedLeftOpen.Length > 0)
+        {
+            leftOpen = true;
+            _notes.Add("owned_document_left_open");
+        }
         var rolledBack = new List<string>();
         bool kept = false;
         try
@@ -211,8 +226,79 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         {
             Kept = kept,
             OtherDocumentsWritten = OtherDocuments,
-            DocumentsOpened = _opened.ToArray(),
+            DocumentsOpened = ownedLeftOpen,
+            Owned = _owned.Report,
+            OwnedLeftOpen = ownedLeftOpen.Length > 0,
         };
+    }
+
+    /// <summary>The open, non-linked documents other than the target (keys are the Revit documents).</summary>
+    private List<(object Key, string Title)> OpenDocuments()
+    {
+        var list = new List<(object, string)>();
+        try
+        {
+            foreach (Document doc in _uiapp.Application.Documents)
+            {
+                if (!doc.IsLinked && !doc.Equals(_target))
+                {
+                    list.Add((doc, doc.Title));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException)
+        {
+            _log.Write("write guard: documents could not be listed: " + ex.GetType().Name);
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// ADR-041: closes, without saving, every owned document still open (found by events, and by comparing the open
+    /// documents before the run and now). Returns the titles of those that could not be closed.
+    /// </summary>
+    private string[] CloseOwned()
+    {
+        List<(object Key, string Title)> now = OpenDocuments();
+        _owned.NoteFromDiff(_before, now);
+        var left = new List<string>();
+        foreach ((object key, string title) in now)
+        {
+            if (!_owned.IsOwned(key))
+            {
+                continue;
+            }
+            try
+            {
+                var doc = (Document)key;
+                if (doc.IsModifiable)
+                {
+                    _notes.Add("owned_document_transaction_left");
+                }
+                if (doc.Close(false))
+                {
+                    _owned.Closed(key);
+                }
+                else
+                {
+                    left.Add(title);
+                }
+            }
+            catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException)
+            {
+                left.Add(title);
+                _log.Write("write guard: an owned document could not be closed: " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+        foreach (object key in _owned.StillOpen)
+        {
+            // Closed by the script itself: no longer among the open documents.
+            if (!now.Any(n => n.Key.Equals(key)))
+            {
+                _owned.Closed(key);
+            }
+        }
+        return left.ToArray();
     }
 
     private bool RollBackLeftovers(IReadOnlyList<object> leftovers)
@@ -302,6 +388,12 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         catch (Autodesk.Revit.Exceptions.ApplicationException)
         {
             doc = null;
+        }
+        if (doc is not null && !doc.Equals(_target) && (_owned.IsOwned(doc) || !_before.Any(b => b.Key.Equals(doc))))
+        {
+            // ADR-041: a document born during the run (an event may not have announced it) is owned, not "another document".
+            NoteOpened(doc, OwnedHow.Opened);
+            return;
         }
         if (doc is null || !doc.Equals(_target))
         {
@@ -394,9 +486,39 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
 
     private void OnSaving(object? sender, DocumentSavingEventArgs e) => Block(e, "save");
 
-    private void OnSavingAs(object? sender, DocumentSavingAsEventArgs e) => Block(e, "save_as");
+    private void OnSavingAs(object? sender, DocumentSavingAsEventArgs e)
+    {
+        Document? doc = SafeDocument(e);
+        if (doc is not null && _owned.DecideSaveAs(doc, e.PathName) == SaveAsDecision.Allowed)
+        {
+            _owned.Saved(doc, e.PathName);
+            return;
+        }
+        Block(e, "save_as");
+    }
 
-    private void OnClosing(object? sender, DocumentClosingEventArgs e) => Block(e, "close");
+    private void OnClosing(object? sender, DocumentClosingEventArgs e)
+    {
+        Document? doc = SafeDocument(e);
+        if (doc is not null && _owned.MayClose(doc))
+        {
+            _owned.Closed(doc);
+            return;
+        }
+        Block(e, "close");
+    }
+
+    private static Document? SafeDocument(RevitAPIPreDocEventArgs e)
+    {
+        try
+        {
+            return e.Document;
+        }
+        catch (Autodesk.Revit.Exceptions.ApplicationException)
+        {
+            return null;
+        }
+    }
 
     private void OnSynchronizing(object? sender, DocumentSynchronizingWithCentralEventArgs e) => Block(e, "sync");
 
@@ -404,18 +526,18 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
 
     private void OnViewExporting(object? sender, ViewExportingEventArgs e) => Block(e, "export");
 
-    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) => NoteOpened(e.Document);
+    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) => NoteOpened(e.Document, OwnedHow.Opened);
 
-    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) => NoteOpened(e.Document);
+    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) => NoteOpened(e.Document, OwnedHow.Created);
 
-    private void NoteOpened(Document? doc)
+    private void NoteOpened(Document? doc, OwnedHow how)
     {
-        // F-R14: a document opened or created by the script has no group; it is reported, never closed by the guard.
-        string title = doc is null ? "?" : doc.Title;
-        if (!_opened.Contains(title))
+        // ADR-041 (narrows F-R14): a document opened or created by the script is owned by the run and closed when disarmed.
+        if (doc is null || doc.IsLinked)
         {
-            _opened.Add(title);
+            return;
         }
+        _owned.Note(doc, doc.Title, how);
     }
 
     private void OnFailuresProcessing(object? sender, FailuresProcessingEventArgs e)
