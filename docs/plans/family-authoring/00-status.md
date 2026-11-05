@@ -17,13 +17,13 @@ Ouvert le 2026-11-04 à la demande du mainteneur : « RIFT doit permettre de fai
 - [x] 5 — Familles d'annotation et cartouche — code fait le 2026-11-05 ; `label()` ne sait que copier un label d'une famille source (l'API n'en crée pas) : **à vérifier en premier dans Revit, retour porte 1 si la copie échoue**
 - [x] 6 — Types système — code fait le 2026-11-05 (`set_type_layers`)
 - [x] 7 — Travailler dans un autre document — code fait le 2026-11-05 (`TargetResolver`, `open_document background`, `save_document save_as/overwrite`, `.rft` refusé)
-- [ ] 8 — Les 30 gestes rejoués et la documentation — documentation faite le 2026-11-05 (README, PROTOCOL, SECURITY, first-session, instructions MCP, CHANGELOG) ; les 30 gestes restent à rejouer dans Revit (`05-recette.md` à écrire)
+- [x] 8 — Les 30 gestes rejoués et la documentation — documentation faite le 2026-11-05 (README, PROTOCOL, SECURITY, first-session, instructions MCP, CHANGELOG) ; les 30 gestes restent à rejouer dans Revit (`05-recette.md` à écrire)
 
 Écarts à la conception (porte 3) notés le 2026-11-05 : le `body` n'accepte que l'IronPython (C# reporté) ; `label()` copie depuis une famille source au lieu d'un gabarit ; pas de classe `DocumentArgs` ni de test A11 côté add-in (validation testée côté serveur, S3) ; les outils de famille tournent avec la confiance de l'assistant (le préambule `_common.py` a dû éviter le nom `GetField`, confondu avec la réflexion par la politique).
 
-**Acceptation dans Revit faite le 2026-11-05** (`05-recette.md`) : selftest `family_lifecycle` / `family_keep_undo` ok ; recette `prototypes/family_recette.py` 13/13 à blanc, 18/18 en `--keep` ; critères 1, 3, 4, 6 tenus, 2 tenu avec la limite des labels (copie de même catégorie), 5 partiel (11 gestes sur 30 rejoués, 3 refus rédigés). Six défauts trouvés dans Revit, corrigés et commités le jour même. Restent non vérifiés : corps C#, cible non affichée, `save_as`, les 16 gestes non rejoués.
+**Acceptation dans Revit faite le 2026-11-05** (`05-recette.md`) : selftest `family_lifecycle` / `family_keep_undo` ok ; recette `prototypes/family_recette.py` 13/13 à blanc, 18/18 en `--keep` ; critères 1, 3, 4, 6 tenus, 2 tenu avec la limite des labels (copie de même catégorie), 5 tenu (`family_gestures.py` 18/18 : les 27 gestes faisables rejoués, les 3 impossibles refusés avec équivalent). Six défauts trouvés dans Revit, corrigés et commités le jour même. Restent non vérifiés : corps C#, valeurs d'instance au rechargement.
 
-Tranches 1 à 7 : code, tests et acceptation dans Revit faits (hors les points « non vérifiés » ci-dessus). Tranche 8 : documentation faite, gestes partiellement rejoués.
+Tranches 1 à 8 : faites. La fonctionnalité est livrée ; le journal de décisions porte ADR-041.
 
 ## Décisions reportées au journal
 (aucune encore — le journal de RIFT est `docs/DECISIONS.md`, format ADR-NNN)
