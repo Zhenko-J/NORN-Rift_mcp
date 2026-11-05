@@ -135,6 +135,11 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
     await _run(report, "get_context", get_context)
     if report.failed:
         return report
+    held = (context.get("mode") or {}).get("mode")
+    if held in (HEIMDALL, "loki") and hasattr(client, "modes"):
+        # ADR-037 (revision 2026-10-30): the add-in holds a mode chosen by another client or from
+        # the ribbon; a request in another mode answers MODE_CHANGED, so the selftest follows it.
+        client.modes = ModeState(mode=held, chosen_by="add-in")
     sandbox = (report.document or {}).get("class") == "sandbox"
 
     def guarded_check(fn: Callable[[], Awaitable[str]]) -> Callable[[], Awaitable[str]]:

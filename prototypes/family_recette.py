@@ -113,9 +113,16 @@ from Autodesk.Revit.DB import *
 import rift_family as F
 fam = [f for f in FilteredElementCollector(doc).OfClass(Family) if f.Name == inputs['family']][0]
 ids = []
-for i in range(20):
-    inst = F.place(doc, fam, inputs['type'], None, (i * 2500, 0, 0))
-    ids.append(inst.Id.Value)
+t = Transaction(doc, "place 20")
+t.Start()
+try:
+    for i in range(20):
+        inst = F.place(doc, fam, inputs['type'], None, (i * 2500, 0, 0))
+        ids.append(inst.Id.Value)
+    t.Commit()
+except Exception:
+    t.RollBack()
+    raise
 result = ids
 """
 
@@ -199,6 +206,12 @@ async def tool(client: RevitClient, tool_name: str, keep: bool, **kwargs: Any) -
     try:
         return await typed.call_typed(client, tool_name, True, {**kwargs, "dry_run": False})
     except RiftError as exc:
+        if exc.code == "CONFIRM_IN_CHAT":
+            # The operator of the recette answers yes, as the user would in the chat (ADR-037 §3).
+            client.modes.confirm((exc.details or {})["token"])
+            kept = await typed.call_typed(client, tool_name, True, {**kwargs, "dry_run": False})
+            kept["agreed"] = exc.message
+            return kept
         return {"ok": False, "error": exc.to_dict(), "dry_run": out}
 
 
@@ -223,7 +236,8 @@ def brief(out: dict[str, Any]) -> dict[str, Any]:
 
 
 async def main(keep: bool) -> int:
-    inst = resolve_target(live_instances())
+    pid = int(os.environ["RIFT_PID"]) if os.environ.get("RIFT_PID") else None
+    inst = resolve_target(live_instances(), pid=pid)
     client = RevitClient(inst, read_secret(inst), client_name="rift-family-recette")
     client.modes = ModeState(mode=HEIMDALL, chosen_by="recette")
     out: dict[str, Any] = {"pid": inst.pid, "keep": keep}
@@ -259,9 +273,13 @@ async def main(keep: bool) -> int:
         out["c6_dry_run"] = brief(dry)
         after = await query(client, COUNT_FAMILIES)
         checks["c6_nothing_lasting"] = after == before and not os.listdir(folder)
-        checks["c6_reports_file"] = bool(dry.get("files")) and dry["files"][0]["written"] is False
-        checks["c6_family_document_closed"] = bool(dry.get("documents")) and all(
-            d["closed"] for d in dry["documents"]
+        dry_run = dry.get("run") or {}
+        dry_file = (dry.get("result") or {}).get("file") or {}
+        checks["c6_reports_file"] = (
+            dry_file.get("written") is False and dry_file.get("existed") is False
+        )
+        checks["c6_family_document_closed"] = bool(dry_run.get("documents")) and all(
+            d["closed"] for d in dry_run["documents"]
         )
 
         # ── criterion 1: a parametric table, three types, 1 mm ─────────────────────────────

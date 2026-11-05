@@ -37,12 +37,20 @@ out = {"family": name, "template": F.template_path(app, template).split("\\")[-1
        "category": F.family_category(fdoc)}
 with F.family_tx(fdoc, "create_family: build"):
     fm = fdoc.FamilyManager
-    if fm.Types.Size == 0 or (fm.Types.Size == 1 and not fm.CurrentType.Name.strip()):
-        fm.NewType(name)
+    # A family needs a current type to take values; the body may create the real types, so the placeholder is
+    # named after the family, renamed when the template's only type is blank, and dropped once other types exist.
+    placeholder = None
+    if fm.Types.Size == 0:
+        placeholder = fm.NewType(name)
+    elif fm.Types.Size == 1 and not fm.CurrentType.Name.strip():
+        fm.RenameCurrentType(name)
     if body:
         ns = {"fdoc": fdoc, "doc": fdoc, "project": doc, "app": app, "F": F, "rift_family": F, "MM": MM,
               "print": print, "report_progress": report_progress, "inputs": inputs}
         exec(str(body), ns)
+    if placeholder is not None and fm.Types.Size > 1 and any(t.Name == name for t in fm.Types):
+        fm.CurrentType = placeholder
+        fm.DeleteCurrentType()
     fdoc.Regenerate()
 out["types"] = F.types(fdoc)
 out["parameters"] = F.parameters(fdoc)

@@ -294,8 +294,16 @@ def overwrites(result: dict[str, Any]) -> list[str]:
         if isinstance(f, dict) and f.get("existed"):
             found.append(f"the file {f.get('path')}")
     inner = result.get("result")
-    if isinstance(inner, dict) and inner.get("replaced"):
-        found.append(f"the loaded family {inner.get('family')}")
+    if isinstance(inner, dict):
+        # edit_family on a family of the model reloads it: the change asked for, not an overwrite.
+        own_reload = result.get("tool") == "edit_family" and inner.get("source") == "model"
+        if inner.get("replaced") and not own_reload:
+            found.append(f"the loaded family {inner.get('family')}")
+        file = inner.get("file")
+        if isinstance(file, dict) and file.get("existed") and not file.get("written"):
+            # The family tools report the file a dry run would have written (the guard saw no save).
+            if f"the file {file.get('path')}" not in found:
+                found.append(f"the file {file.get('path')}")
     return found
 
 

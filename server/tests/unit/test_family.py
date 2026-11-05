@@ -204,6 +204,22 @@ async def test_replacing_a_loaded_family_asks_too() -> None:
     assert "the loaded family Table" in ask.value.message
 
 
+def test_reloading_a_family_of_the_model_is_not_an_overwrite_but_a_file_over_a_loaded_one_is() -> (
+    None
+):
+    inner = {"family": "Table", "replaced": True, "source": "model"}
+    assert m.overwrites({"tool": "edit_family", "result": inner, "run": {}}) == []
+    inner_file = {"family": "Table", "replaced": True, "source": "file"}
+    assert m.overwrites({"tool": "edit_family", "result": inner_file, "run": {}}) == [
+        "the loaded family Table"
+    ]
+    path = LIB + "\\x.rfa"
+    dry_file = {"family": "T", "file": {"path": path, "existed": True, "written": False}}
+    assert m.overwrites({"tool": "create_family", "result": dry_file, "run": {}}) == [
+        "the file " + path
+    ]
+
+
 async def test_save_as_over_an_existing_file_asks_in_heimdall_not_in_loki() -> None:
     assert m.needs_agreement("tool", {"name": "document.save", "inputs": {"overwrite": True}})
     assert not m.needs_agreement("tool", {"name": "document.save", "inputs": {"save_as": "x"}})

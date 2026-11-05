@@ -35,7 +35,8 @@ exec(inputs['dev_body'], {'fdoc': fdoc, 'doc': fdoc, 'project': project, 'app': 
 
 
 async def main(template: str, body_file: str, place: bool) -> int:
-    inst = resolve_target(live_instances())
+    pid = int(os.environ["RIFT_PID"]) if os.environ.get("RIFT_PID") else None
+    inst = resolve_target(live_instances(), pid=pid)
     client = RevitClient(inst, read_secret(inst), client_name="rift-family-dev")
     client.modes = ModeState(mode=HEIMDALL, chosen_by="dev")
     src = open(PRELUDE, encoding="utf-8").read()

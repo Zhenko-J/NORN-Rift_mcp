@@ -74,11 +74,8 @@ with tx("set_type_layers"):
         cs.OpeningWrapping = WRAP_INSERTS[str(wrapping["inserts"]).lower()]
     if wrapping.get("ends"):
         cs.EndCap = WRAP_ENDS[str(wrapping["ends"]).lower()]
-    errors = {}
-    from System.Collections.Generic import Dictionary
-    err_map = Dictionary[int, CompoundStructureError]()
-    two_layer = Dictionary[int, int]()
-    if not cs.IsValid(doc, err_map, two_layer):
+    valid, err_map, two_layer = cs.IsValid(doc)
+    if not valid:
         raise ValueError("Revit refuses this structure: %s" % ", ".join("layer %d: %s" % (k + 1, v) for k, v in err_map.items()))
     t.SetCompoundStructure(cs)
 
