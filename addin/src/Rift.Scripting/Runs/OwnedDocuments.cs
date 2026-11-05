@@ -76,10 +76,44 @@ public sealed class OwnedDocuments
         List<object> earlier = before.Select(b => b.Key).ToList();
         foreach ((object key, string title) in after)
         {
-            if (!earlier.Any(e => e.Equals(key)))
+            if (!earlier.Any(e => Same(e, key)))
             {
                 Note(key, title, OwnedHow.Opened);
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether two keys name the same document. A Revit document that was closed throws from <c>Equals</c> ("the
+    /// referenced object is not valid"): it is then the same as nothing, never an error.
+    /// </summary>
+    public static bool Same(object? a, object? b)
+    {
+        if (a is null || b is null)
+        {
+            return false;
+        }
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+        try
+        {
+            return a.Equals(b);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The close the guard announced did not happen: the document is open again in the report.</summary>
+    public void Reopened(object key)
+    {
+        Entry? e = Find(key);
+        if (e is not null)
+        {
+            e.Closed = false;
         }
     }
 
@@ -161,7 +195,7 @@ public sealed class OwnedDocuments
         }
     }
 
-    private Entry? Find(object key) => _entries.FirstOrDefault(e => e.Key.Equals(key));
+    private Entry? Find(object key) => _entries.FirstOrDefault(e => Same(e.Key, key));
 
     private sealed class Entry
     {

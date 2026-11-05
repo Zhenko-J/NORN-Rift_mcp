@@ -1,4 +1,5 @@
 // Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
+using System;
 using System.Linq;
 
 using Xunit;
@@ -26,6 +27,44 @@ public sealed class OwnedDocumentsTests
         Assert.Empty(owned.StillOpen);
         OwnedDocument report = Assert.Single(owned.Report);
         Assert.Equal(new OwnedDocument("Family1", OwnedHow.Created, null, true), report);
+    }
+
+    /// <summary>A Revit document throws from Equals once it is closed (seen in Revit 2026 on 2026-11-05).</summary>
+    private sealed class ClosableKey
+    {
+        public bool Valid { get; set; } = true;
+
+        public override bool Equals(object? obj) => Valid ? ReferenceEquals(this, obj) : throw new InvalidOperationException("The referenced object is not valid");
+
+        public override int GetHashCode() => 1;
+    }
+
+    [Fact]
+    public void A_key_that_can_no_longer_be_compared_is_not_an_error()
+    {
+        var fam = new ClosableKey();
+        var other = new ClosableKey();
+        OwnedDocuments owned = Owned();
+        owned.Note(fam, "Family1", OwnedHow.Created);
+        owned.Closed(fam);
+        fam.Valid = false;
+        Assert.False(owned.IsOwned(other));
+        Assert.Empty(owned.StillOpen);
+        owned.NoteFromDiff(new (object, string)[] { (fam, "Family1") }, new (object, string)[] { (other, "Other") });
+        Assert.True(owned.IsOwned(other));
+        Assert.True(owned.Report[0].Closed);
+        Assert.False(OwnedDocuments.Same(fam, other));
+        Assert.True(OwnedDocuments.Same(other, other));
+    }
+
+    [Fact]
+    public void A_close_that_did_not_happen_is_taken_back()
+    {
+        OwnedDocuments owned = Owned();
+        owned.Note("fam", "Family1", OwnedHow.Created);
+        owned.Closed("fam");
+        owned.Reopened("fam");
+        Assert.Equal(new object[] { "fam" }, owned.StillOpen);
     }
 
     [Fact]

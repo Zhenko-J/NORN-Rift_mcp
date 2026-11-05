@@ -152,7 +152,17 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
     {
         Unsubscribe();
         bool leftOpen = RollBackLeftovers(leftovers);
-        string[] ownedLeftOpen = CloseOwned();
+        string[] ownedLeftOpen;
+        try
+        {
+            ownedLeftOpen = CloseOwned();
+        }
+        catch (Exception ex)
+        {
+            // Never leave the target group undecided because an owned document misbehaved: the run is then not kept.
+            _log.Write("write guard: closing owned documents failed: " + ex.GetType().Name + ": " + ex.Message);
+            ownedLeftOpen = new[] { "?" };
+        }
         if (ownedLeftOpen.Length > 0)
         {
             leftOpen = true;
@@ -278,17 +288,17 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
                 {
                     _notes.Add("owned_document_transaction_left");
                 }
-                if (doc.Close(false))
+                // Marked before closing: a closed Revit document can no longer be compared (Equals throws).
+                _owned.Closed(key);
+                if (!doc.Close(false))
                 {
-                    _owned.Closed(key);
-                }
-                else
-                {
+                    _owned.Reopened(key);
                     left.Add(title);
                 }
             }
             catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException)
             {
+                _owned.Reopened(key);
                 left.Add(title);
                 _log.Write("write guard: an owned document could not be closed: " + ex.GetType().Name + ": " + ex.Message);
             }
@@ -296,7 +306,7 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         foreach (object key in _owned.StillOpen)
         {
             // Closed by the script itself: no longer among the open documents.
-            if (!now.Any(n => n.Key.Equals(key)))
+            if (!now.Any(n => OwnedDocuments.Same(n.Key, key)))
             {
                 _owned.Closed(key);
             }
@@ -392,7 +402,7 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         {
             doc = null;
         }
-        if (doc is not null && !doc.Equals(_target) && (_owned.IsOwned(doc) || !_before.Any(b => b.Key.Equals(doc))))
+        if (doc is not null && !doc.Equals(_target) && (_owned.IsOwned(doc) || !_before.Any(b => OwnedDocuments.Same(b.Key, doc))))
         {
             // ADR-041: a document born during the run (an event may not have announced it) is owned, not "another document".
             NoteOpened(doc, OwnedHow.Opened);
