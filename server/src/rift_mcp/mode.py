@@ -49,9 +49,15 @@ DELETES = frozenset(
 )
 #: Operations without a dry run that Heimdall lets through only on the user's yes: documents that
 #: cannot be undone from Revit, and freezing a baked command (ADR-034 revised by ADR-037).
-DOCUMENT_AGREEMENT = frozenset({"document.close", "document.sync", "baked.accept"})
-#: Operations without a dry run, kept at once (``document.save`` and ``baked.reject`` ask nothing).
-DOCUMENT_CHANGES = DOCUMENT_AGREEMENT | {"document.save", "baked.reject"}
+DOCUMENT_AGREEMENT = frozenset(
+    {"document.close", "document.sync", "baked.accept", "link.reload", "link.unload"}
+)
+#: Operations without a dry run, kept at once (``document.save``, ``baked.reject`` and linking a
+#: model ask nothing; ADR-042 §4: reloading or unloading a link cannot be undone, so it asks).
+DOCUMENT_CHANGES = DOCUMENT_AGREEMENT | {"document.save", "baked.reject", "link.create"}
+
+#: ADR-042 §3: keeping a change whose dry run added and modified more elements than this asks.
+AGREEMENT_THRESHOLD = 1000
 
 #: Arguments that do not change what a change does (left out of its fingerprint).
 _VOLATILE = frozenset({"dry_run", "timeout_s", "policy", "allow_reference", "wait_s"})
@@ -90,6 +96,8 @@ class ModeState:
     _tokens: dict[str, _Pending] = field(default_factory=dict)
     #: ADR-041 §3: fingerprint → what the dry run announced it would overwrite.
     _overwrites: dict[str, list[str]] = field(default_factory=dict)
+    #: ADR-042 §3: fingerprint → elements the dry run added and modified, above the threshold.
+    _large: dict[str, int] = field(default_factory=dict)
 
     # -- the choice ---------------------------------------------------------------------------
 
@@ -138,13 +146,15 @@ class ModeState:
                     "arguments and dry_run true, read the change receipt, then keep it",
                     {"tool": name},
                 )
-        if keeps(op, args) and (needs_agreement(op, args) or self._overwrites.get(fp)):
-            await self._agreement(fp, name, expected_document, self._overwrites.get(fp))
+        large = self._large.get(fp)
+        if keeps(op, args) and (needs_agreement(op, args) or self._overwrites.get(fp) or large):
+            await self._agreement(fp, name, expected_document, self._overwrites.get(fp), large)
         if keeps(op, args):
             # One dry run allows one keep: the same change kept again needs a new dry run.
             self._dry.pop(fp, None)
             self._receipts.pop(fp, None)
             self._overwrites.pop(fp, None)
+            self._large.pop(fp, None)
 
     def after(
         self,
@@ -165,6 +175,11 @@ class ModeState:
             changes = run.get("changes")
             if isinstance(changes, dict):
                 self._receipts[fp] = changes
+            size = large_change(changes)
+            if size:
+                self._large[fp] = size
+            else:
+                self._large.pop(fp, None)
             found = overwrites(result)
             if found:
                 self._overwrites[fp] = found
@@ -192,6 +207,7 @@ class ModeState:
         name: str,
         document: dict[str, Any] | None,
         overwritten: list[str] | None = None,
+        large: int | None = None,
     ) -> None:
         for token, pending in list(self._tokens.items()):
             if pending.fingerprint == fp and pending.approved:
@@ -205,6 +221,11 @@ class ModeState:
         elif overwritten:
             question = (
                 f"Heimdall: {name} on {title} would overwrite {', '.join(overwritten)}. Go ahead?"
+            )
+        elif large and not needs_agreement("tool", {"name": name}):
+            question = (
+                f"Heimdall: {name} on {title} would add or modify {large} elements "
+                f"(more than {AGREEMENT_THRESHOLD}). Go ahead?"
             )
         else:
             question = (
@@ -305,6 +326,25 @@ def overwrites(result: dict[str, Any]) -> list[str]:
             if f"the file {file.get('path')}" not in found:
                 found.append(f"the file {file.get('path')}")
     return found
+
+
+def large_change(changes: Any) -> int | None:
+    """Elements a dry run added and modified, when above :data:`AGREEMENT_THRESHOLD` (ADR-042 §3);
+    counts may be totals or per-category maps."""
+    if not isinstance(changes, dict):
+        return None
+
+    def count(value: Any) -> int:
+        if isinstance(value, bool):
+            return 0
+        if isinstance(value, int):
+            return value
+        if isinstance(value, dict):
+            return sum(count(v) for v in value.values())
+        return 0
+
+    total = count(changes.get("added")) + count(changes.get("modified"))
+    return total if total > AGREEMENT_THRESHOLD else None
 
 
 def fingerprint(op: str, args: dict[str, Any], expected_document: dict[str, Any] | None) -> str:

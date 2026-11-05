@@ -1,6 +1,6 @@
 # rift-tool: read
 # Elements of a category visible in a view that no tag in that view points to. inputs: view (default active), category,
-# limit=500
+# limit=500, offset=0
 v = view(arg("view"))
 cat = category(arg("category", required=True))
 tagged = set()
@@ -21,13 +21,14 @@ for tag in FilteredElementCollector(doc, v.Id).OfClass(SpatialElementTag):
             tagged.add(iid(tag.Area.Id))
     except Exception:
         pass
-limit = int(arg("limit", 500))
-out = []
-total = 0
+found = []
 for el in FilteredElementCollector(doc, v.Id).OfCategoryId(cat.Id).WhereElementIsNotElementType():
     if iid(el.Id) in tagged:
         continue
-    total += 1
-    if len(out) < limit:
-        out.append(summary(el))
-result = {"view": v.Name, "category": cat.Name, "untagged": total, "elements": out, "truncated": total > limit}
+    found.append(el)
+# offset=0: one page of the untagged elements, sorted by id
+result = page(found, key=lambda e: iid(e.Id), order="id", name="elements")
+result["elements"] = [summary(el) for el in result["elements"]]
+result["view"] = v.Name
+result["category"] = cat.Name
+result["untagged"] = len(found)

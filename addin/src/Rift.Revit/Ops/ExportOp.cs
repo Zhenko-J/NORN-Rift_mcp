@@ -13,6 +13,7 @@ using Autodesk.Revit.UI;
 using Rift.Core.IO;
 using Rift.Core.Json;
 using Rift.Core.Logging;
+using Rift.Core.Policy;
 using Rift.Core.Protocol;
 using Rift.Revit.Dispatch;
 using Rift.Scripting.Runs;
@@ -34,7 +35,10 @@ internal sealed class ExportOp : IToolHandler
     public const string Nwc = "export.nwc";
     public const string Image = "export.image";
 
-    private static readonly string[] s_names = { Pdf, Dwg, Ifc, Nwc, Image };
+    /// <summary>ADR-042: DWF, DWFx, DGN and FBX (<c>inputs.format</c>), from views or sheets.</summary>
+    public const string ViewsFormat = "export.views";
+
+    private static readonly string[] s_names = { Pdf, Dwg, Ifc, Nwc, Image, ViewsFormat };
 
     private readonly IReadOnlyList<string> _forbidden;
     private readonly FileLog _log;
@@ -59,7 +63,7 @@ internal sealed class ExportOp : IToolHandler
 
         string folder = ExportPaths.Folder(Str(inputs, "folder"), _forbidden);
         bool overwrite = inputs["overwrite"] is JsonValue ov && ov.TryGetValue(out bool o) && o;
-        IReadOnlyList<View> views = Views(doc, inputs["views"]);
+        IReadOnlyList<View> views = Views(doc, inputs);
         string fallback = name is Ifc or Nwc ? doc.Title : views.Count == 1 ? views[0].Name : doc.Title;
         string stem = ExportPaths.Stem(Str(inputs, "name"), fallback);
         ExportPaths.CheckOverwrite(folder, stem, overwrite);
@@ -77,6 +81,7 @@ internal sealed class ExportOp : IToolHandler
                 Ifc => ExportIfc(doc, folder, stem, inputs),
                 Nwc => ExportNwc(doc, folder, stem, views, inputs),
                 Image => ExportImage(doc, folder, stem, views, inputs),
+                ViewsFormat => ExportViews(doc, folder, stem, views, inputs),
                 _ => throw new OperationException(ErrorCodes.BadRequest, "unknown export " + name, refused: true),
             };
         }
@@ -201,6 +206,63 @@ internal sealed class ExportOp : IToolHandler
         options.SetViewsAndSheets(views.Select(v => v.Id).ToList());
         doc.ExportImage(options);
         return true;
+    }
+
+    private static bool ExportViews(Document doc, string folder, string stem, IReadOnlyList<View> views, JsonObject inputs)
+    {
+        var set = new ViewSet();
+        foreach (View v in views)
+        {
+            set.Insert(v);
+        }
+        switch (Str(inputs, "format"))
+        {
+            case "dwf":
+                return doc.Export(folder, stem, set, new DWFExportOptions { MergedViews = true });
+            case "dwfx":
+                return doc.Export(folder, stem, set, new DWFXExportOptions { MergedViews = true });
+            case "dgn":
+                string? setup = Str(inputs, "setup");
+                DGNExportOptions dgn = setup is null ? new DGNExportOptions() : DGNExportOptions.GetPredefinedOptions(doc, setup)
+                    ?? throw new OperationException(ErrorCodes.BadRequest, "no DGN export setup named " + Sanitizer.Sanitize(setup, 120), refused: true);
+                return doc.Export(folder, stem, views.Select(v => v.Id).ToList(), dgn);
+            case "fbx":
+                if (views.Any(v => v is not View3D))
+                {
+                    throw new OperationException(ErrorCodes.BadRequest, "FBX exports 3D views only: pass a 3D view", refused: true);
+                }
+                return doc.Export(folder, stem, set, new FBXExportOptions());
+            default:
+                throw new OperationException(ErrorCodes.BadRequest, "format must be dwf, dwfx, dgn or fbx", refused: true);
+        }
+    }
+
+    /// <summary>
+    /// The views to export: <c>views</c> by id or name, else the views and sheets of the view/sheet set <c>sheet_set</c>, else
+    /// the sheets whose number matches <c>number_like</c> (<c>*</c> and <c>?</c>), else the active view (ADR-042: batch export).
+    /// </summary>
+    private static IReadOnlyList<View> Views(Document doc, JsonObject inputs)
+    {
+        if (inputs["views"] is JsonArray { Count: > 0 })
+        {
+            return Views(doc, inputs["views"]);
+        }
+        if (Str(inputs, "sheet_set") is { } setName)
+        {
+            ViewSheetSet set = new FilteredElementCollector(doc).OfClass(typeof(ViewSheetSet)).Cast<ViewSheetSet>()
+                .FirstOrDefault(s => string.Equals(s.Name, setName, StringComparison.Ordinal))
+                ?? throw new OperationException(ErrorCodes.BadRequest, "no view/sheet set named " + Sanitizer.Sanitize(setName, 120) + " (list_export_setups)", refused: true);
+            View[] inSet = set.Views.Cast<View>().ToArray();
+            return inSet.Length > 0 ? inSet : throw new OperationException(ErrorCodes.BadRequest, "the view/sheet set is empty", refused: true);
+        }
+        if (Str(inputs, "number_like") is { } pattern)
+        {
+            ViewSheet[] sheets = new FilteredElementCollector(doc).OfClass(typeof(ViewSheet)).Cast<ViewSheet>()
+                .Where(s => !s.IsTemplate && !s.IsPlaceholder && Coexistence.Matches(s.SheetNumber, pattern))
+                .OrderBy(s => s.SheetNumber, StringComparer.Ordinal).ToArray();
+            return sheets.Length > 0 ? sheets : throw new OperationException(ErrorCodes.BadRequest, "no sheet number matches " + Sanitizer.Sanitize(pattern, 60), refused: true);
+        }
+        return Views(doc, (JsonNode?)null);
     }
 
     private static IReadOnlyList<View> Views(Document doc, JsonNode? refs)

@@ -168,7 +168,8 @@ public sealed class Host : IDisposable, IUiHost
                 {
                     new AuditOp(PresetCatalog.Default, runQuery, _journal),
                     new HistoryOp(_journal, runHost),
-                    new DocumentOp(_log),
+                    new DocumentOp(_log, () => _config),
+                    new LinkOp(_log, () => _config),
                     new Rift.Scripting.Baked.BakedOp(_baked, runQuery, engine),
                     new ExportOp(new[] { s_root, Path.GetDirectoryName(typeof(Host).Assembly.Location) ?? s_root }, _log),
                     new TypedToolOp(TypedToolCatalog.Default, runQuery),

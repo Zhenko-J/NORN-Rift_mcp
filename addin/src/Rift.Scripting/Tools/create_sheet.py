@@ -1,10 +1,17 @@
 # rift-tool: write
-# Create a sheet. inputs: number, name, titleblock (type name or id; default: the most used title block type)
+# Create a sheet. inputs: number, name, titleblock (type name or id; default: the most used title block type),
+# placeholder=false (a placeholder sheet: no title block, listed in sheet lists; rvt-mcp's create_placeholder_sheet)
 number = str(arg("number", required=True))
 if any(s.SheetNumber == number for s in collect(ViewSheet)):
     raise ValueError("sheet number %s already exists" % number)
+sheet_name = clean_text(arg("name", required=True))
+placeholder = bool(arg("placeholder", False))
 types = list(FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsElementType())
-if arg("titleblock"):
+if placeholder:
+    if arg("titleblock"):
+        raise ValueError("a placeholder sheet has no title block: drop titleblock or placeholder")
+    tb_id = ElementId.InvalidElementId
+elif arg("titleblock"):
     tb = find_one(types, arg("titleblock"), "title block type")
     tb_id = tb.Id
 elif types:
@@ -16,7 +23,8 @@ elif types:
 else:
     tb_id = ElementId.InvalidElementId
 with tx("create_sheet"):
-    sh = ViewSheet.Create(doc, tb_id)
+    sh = ViewSheet.CreatePlaceholder(doc) if placeholder else ViewSheet.Create(doc, tb_id)
     sh.SheetNumber = number
-    sh.Name = arg("name", required=True)
-result = {"id": iid(sh.Id), "number": sh.SheetNumber, "name": sh.Name, "titleblock_type": iid(tb_id)}
+    sh.Name = sheet_name
+result = {"id": iid(sh.Id), "number": sh.SheetNumber, "name": sh.Name, "titleblock_type": iid(tb_id),
+          "placeholder": sh.IsPlaceholder}

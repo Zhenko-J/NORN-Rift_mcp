@@ -43,7 +43,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("serve", help="run the MCP server over stdio")
+    serve = sub.add_parser("serve", help="run the MCP server over stdio")
+    serve.add_argument(
+        "--toolsets",
+        help="comma-separated toolsets to serve (default: all); session, code, safety, history "
+        "and documents are always served",
+    )
 
     install = sub.add_parser("install", help="register the server in an MCP client")
     install.add_argument("target", nargs="?", default="claude", choices=("claude",))
@@ -129,7 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         from .server import main_serve
 
-        return main_serve()
+        wanted = {t.strip() for t in (args.toolsets or "").split(",") if t.strip()}
+        return main_serve(frozenset(wanted) or None)
     if args.command == "install":
         return install_command(
             args.scope,

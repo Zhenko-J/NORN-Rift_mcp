@@ -10,9 +10,11 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 
 using Rift.Core;
+using Rift.Core.Config;
 using Rift.Core.Control;
 using Rift.Core.Json;
 using Rift.Core.Logging;
+using Rift.Core.Policy;
 using Rift.Core.Protocol;
 using Rift.Revit.Dispatch;
 using Rift.Scripting.Runs;
@@ -39,10 +41,13 @@ internal sealed class DocumentOp : IToolHandler
     private static readonly string[] s_extensions = { ".rvt", ".rte", ".rfa", ".rft" };
 
     private readonly FileLog _log;
+    private readonly Func<RiftConfig> _config;
 
-    public DocumentOp(FileLog log)
+    /// <param name="config">ADR-042 §6: saving, closing and synchronising are refused while another agent add-in is loaded.</param>
+    public DocumentOp(FileLog log, Func<RiftConfig> config)
     {
         _log = log;
+        _config = config;
     }
 
     public string Prefix => "document.";
@@ -56,6 +61,16 @@ internal sealed class DocumentOp : IToolHandler
         if (name != Open && WorkMode.Of(request) is null)
         {
             throw new OperationException(ErrorCodes.ModeRequired, WorkMode.RequiredMessage, refused: true);
+        }
+        if (name != Open)
+        {
+            RiftConfig config = _config();
+            string? refusal = Coexistence.Refusal(Coexistence.Detect(RevitRunHost.LoadedAssemblyNames(), config.AgentPatterns),
+                config.CoexistWithOtherAgents, name);
+            if (refusal is not null)
+            {
+                throw new OperationException(ErrorCodes.AgentConflict, refusal, refused: true);
+            }
         }
         return name switch
         {

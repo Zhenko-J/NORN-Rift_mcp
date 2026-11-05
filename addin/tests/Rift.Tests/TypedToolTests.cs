@@ -29,28 +29,34 @@ namespace Rift.Tests;
 /// </summary>
 public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
 {
-    /// <summary>The typed tools the registry ships: M3, and the Revit-window tools of M4 (result_ref is served by the server alone, batch by TypedToolOp).</summary>
-    public static readonly string[] Expected =
+    /// <summary>
+    /// The typed tools the registry ships (ADR-042: read from the generated <c>docs/pamphlet/tools.json</c>, no list kept by
+    /// hand): every implemented Revit tool whose remote operation is <c>tool:&lt;its name&gt;</c>, except result_ref (served by
+    /// the server alone) and batch (served by TypedToolOp).
+    /// </summary>
+    public static readonly string[] Expected = ShippedTypedTools().Select(t => t.Name).ToArray();
+
+    /// <summary>The typed tools of the registry that change the model (<c>never_auto</c>).</summary>
+    public static readonly string[] ExpectedWrites = ShippedTypedTools().Where(t => t.Risk == "never_auto").Select(t => t.Name).ToArray();
+
+    /// <summary>Tools whose remote operation looks typed but that the server serves itself (session, logs, files).</summary>
+    private static HashSet<string> ServedByTheServer => new(StringComparer.Ordinal)
     {
-        "list_view_templates", "get_view_template", "apply_view_template", "duplicate_view_template", "delete_view_template",
-        "list_view_filters", "create_view_filter", "apply_filter_to_view", "set_filter_overrides", "override_element_graphics",
-        "clear_element_overrides", "list_shared_parameters", "list_project_parameters", "list_category_parameters",
-        "create_shared_parameter", "create_project_parameter", "bind_shared_parameter", "list_schedules", "get_schedule_data",
-        "get_schedule_definition", "create_schedule", "add_schedule_field", "list_sheets", "list_titleblocks",
-        "get_titleblock_parameters", "create_sheet", "place_view_on_sheet", "renumber_sheets", "list_materials",
-        "get_material_properties", "create_material", "assign_material_to_element", "list_loaded_families", "list_family_types",
-        "get_family_instances", "duplicate_family_type", "rename_family_type", "list_levels", "list_views", "get_element",
-        "get_element_parameters", "find_elements", "get_view_elements", "set_element_parameters", "set_type_parameters",
-        "delete_elements", "get_warnings_summary", "find_untagged_elements", "audit_model", "purge_unused", "survey",
-        "select_elements", "show_element", "activate_view",
-        // P2 coverage of the 2026-10-16 benchmark (template domain, schedules, families).
-        "create_view_template_from_view", "get_category_visibility", "set_category_visibility", "remove_filter_from_view",
-        "get_schedulable_fields", "set_schedule_sort_filter", "format_schedule_field", "load_family", "replace_family_type",
-        // P2 tools that delete: always Keep/Discard in Revit.
-        "remove_parameter_binding", "unload_family",
-        // ADR-041: family authoring.
-        "list_family_templates", "create_family", "edit_family", "set_type_layers",
+        "switch_target", "choose_mode", "confirm_change", "export_logs", "export_schedule_csv", "launch_revit",
     };
+
+    internal static IReadOnlyList<(string Name, string Risk, string Wave)> ShippedTypedTools()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "docs", "tools.json");
+        JsonNode doc = JsonNode.Parse(File.ReadAllText(path))!;
+        return doc["tools"]!.AsArray()
+            .Select(t => (Name: t!["name"]!.GetValue<string>(), Risk: t["risk"]!.GetValue<string>(), Wave: t["wave"]!.GetValue<string>(),
+                Op: t["remote_op"]!.GetValue<string>(), Status: t["status"]!.GetValue<string>()))
+            .Where(t => t.Status == "implemented" && t.Op == "tool:" + t.Name && !t.Name.StartsWith("acad_", StringComparison.Ordinal)
+                && t.Name is not "result_ref" and not "batch" && !ServedByTheServer.Contains(t.Name))
+            .Select(t => (t.Name, t.Risk, t.Wave))
+            .ToArray();
+    }
 
     private readonly EngineFixture _fixture;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "rift-typed-" + Guid.NewGuid().ToString("N"));
@@ -131,16 +137,12 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
     public void Writes_and_reads_are_the_ones_the_registry_expects()
     {
         string[] writes = TypedToolCatalog.Default.All.Where(t => t.Writes).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
-        Assert.Equal(new[]
+        Assert.Equal(ExpectedWrites.OrderBy(n => n, StringComparer.Ordinal), writes);
+        // The M3 writes accepted in Revit stay writes (a guard against a registry that would quietly downgrade one).
+        Assert.Subset(new HashSet<string>(writes, StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal)
         {
-            "add_schedule_field", "apply_filter_to_view", "apply_view_template", "assign_material_to_element", "bind_shared_parameter",
-            "clear_element_overrides", "create_family", "create_material", "create_project_parameter", "create_schedule", "create_shared_parameter",
-            "create_sheet", "create_view_filter", "create_view_template_from_view", "delete_elements", "delete_view_template",
-            "duplicate_family_type", "duplicate_view_template", "edit_family", "format_schedule_field", "load_family", "override_element_graphics",
-            "place_view_on_sheet", "purge_unused", "remove_filter_from_view", "remove_parameter_binding", "rename_family_type",
-            "renumber_sheets", "replace_family_type", "set_category_visibility", "set_element_parameters", "set_filter_overrides",
-            "set_schedule_sort_filter", "set_type_layers", "set_type_parameters", "unload_family",
-        }, writes);
+            "create_sheet", "delete_elements", "set_element_parameters", "create_family", "set_type_layers", "unload_family",
+        });
     }
 
     [Theory]

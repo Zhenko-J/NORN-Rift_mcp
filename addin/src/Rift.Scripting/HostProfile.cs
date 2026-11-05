@@ -69,7 +69,9 @@ public sealed partial class HostProfile
 
     /// <summary>Revit: exactly the policy RIFT applied before AutoCAD.</summary>
     public static HostProfile Revit { get; } = new(
-        "revit", "Revit", "Autodesk.Revit", ScriptPolicy.DeferredMembers, ScriptPolicy.RevitEvents,
+        "revit", "Revit", "Autodesk.Revit",
+        // ADR-042 §7: members whose effect Revit's undo does not restore are refused like deferred code.
+        new HashSet<string>(ScriptPolicy.DeferredMembers.Concat(ScriptPolicy.OutsideUndoMembers), StringComparer.Ordinal), ScriptPolicy.RevitEvents,
         CSharpPolicy.AllowedNamespaces, CSharpPolicy.DeniedTypes,
         new[] { "Autodesk.Revit.DB.Transaction", "Autodesk.Revit.DB.SubTransaction", "Autodesk.Revit.DB.TransactionGroup" },
         RevitCall(), new Dictionary<string, string>(StringComparer.Ordinal)

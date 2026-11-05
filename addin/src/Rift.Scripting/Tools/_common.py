@@ -384,4 +384,210 @@ class tx(object):
             self.t.RollBack()
         return False
 
+
+# ---- M7 helpers (ADR-042): points in mm, curves, levels, types, pagination, budgets, text ------------------------
+
+def pt(v, z=0.0):
+    """[x, y] or [x, y, z] in mm -> XYZ in feet (z defaults to `z` mm)."""
+    if v is None:
+        raise ValueError("a point [x, y] or [x, y, z] in mm is required")
+    v = list(v)
+    if len(v) == 2:
+        v = v + [z]
+    if len(v) != 3:
+        raise ValueError("a point is [x, y] or [x, y, z] in mm, not %r" % (v,))
+    return XYZ(float(v[0]) / MM, float(v[1]) / MM, float(v[2]) / MM)
+
+
+def pt_mm(p):
+    """XYZ in feet -> [x, y, z] in mm, rounded to 0.1 mm."""
+    if p is None:
+        return None
+    return [round(p.X * MM, 1), round(p.Y * MM, 1), round(p.Z * MM, 1)]
+
+
+def pts(values, z=0.0):
+    return [pt(v, z) for v in (values or [])]
+
+
+def lines(points, closed=False):
+    """Straight segments through XYZ points; a closed polyline also joins the last point to the first."""
+    n = len(points)
+    if n < 2:
+        raise ValueError("at least two points are needed")
+    out = []
+    for i in range(n if closed else n - 1):
+        a, b = points[i], points[(i + 1) % n]
+        if a.DistanceTo(b) < 1e-6:
+            raise ValueError("points %d and %d coincide" % (i + 1, (i + 1) % n + 1))
+        out.append(Line.CreateBound(a, b))
+    return out
+
+
+def curve_loop(points):
+    """A closed CurveLoop through XYZ points (the last point may repeat the first)."""
+    points = list(points)
+    if len(points) > 3 and points[0].DistanceTo(points[-1]) < 1e-6:
+        points = points[:-1]
+    if len(points) < 3:
+        raise ValueError("a closed boundary needs at least three points")
+    loop = CurveLoop()
+    for c in lines(points, True):
+        loop.Append(c)
+    return loop
+
+
+def levels_by_elevation():
+    return sorted(collect(Level), key=lambda l: l.Elevation)
+
+
+def level(ref=None, z_mm=None):
+    """A level by id or name; without one, the highest level at or below z_mm."""
+    if ref is not None and ref != "":
+        return find_one(collect(Level), ref, "level")
+    ordered = levels_by_elevation()
+    if not ordered:
+        raise ValueError("the document has no level")
+    if z_mm is None:
+        raise ValueError("level is required")
+    below = [l for l in ordered if l.Elevation * MM <= float(z_mm) + 0.5]
+    return below[-1] if below else ordered[0]
+
+
+def phase(ref):
+    return find_one(list(doc.Phases), ref, "phase")
+
+
+def category_id(c):
+    """The integer id of a category given as a Category, a name, an OST_ name or a BuiltInCategory."""
+    if c is None:
+        return None
+    if isinstance(c, Category):
+        return iid(c.Id)
+    if isinstance(c, str):
+        return iid(category(c).Id)
+    found = Category.GetCategory(doc, c)
+    return iid(found.Id) if found is not None else None
+
+
+def family_of(t):
+    try:
+        return t.Family
+    except Exception:
+        return None
+
+
+def type_of(ref, family=None, cat=None, cls=None, what="type"):
+    """An element type by id or name, narrowed by family (name or id), category and class."""
+    if is_id(ref):
+        el = doc.GetElement(to_id(ref))
+        if isinstance(el, ElementType):
+            return el
+    col = FilteredElementCollector(doc).WhereElementIsElementType()
+    if cls is not None:
+        col = col.OfClass(cls)
+    cid = category_id(cat)
+    items = [t for t in col if cid is None or (t.Category is not None and iid(t.Category.Id) == cid)]
+    if family is not None and family != "":
+        def in_family(t):
+            f = family_of(t)
+            if f is not None:
+                return (is_id(family) and iid(f.Id) == int(family)) or name_of(f) == str(family)
+            try:
+                return t.FamilyName == str(family)
+            except Exception:
+                return False
+        items = [t for t in items if in_family(t)]
+    return find_one(items, ref, what)
+
+
+def default_type(group):
+    """The document's default type of an ElementTypeGroup member name (WallType, FloorType, CeilingType…)."""
+    tid = doc.GetDefaultElementTypeId(getattr(ElementTypeGroup, group))
+    if tid is None or iid(tid) <= 0:
+        raise ValueError("the document has no default %s: pass type" % group)
+    return doc.GetElement(tid)
+
+
+def activate(sym):
+    """Activates a FamilySymbol before placing it (inside the tool's transaction)."""
+    if not sym.IsActive:
+        sym.Activate()
+        doc.Regenerate()
+    return sym
+
+
+def ids_of(elements):
+    return [iid(e.Id) for e in elements]
+
+
+def listed(ids, limit=None):
+    """{count, ids, truncated}: what a write created or changed, the list capped at limit_listed."""
+    ids = list(ids)
+    n = int(limit if limit is not None else (arg("limit_listed", 200) or 200))
+    return {"count": len(ids), "ids": ids[:n], "truncated": len(ids) > n}
+
+
+def page(items, key=None, order="id", name="items"):
+    """One page of a list: rows sorted by key (default: their id), cut at offset/limit, with the
+    pagination fields total, offset, limit, returned, truncated, next_offset, order."""
+    limit = max(1, min(int(arg("limit", 500) or 500), 5000))
+    offset = int(arg("offset", 0) or 0)
+    if offset < 0:
+        raise ValueError("offset must be 0 or more")
+    items = list(items)
+    if key is None and items and isinstance(items[0], dict) and "id" in items[0]:
+        key = lambda d: d["id"]
+    if key is not None:
+        items = sorted(items, key=key)
+    rows = items[offset:offset + limit]
+    more = offset + len(rows) < len(items)
+    return {name: rows, "total": len(items), "offset": offset, "limit": limit, "returned": len(rows),
+            "truncated": more, "next_offset": offset + len(rows) if more else None, "order": order}
+
+
+class Budget(object):
+    """budget_s of a costly read: exhausted() once the time is spent; state() for the answer."""
+
+    def __init__(self, seconds=None):
+        self.seconds = float(seconds) if seconds else None
+        self.start = System.DateTime.UtcNow
+        self.stopped = None
+
+    def spent(self):
+        return (System.DateTime.UtcNow - self.start).TotalSeconds
+
+    def exhausted(self):
+        if self.stopped is None and self.seconds is not None and self.spent() >= self.seconds:
+            self.stopped = "budget"
+        return self.stopped is not None
+
+    def state(self):
+        return {"coverage": "complete" if self.stopped is None else "partial", "stopped_by": self.stopped,
+                "elapsed_s": round(self.spent(), 2)}
+
+
+def clean_text(value, limit=2000):
+    """Text written into the model: control and format characters removed, length capped (ADR-042 §10)."""
+    if value is None:
+        return None
+    out = []
+    for ch in str(value):
+        if ch in "\n\t":
+            out.append(ch)
+            continue
+        kind = str(System.Char.GetUnicodeCategory(ch))
+        if kind in ("Control", "Format", "PrivateUse", "Surrogate", "OtherNotAssigned"):
+            continue
+        out.append(ch)
+    return "".join(out)[:limit]
+
+
+def require_document_view(v=None):
+    """The view a tool draws in must belong to the document it changes."""
+    v = view(v)
+    if v.IsTemplate:
+        raise ValueError("view '%s' is a view template" % v.Name)
+    return v
+
 # ---- tool body ---------------------------------------------------------------------------------------------------

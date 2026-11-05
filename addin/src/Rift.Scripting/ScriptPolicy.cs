@@ -68,14 +68,33 @@ public static class ScriptPolicy
         "ViewExported", "ViewExporting", "ViewPrinted", "ViewPrinting", "WorksharedOperationProgressChanged",
     };
 
-    /// <summary>Every name refused in an assistant script: <see cref="DeferredMembers"/> and <see cref="RevitEvents"/>.</summary>
+    /// <summary>
+    /// ADR-042 §7: members whose effect neither the run's transaction group nor Revit's undo restores — a link reloaded or
+    /// unloaded, coordinates published into a linked file, elements or worksets borrowed from or given back to the central
+    /// model, extensible-storage schemas erased. Refused to assistant scripts in Heimdall; the link operations
+    /// (<c>reload_link</c>, <c>unload_link</c>) do the first with the user's agreement.
+    /// </summary>
+    public static readonly IReadOnlySet<string> OutsideUndoMembers = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "PublishCoordinates",
+        "Reload",
+        "Unload",
+        "LoadFrom",
+        "CheckoutElements",
+        "CheckoutWorksets",
+        "RelinquishOwnership",
+        "TransactWithCentral",
+        "EraseSchemaAndAllEntities",
+    };
+
+    /// <summary>Every name refused in an assistant script: <see cref="DeferredMembers"/>, <see cref="RevitEvents"/> and <see cref="OutsideUndoMembers"/>.</summary>
     public static IReadOnlySet<string> Default { get; } = WithEvents(Array.Empty<string>());
 
     /// <summary><see cref="Default"/> plus event names found on the loaded Revit API.</summary>
     public static IReadOnlySet<string> WithEvents(IEnumerable<string> extraEvents)
     {
         ArgumentNullException.ThrowIfNull(extraEvents);
-        return new HashSet<string>(DeferredMembers.Concat(RevitEvents).Concat(extraEvents), StringComparer.Ordinal);
+        return new HashSet<string>(DeferredMembers.Concat(RevitEvents).Concat(OutsideUndoMembers).Concat(extraEvents), StringComparer.Ordinal);
     }
 
     /// <summary>Why <paramref name="name"/> is refused, or null (the same sentence in both languages).</summary>
@@ -85,6 +104,12 @@ public static class ScriptPolicy
         if (!refused.Contains(name))
         {
             return null;
+        }
+        if (OutsideUndoMembers.Contains(name))
+        {
+            return name is "Reload" or "Unload" or "LoadFrom"
+                ? "a link reloaded or unloaded is not undone by Revit: use reload_link or unload_link (ADR-042)"
+                : "Revit's undo does not restore what " + name + " does (central model, linked file or stored data): not available to scripts in Heimdall (ADR-042)";
         }
         if (RevitEvents.Contains(name) || !DeferredMembers.Contains(name))
         {

@@ -1,0 +1,14 @@
+# Porte 4 — Tranches
+
+Règles communes : tests d'abord ; puis code ; puis `dotnet build addin/rift.sln -c "Release R26"`, `dotnet test addin/tests/Rift.Tests`, `uv run --directory server pytest -q`, `rift-mcp tools|schemas|permissions --write` puis `--check`, `gen_pamphlet.py`, ruff, contrôle des termes privés. Revit est fermé : chaque tranche dit ce qui reste à vérifier dans Revit (`05-recette.md`). `CHANGELOG.md` suit chaque tranche. Rien n'est poussé.
+
+| # | Tranche | Ce qui devient vrai | Tests |
+|---|---|---|---|
+| 1 | **Balle traçante** : vague M7, registre et arguments, prélude, conventions, deux outils de bout en bout (`create_level`, `get_selection`) ; listes du test C# dérivées de `tools.json` ; ADR-042 avant le code | `create_level` crée un niveau (essai à blanc, reçu), `get_selection` lit la sélection ; le registre connaît M7 ; la couverture des 233 outils rvt-mcp est contrôlée (les autres outils M7 apparaissent au fil des tranches, la vérification T2 n'est stricte qu'à la tranche 8) | T1, T3, T4, T11, T12 |
+| 2 | **Modéliser** : axes, murs, sols, plafonds, toits, composants, transformer, joindre, cacher, changer de type, grouper, phase, sous-projet | les 13 autres écritures du domaine 1 | T3, T4, T12 |
+| 3 | **Pièces et annotation** : pièces, séparateurs, surfaces, limites, finitions ; étiquettes, textes, cotes, lignes, régions, notes clés, étiquettes vides, non cotés ; seuil d'accord Heimdall | 16 outils + `mode.large_change` | T5, T7, T12 |
+| 4 | **Mesurer et organiser** : géométrie, distance, volume, chevauchements, collisions (budget), rayon ; sous-projets, phases, groupes, assemblages, sélections, révisions, informations projet, coordonnées, statistiques ; `survey` avec budget | 21 outils + `survey` étendu | T5, T12 |
+| 5 | **Documenter et matériaux** : vues, cartels, propriétés de vue, duplication de feuille, mise en page, jeux, configurations, noms de vues ; matériaux ; relations, audit des familles ; extensions des outils existants (`offset`, GUID, `placeholder`, `category`, formules, ids de nomenclature) | 15 outils + extensions | T5, T12 |
+| 6 | **Échanger** : `export_views`, `link_model`, `reload_link`, `unload_link` (`LinkOp`), `import_cad`, `acquire_shared_coordinates`, `list_links`, `export_elements_csv`, `export_shared_parameters`, `list_recent_documents` ; coexistence étendue aux documents et liens ; politique `OutsideUndoMembers` ; lint E015–E018, W007–W010 | 10 outils | T6, T8, T9, T13, T14, T15 |
+| 7 | **Structure et MEP** | 15 outils | T12 |
+| 8 | **Prompts et documentation** : 7 prompts, `--toolsets`, instructions MCP, README par jeu d'outils, PROTOCOL, SECURITY, first-session, CHANGELOG, pamphlet, `prototypes/model_recette.py`, selftest M7, `05-recette.md` | couverture rvt-mcp stricte (T2) ; tout est généré et vérifié | T2, T10 |

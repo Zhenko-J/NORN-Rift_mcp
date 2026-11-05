@@ -129,6 +129,65 @@ RULES: tuple[tuple[str, str, re.Pattern[str], str], ...] = (
         "SaveAs and Close work only on a document the run created or opened, to a path in writes "
         "(ADR-041); on the user's documents the guard cancels them (prefer rift_family.save_as)",
     ),
+    # ADR-042 §7: what Revit's undo does not restore, and files read or written during a run.
+    (
+        "E015",
+        "error",
+        re.compile(r"\.PublishCoordinates\s*\("),
+        "PublishCoordinates writes the linked file on disk, outside any undo: acquire the "
+        "coordinates from the host instead (acquire_shared_coordinates)",
+    ),
+    (
+        "E016",
+        "error",
+        re.compile(r"\.(Reload|Unload|LoadFrom)\s*\("),
+        "reloading or unloading a link runs outside the transaction and Revit cannot undo it: "
+        "use reload_link or unload_link",
+    ),
+    (
+        "E017",
+        "error",
+        re.compile(
+            r"\b(CheckoutElements|CheckoutWorksets|RelinquishOwnership|TransactWithCentral"
+            r"|EraseSchemaAndAllEntities)\b"
+        ),
+        "this exchange with the central model or stored data is not undone with the run",
+    ),
+    (
+        "E018",
+        "error",
+        re.compile(r"\bdoc\.(Export|Import|Link)\s*\("),
+        "exports, imports and links are blocked during a run (the guard cancels them): use the "
+        "export_* tools, import_cad or link_model",
+    ),
+    (
+        "W007",
+        "warning",
+        re.compile(r"\bNewRooms2\s*\("),
+        "NewRooms2 creates a room in every free circuit at once: prefer create_room with "
+        "all_enclosed and max_created",
+    ),
+    (
+        "W008",
+        "warning",
+        re.compile(r"\bReferenceIntersector\s*\((?![^)]*View3D)"),
+        "ReferenceIntersector needs a 3D view: pass a View3D the document has (cast_ray)",
+    ),
+    (
+        "W009",
+        "warning",
+        re.compile(r"\bParseFromStableRepresentation\b"),
+        "a reference rebuilt from text may point anywhere: build it from element ids and faces",
+    ),
+    (
+        "W010",
+        "warning",
+        re.compile(
+            r"\b(AppearanceAssetEditScope|StructuralAssetEditScope|ThermalAssetEditScope)\b"
+        ),
+        "an asset edit scope left open is an open transaction: close it in a finally "
+        "(Commit or Cancel)",
+    ),
 )
 
 
@@ -176,8 +235,9 @@ def _walk(node: Any) -> Any:
         yield from _walk(child)
 
 
-#: Rules about the import guard: in the Loki mode the add-in refuses no import (ADR-037 §4).
-GUARD_RULES = frozenset({"E012", "W005"})
+#: Rules about the import guard and the script policy: in the Loki mode the add-in refuses no
+#: import and no member (ADR-037 §4, ADR-042 §7).
+GUARD_RULES = frozenset({"E012", "W005", "E015", "E016", "E017"})
 
 
 def lint(script: str, *, unrestricted: bool = False) -> LintReport:

@@ -70,7 +70,8 @@ async def test_a_read_tool_sends_its_arguments_as_inputs_without_the_nones() -> 
     call = addin.calls[1]
     assert call["op"] == "tool"
     assert call["args"]["name"] == "find_elements"
-    assert call["args"]["inputs"] == {"category": "Walls", "limit": 10}
+    # ADR-042: offset (pagination) has a default and travels with the inputs.
+    assert call["args"]["inputs"] == {"category": "Walls", "limit": 10, "offset": 0}
     assert "dry_run" not in call["args"]
     assert call["client"]["tool"] == "find_elements"
 
@@ -111,7 +112,7 @@ async def test_a_write_tool_carries_dry_run_policy_and_relays_the_receipt() -> N
     assert call["args"]["dry_run"] is True
     assert call["args"]["policy"] == "auto"
     assert call["args"]["allow_reference"] is False
-    assert call["args"]["inputs"] == {"number": "A101", "name": "Plans"}
+    assert call["args"]["inputs"] == {"number": "A101", "name": "Plans", "placeholder": False}
     assert call["expected_document"] == {"title": "PLAN_SANDBOX"}
 
 

@@ -26,6 +26,19 @@ public sealed class CoexistenceTests
     }
 
     [Fact]
+    public void Documents_and_links_are_refused_while_another_agent_is_loaded_unless_allowed()
+    {
+        // ADR-042 §6: save, close, sync and the link operations follow the rule of kept modify runs.
+        CoexistenceReport other = Coexistence.Detect(new[] { "RvtMcp.Plugin" }, RiftConfig.Default.AgentPatterns);
+        string? refusal = Coexistence.Refusal(other, coexistAllowed: false, "document.save");
+        Assert.NotNull(refusal);
+        Assert.Contains("RvtMcp.Plugin", refusal, StringComparison.Ordinal);
+        Assert.Contains("document.save", refusal, StringComparison.Ordinal);
+        Assert.Null(Coexistence.Refusal(other, coexistAllowed: true, "document.save"));
+        Assert.Null(Coexistence.Refusal(CoexistenceReport.None, coexistAllowed: false, "link.unload"));
+    }
+
+    [Fact]
     public void Revit_alone_reports_nothing()
     {
         CoexistenceReport report = Coexistence.Detect(new[] { "RevitAPI", "AdWindows", "Rift.Ui", "Autodesk.Agent.Telemetry" }, RiftConfig.Default.AgentPatterns);

@@ -29,9 +29,18 @@ def test_m1_to_m3_are_shipped_and_m4_in_part() -> None:
         "get_change_records",
         "cancel_job",
     ]
-    assert {t.wave for t in implemented()} == {"M1", "M2", "M3", "M4", "M6"}
+    assert {t.wave for t in implemented()} == {"M1", "M2", "M3", "M4", "M6", "M7"}
     designed = {t.name for t in TOOLS if t.status == "designed"}
-    assert designed == set()
+    # ADR-042: the M7 operations outside the script guards ship with tranche 6 of m7-coverage.
+    assert designed <= {
+        "export_views",
+        "link_model",
+        "reload_link",
+        "unload_link",
+        "export_elements_csv",
+        "export_shared_parameters",
+        "list_recent_documents",
+    }
     assert len(implemented()) == len(TOOLS) - len(designed)
     run_modify = get("run_modify")
     assert (run_modify.risk, run_modify.destructive, run_modify.remote_op) == (
@@ -101,7 +110,9 @@ def test_prompts_and_resources_of_rvt_mcp_have_a_fate() -> None:
     }
     # revit_drawing_layout waits for the RIFT / NORN FORGE split: the only one left undecided.
     assert rvt_mcp_surfaces <= decided
-    assert "pyrevit:place_family" in EXCLUDED
+    # ADR-042: element creation entered the catalogue; place_family_instance takes pyRevit's over.
+    assert "pyrevit:place_family" not in EXCLUDED
+    assert "pyrevit:place_family" in get("place_family_instance").origin
     assert all(r.uri.startswith("rift://") for r in RESOURCES)
 
 
@@ -126,11 +137,19 @@ def test_the_catalogue_lists_prompts_resources_and_exclusions() -> None:
         "model_audit",
         "pre_issue_check",
         "getting_started",
+        # ADR-042: rvt-mcp's fixed workflows, as prompts.
+        "clash_review",
+        "data_roundtrip",
+        "naming_normalization",
+        "room_documentation",
+        "sheet_set",
+        "takeoff_report",
+        "view_cleanup",
     ]
     assert doc["resources"][0]["uri"] == "rift://session/context"
     md = catalog.render_markdown(doc)
     assert "**MCP prompts and resources**" in md
-    assert "`pyrevit:place_family`" in md
+    assert "`rvt-mcp:revit_publish_coordinates_to_link`" in md
 
 
 def test_the_writes_that_delete_are_marked_on_both_sides() -> None:
@@ -157,10 +176,10 @@ def test_the_writes_that_delete_are_marked_on_both_sides() -> None:
 
 
 def test_writes_that_overwrite_are_annotated_destructive() -> None:
-    """F-A1: the 17 typed writes that overwrite existing state carry destructiveHint (11, then 6
-    of the P2 coverage lot)."""
+    """F-A1: the typed writes that overwrite existing state carry destructiveHint (11, then 6 of
+    the P2 coverage lot, then 21 of M7, ADR-042)."""
     by_name = {t.name: t for t in registry.TOOLS}
-    assert len(registry.OVERWRITING_WRITES) == 17
+    assert len(registry.OVERWRITING_WRITES) == 38
     for name in registry.OVERWRITING_WRITES:
         spec = by_name[name]
         assert spec.destructive, name

@@ -338,6 +338,45 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
 
     await _run(report, "family_keep_undo", family_keep_undo)
 
+    async def paginated_read() -> str:
+        # ADR-042 §2: one page, then the next one, without overlap.
+        views = await _typed.call_typed(
+            client, "find_elements", False, {"category": "Views", "limit": 1, "offset": 0}
+        )
+        page = views.get("result") or {}
+        assert "next_offset" in page and "total" in page, sorted(page)
+        if page.get("truncated"):
+            nxt = await _typed.call_typed(
+                client,
+                "find_elements",
+                False,
+                {"category": "Views", "limit": 1, "offset": page["next_offset"]},
+            )
+            a = page["elements"][0]["id"]
+            b = (nxt.get("result") or {})["elements"][0]["id"]
+            assert a != b, (a, b)
+        return f"{page.get('total')} views read one page at a time"
+
+    await _run(report, "paginated_read", paginated_read)
+
+    async def model_create_dry_run() -> str:
+        # ADR-042 §1: a model element created and rolled back, with its receipt.
+        if not write:
+            raise _Skip("pass --write to exercise the write path (dry runs only)")
+        if doc_class != "sandbox":
+            raise _Skip("writes are tested on a SANDBOX copy only")
+        out = await _typed.call_typed(
+            client,
+            "create_level",
+            True,
+            {"elevation_mm": 98765, "view_plans": True, "expected_document": title},
+        )
+        assert (out["outcome"], out["reason"]) == ("rolled_back", "dry_run"), out["outcome"]
+        assert (out.get("changes") or {}).get("added", 0) >= 1, out.get("changes")
+        return "level and its plans created and rolled back"
+
+    await _run(report, "model_create_dry_run", model_create_dry_run)
+
     async def kept_change() -> str:
         if not keep:
             raise _Skip("pass --keep to keep one change (one undo entry to check in Revit)")

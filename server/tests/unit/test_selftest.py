@@ -60,6 +60,16 @@ class Scripted:
                 return {
                     "result": {"documents": {"00_TOUT": {"resume": {"legendes": 2}}}, "runs": {}}
                 }
+            if name == "find_elements":
+                # ADR-042: one page of two views, then the second one.
+                offset = int((args.get("inputs") or {}).get("offset") or 0)
+                page = {
+                    "elements": [{"id": 10 + offset}],
+                    "total": 2,
+                    "truncated": offset == 0,
+                    "next_offset": 1 if offset == 0 else None,
+                }
+                return {"result": {"tool": name, "result": page, "run": {"outcome": "ok"}}}
             if "dry_run" in args:
                 kept = args["dry_run"] is False
                 run = {

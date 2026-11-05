@@ -2,7 +2,7 @@
   "server": "rift",
   "version": "1.0.0",
   "protocol": "2.1",
-  "current_wave": "M6",
+  "current_wave": "M7",
   "waves": [
     {
       "id": "M1",
@@ -23,6 +23,10 @@
     {
       "id": "M6",
       "title": "RIFT in AutoCAD"
+    },
+    {
+      "id": "M7",
+      "title": "everything a user does in Revit"
     }
   ],
   "tools": [
@@ -408,7 +412,8 @@
       "remote_op": "tool:override_element_graphics",
       "origin": [
         "rvt-mcp:revit_override_element_graphics",
-        "pyrevit:color_splash"
+        "pyrevit:color_splash",
+        "rvt-mcp:revit_color_elements"
       ],
       "description": "Override element graphics in a view, optionally colouring by parameter value."
     },
@@ -460,7 +465,8 @@
       },
       "remote_op": "tool:list_project_parameters",
       "origin": [
-        "rvt-mcp:revit_list_project_parameters"
+        "rvt-mcp:revit_list_project_parameters",
+        "rvt-mcp:revit_list_project_parameter_bindings"
       ],
       "description": "Project parameters with binding and categories."
     },
@@ -579,7 +585,8 @@
       },
       "remote_op": "tool:get_schedule_data",
       "origin": [
-        "rvt-mcp:revit_get_schedule_data"
+        "rvt-mcp:revit_get_schedule_data",
+        "rvt-mcp:revit_find_schedule_elements"
       ],
       "description": "The rows of a schedule."
     },
@@ -596,7 +603,8 @@
       },
       "remote_op": "tool:get_schedule_definition",
       "origin": [
-        "rvt-mcp:revit_get_schedule_definition"
+        "rvt-mcp:revit_get_schedule_definition",
+        "rvt-mcp:revit_get_schedule_formulas"
       ],
       "description": "The definition of a schedule."
     },
@@ -749,7 +757,8 @@
       },
       "remote_op": "tool:create_sheet",
       "origin": [
-        "rvt-mcp:revit_create_sheet"
+        "rvt-mcp:revit_create_sheet",
+        "rvt-mcp:revit_create_placeholder_sheet"
       ],
       "description": "Create a sheet."
     },
@@ -766,7 +775,8 @@
       },
       "remote_op": "tool:place_view_on_sheet",
       "origin": [
-        "rvt-mcp:revit_place_view_on_sheet"
+        "rvt-mcp:revit_place_view_on_sheet",
+        "rvt-mcp:revit_place_schedule_on_sheet"
       ],
       "description": "Place a view on a sheet."
     },
@@ -834,7 +844,8 @@
       },
       "remote_op": "tool:create_material",
       "origin": [
-        "rvt-mcp:revit_create_material"
+        "rvt-mcp:revit_create_material",
+        "rvt-mcp:revit_duplicate_material"
       ],
       "description": "Create a material."
     },
@@ -887,7 +898,8 @@
       },
       "remote_op": "tool:list_family_types",
       "origin": [
-        "rvt-mcp:revit_list_family_types_in_family"
+        "rvt-mcp:revit_list_family_types_in_family",
+        "rvt-mcp:revit_get_available_family_types"
       ],
       "description": "Types of a family."
     },
@@ -989,7 +1001,8 @@
       },
       "remote_op": "tool:edit_family",
       "origin": [
-        "rift"
+        "rift",
+        "rvt-mcp:revit_export_family_to_path"
       ],
       "description": "Edit a family of the model or a .rfa with a script, flex it, save it and reload it: placed instances follow (ADR-041)."
     },
@@ -1125,7 +1138,8 @@
       },
       "remote_op": "tool:get_element_parameters",
       "origin": [
-        "rvt-mcp:revit_get_element_parameters"
+        "rvt-mcp:revit_get_element_parameters",
+        "rvt-mcp:revit_get_type_parameters"
       ],
       "description": "Instance and type parameters of elements."
     },
@@ -1142,7 +1156,8 @@
       },
       "remote_op": "tool:find_elements",
       "origin": [
-        "rvt-mcp:revit_ai_element_filter"
+        "rvt-mcp:revit_ai_element_filter",
+        "rvt-mcp:revit_get_link_elements"
       ],
       "description": "Typed element filter: category, type, parameter rules, view."
     },
@@ -1176,7 +1191,9 @@
       },
       "remote_op": "tool:set_element_parameters",
       "origin": [
-        "rvt-mcp:revit_set_element_parameter_values"
+        "rvt-mcp:revit_set_element_parameter_values",
+        "rvt-mcp:revit_set_parameter_value_by_guid",
+        "rvt-mcp:revit_set_titleblock_parameters"
       ],
       "description": "Set instance parameter values."
     },
@@ -1210,7 +1227,8 @@
       },
       "remote_op": "tool:delete_elements",
       "origin": [
-        "rvt-mcp:revit_delete_element"
+        "rvt-mcp:revit_delete_element",
+        "rvt-mcp:revit_delete_saved_selection"
       ],
       "description": "Delete elements."
     },
@@ -1517,7 +1535,8 @@
       },
       "remote_op": "tool:export.pdf",
       "origin": [
-        "rvt-mcp:revit_export_pdf"
+        "rvt-mcp:revit_export_pdf",
+        "rvt-mcp:revit_batch_export_sheets"
       ],
       "description": "Export sheets or views to PDF in a folder the user chose (one file, or one per view). The model does not change; existing files are kept unless overwrite is true."
     },
@@ -1846,6 +1865,1577 @@
         "rift"
       ],
       "description": "AutoCAD: entities by layer (wildcards), DXF class, space and window, with handle, layer and extents; at most limit rows, the total is counted."
+    },
+    {
+      "name": "change_element_type",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:change_element_type",
+      "origin": [
+        "rvt-mcp:revit_change_element_type"
+      ],
+      "description": "Give elements another type of their category."
+    },
+    {
+      "name": "create_ceiling",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_ceiling",
+      "origin": [
+        "rvt-mcp:revit_create_surface_based_element"
+      ],
+      "description": "Create a ceiling from a closed boundary at a height above a level."
+    },
+    {
+      "name": "create_floor",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_floor",
+      "origin": [
+        "rvt-mcp:revit_create_surface_based_element"
+      ],
+      "description": "Create a floor from a closed boundary on a level."
+    },
+    {
+      "name": "create_grid",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_grid",
+      "origin": [
+        "rvt-mcp:revit_create_grid"
+      ],
+      "description": "Create a straight or curved grid."
+    },
+    {
+      "name": "create_group",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_group",
+      "origin": [
+        "rvt-mcp:revit_create_group_from_elements"
+      ],
+      "description": "Create a model or detail group from elements."
+    },
+    {
+      "name": "create_level",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_level",
+      "origin": [
+        "rvt-mcp:revit_create_level"
+      ],
+      "description": "Create a level, with its plans on request."
+    },
+    {
+      "name": "create_roof",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_roof",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a footprint roof, flat or with sloped edges."
+    },
+    {
+      "name": "create_wall",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_wall",
+      "origin": [
+        "rvt-mcp:revit_create_line_based_element",
+        "rvt-mcp:revit_create_structural_wall"
+      ],
+      "description": "Create a straight or curved wall between two points on a level."
+    },
+    {
+      "name": "hide_elements",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:hide_elements",
+      "origin": [
+        "rvt-mcp:revit_operate_element"
+      ],
+      "description": "Hide, isolate or unhide elements in a view, temporarily or not."
+    },
+    {
+      "name": "join_elements",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:join_elements",
+      "origin": [
+        "rift"
+      ],
+      "description": "Join or unjoin the geometry of elements, or switch a join order."
+    },
+    {
+      "name": "place_family_instance",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:place_family_instance",
+      "origin": [
+        "rvt-mcp:revit_create_point_based_element",
+        "rvt-mcp:revit_create_lighting_fixture",
+        "rvt-mcp:revit_create_air_terminal",
+        "pyrevit:place_family"
+      ],
+      "description": "Place a loadable family instance at a point, on a level, a host or in a view."
+    },
+    {
+      "name": "set_element_phase",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_element_phase",
+      "origin": [
+        "rvt-mcp:revit_set_element_phase"
+      ],
+      "description": "Set the phase created and phase demolished of elements."
+    },
+    {
+      "name": "set_element_workset",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_element_workset",
+      "origin": [
+        "rvt-mcp:revit_assign_elements_to_workset"
+      ],
+      "description": "Move elements to a workset."
+    },
+    {
+      "name": "transform_elements",
+      "wave": "M7",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:transform_elements",
+      "origin": [
+        "rift"
+      ],
+      "description": "Move, rotate, mirror, pin or unpin elements, optionally as copies."
+    },
+    {
+      "name": "get_room_boundaries",
+      "wave": "M7",
+      "toolset": "rooms",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_room_boundaries",
+      "origin": [
+        "rvt-mcp:revit_get_room_boundaries",
+        "rvt-mcp:revit_get_room_openings"
+      ],
+      "description": "Boundary segments of rooms in mm with the bounding elements, optionally the doors and windows in them."
+    },
+    {
+      "name": "get_room_finishes",
+      "wave": "M7",
+      "toolset": "rooms",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_room_finishes",
+      "origin": [
+        "rvt-mcp:revit_compute_room_finishes"
+      ],
+      "description": "Finish materials and areas of the walls, floor and ceiling bounding each room."
+    },
+    {
+      "name": "list_areas",
+      "wave": "M7",
+      "toolset": "rooms",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_areas",
+      "origin": [
+        "rvt-mcp:revit_list_areas"
+      ],
+      "description": "Areas by scheme and level with number, name and area."
+    },
+    {
+      "name": "list_rooms",
+      "wave": "M7",
+      "toolset": "rooms",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_rooms",
+      "origin": [
+        "rvt-mcp:revit_list_rooms",
+        "rvt-mcp:revit_export_room_data"
+      ],
+      "description": "Rooms (or MEP spaces) with number, name, level, phase, area, status placed/unplaced/not enclosed/redundant."
+    },
+    {
+      "name": "create_area",
+      "wave": "M7",
+      "toolset": "rooms",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_area",
+      "origin": [
+        "rvt-mcp:revit_create_area"
+      ],
+      "description": "Place an area in an area plan."
+    },
+    {
+      "name": "create_room",
+      "wave": "M7",
+      "toolset": "rooms",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_room",
+      "origin": [
+        "rvt-mcp:revit_create_room",
+        "rvt-mcp:revit_auto_create_rooms_from_walls",
+        "rvt-mcp:revit_create_space"
+      ],
+      "description": "Place a room or space at a point, or one in every enclosed circuit of a level."
+    },
+    {
+      "name": "create_room_separator",
+      "wave": "M7",
+      "toolset": "rooms",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_room_separator",
+      "origin": [
+        "rvt-mcp:revit_create_room_separator"
+      ],
+      "description": "Draw room, space or area boundary lines."
+    },
+    {
+      "name": "find_empty_tags",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:find_empty_tags",
+      "origin": [
+        "rvt-mcp:revit_wipe_empty_tags"
+      ],
+      "description": "Tags whose text is empty, by view and category, for the user to decide what to delete."
+    },
+    {
+      "name": "find_undimensioned_elements",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:find_undimensioned_elements",
+      "origin": [
+        "rvt-mcp:revit_find_undimensioned_elements"
+      ],
+      "description": "Elements of a category visible in a view that no dimension references."
+    },
+    {
+      "name": "list_keynotes",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_keynotes",
+      "origin": [
+        "rvt-mcp:revit_list_keynotes"
+      ],
+      "description": "Keynotes of the attached keynote file, by prefix or text."
+    },
+    {
+      "name": "create_detail_lines",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_detail_lines",
+      "origin": [
+        "rvt-mcp:revit_create_detail_line"
+      ],
+      "description": "Draw detail lines or an arc in a view with a line style."
+    },
+    {
+      "name": "create_dimension",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_dimension",
+      "origin": [
+        "rvt-mcp:revit_create_dimensions"
+      ],
+      "description": "Create an aligned, linear, angular or radial dimension between element references in a view."
+    },
+    {
+      "name": "create_filled_region",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_filled_region",
+      "origin": [
+        "rvt-mcp:revit_create_filled_region"
+      ],
+      "description": "Create a filled region from closed loops in a view."
+    },
+    {
+      "name": "create_text_note",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_text_note",
+      "origin": [
+        "rvt-mcp:revit_create_text_note"
+      ],
+      "description": "Place a text note in a view."
+    },
+    {
+      "name": "set_element_keynote",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_element_keynote",
+      "origin": [
+        "rvt-mcp:revit_apply_keynote_to_element"
+      ],
+      "description": "Set or clear the element, type or material keynote of elements."
+    },
+    {
+      "name": "tag_elements",
+      "wave": "M7",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:tag_elements",
+      "origin": [
+        "rvt-mcp:revit_tag_elements",
+        "rvt-mcp:revit_tag_all_by_category",
+        "rvt-mcp:revit_tag_all_walls",
+        "rvt-mcp:revit_tag_all_rooms",
+        "rvt-mcp:revit_tag_all_areas",
+        "rvt-mcp:revit_tag_structural_framing"
+      ],
+      "description": "Tag elements, or every element of a category, in a view."
+    },
+    {
+      "name": "cast_ray",
+      "wave": "M7",
+      "toolset": "geometry",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:cast_ray",
+      "origin": [
+        "rvt-mcp:revit_raycast_from_point"
+      ],
+      "description": "Nearest elements hit by a ray from a point in a 3D view."
+    },
+    {
+      "name": "find_clashes",
+      "wave": "M7",
+      "toolset": "geometry",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:find_clashes",
+      "origin": [
+        "rvt-mcp:revit_clash_detection"
+      ],
+      "description": "Intersections between two categories, with a time budget and a coverage flag."
+    },
+    {
+      "name": "find_elements_in_volume",
+      "wave": "M7",
+      "toolset": "geometry",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:find_elements_in_volume",
+      "origin": [
+        "rvt-mcp:revit_find_elements_in_volume"
+      ],
+      "description": "Elements inside or intersecting a box or a room's bounding box."
+    },
+    {
+      "name": "find_overlapping_elements",
+      "wave": "M7",
+      "toolset": "geometry",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:find_overlapping_elements",
+      "origin": [
+        "rvt-mcp:revit_find_overlapping_elements"
+      ],
+      "description": "Elements of one category whose boxes or solids overlap."
+    },
+    {
+      "name": "get_element_geometry",
+      "wave": "M7",
+      "toolset": "geometry",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_element_geometry",
+      "origin": [
+        "rvt-mcp:revit_get_element_geometry",
+        "rvt-mcp:revit_get_element_bounding_box",
+        "rvt-mcp:revit_get_element_centroid",
+        "rvt-mcp:revit_compute_element_area",
+        "rvt-mcp:revit_compute_element_volume",
+        "rvt-mcp:revit_analyze_geometry_complexity"
+      ],
+      "description": "Bounding box, centroid, face area, solid volume, solids, sample vertices or complexity of elements, in mm, m2, m3."
+    },
+    {
+      "name": "measure_distance",
+      "wave": "M7",
+      "toolset": "geometry",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:measure_distance",
+      "origin": [
+        "rvt-mcp:revit_measure_distance_between_elements"
+      ],
+      "description": "Shortest distance in mm between two elements or points, by geometry, bounding boxes or location."
+    },
+    {
+      "name": "get_model_statistics",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_model_statistics",
+      "origin": [
+        "rvt-mcp:revit_analyze_model_statistics"
+      ],
+      "description": "Element counts by category and type, with views, sheets, schedules, families and warnings totals."
+    },
+    {
+      "name": "get_project_coordinates",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_project_coordinates",
+      "origin": [
+        "rvt-mcp:revit_get_project_coordinate_system",
+        "rvt-mcp:revit_get_link_coordinate_system"
+      ],
+      "description": "Internal origin, project base point, survey point, named locations, and the transforms of a link."
+    },
+    {
+      "name": "get_selection",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_selection",
+      "origin": [
+        "rvt-mcp:revit_get_selected_elements"
+      ],
+      "description": "The elements currently selected in Revit."
+    },
+    {
+      "name": "list_assemblies",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_assemblies",
+      "origin": [
+        "rvt-mcp:revit_list_assemblies",
+        "rvt-mcp:revit_get_assembly_members"
+      ],
+      "description": "Assembly instances with type, naming category and members."
+    },
+    {
+      "name": "list_groups",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_groups",
+      "origin": [
+        "rvt-mcp:revit_list_groups",
+        "rvt-mcp:revit_get_group_members"
+      ],
+      "description": "Model, detail and attached groups with type, owner view and members."
+    },
+    {
+      "name": "list_phases",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_phases",
+      "origin": [
+        "rvt-mcp:revit_list_phases"
+      ],
+      "description": "Project phases in order and phase filters."
+    },
+    {
+      "name": "list_revisions",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_revisions",
+      "origin": [
+        "rvt-mcp:revit_list_revisions"
+      ],
+      "description": "Revisions with sequence, description, date and the sheets they are on."
+    },
+    {
+      "name": "list_selection_sets",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_selection_sets",
+      "origin": [
+        "rvt-mcp:revit_list_saved_selections",
+        "rvt-mcp:revit_load_selection"
+      ],
+      "description": "Saved selections with their element ids."
+    },
+    {
+      "name": "list_worksets",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_worksets",
+      "origin": [
+        "rvt-mcp:revit_list_worksets"
+      ],
+      "description": "Worksets of a workshared document with owner, open state, visibility and the active one."
+    },
+    {
+      "name": "create_revision",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_revision",
+      "origin": [
+        "rvt-mcp:revit_create_revision"
+      ],
+      "description": "Create a revision."
+    },
+    {
+      "name": "save_selection_set",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:save_selection_set",
+      "origin": [
+        "rvt-mcp:revit_save_selection"
+      ],
+      "description": "Save the current or a given selection under a name."
+    },
+    {
+      "name": "set_project_base_point",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_project_base_point",
+      "origin": [
+        "rvt-mcp:revit_set_project_base_point"
+      ],
+      "description": "Set the coordinates of the project base point or survey point."
+    },
+    {
+      "name": "set_project_info",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_project_info",
+      "origin": [
+        "rvt-mcp:revit_set_project_info"
+      ],
+      "description": "Set Project Information fields and parameters."
+    },
+    {
+      "name": "set_sheet_revisions",
+      "wave": "M7",
+      "toolset": "organisation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_sheet_revisions",
+      "origin": [
+        "rvt-mcp:revit_assign_revision_to_sheet"
+      ],
+      "description": "Assign or remove revisions on sheets."
+    },
+    {
+      "name": "analyze_view_names",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:analyze_view_names",
+      "origin": [
+        "rvt-mcp:revit_analyze_view_naming_patterns",
+        "rvt-mcp:revit_suggest_view_name_corrections"
+      ],
+      "description": "Dominant naming pattern of views, sheets, levels or grids, the outliers and suggested names."
+    },
+    {
+      "name": "get_sheet_layout",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_sheet_layout",
+      "origin": [
+        "rvt-mcp:revit_get_viewport_geometry",
+        "rvt-mcp:revit_analyze_sheet_layout"
+      ],
+      "description": "Title block, viewports, schedules and legends of a sheet with positions in sheet mm."
+    },
+    {
+      "name": "list_export_setups",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_export_setups",
+      "origin": [
+        "rvt-mcp:revit_get_print_settings",
+        "rvt-mcp:revit_list_export_settings"
+      ],
+      "description": "Print settings, view/sheet sets and DWG, DGN, DWF export setups."
+    },
+    {
+      "name": "arrange_viewports",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:arrange_viewports",
+      "origin": [
+        "rvt-mcp:revit_align_viewports"
+      ],
+      "description": "Move or align viewports on a sheet."
+    },
+    {
+      "name": "create_callout",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_callout",
+      "origin": [
+        "rvt-mcp:revit_create_callout_view"
+      ],
+      "description": "Create a callout of a view."
+    },
+    {
+      "name": "create_sheet_set",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_sheet_set",
+      "origin": [
+        "rvt-mcp:revit_create_view_sheet_set"
+      ],
+      "description": "Create a named view/sheet set for printing and exports."
+    },
+    {
+      "name": "create_view",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_view",
+      "origin": [
+        "rvt-mcp:revit_create_view"
+      ],
+      "description": "Create a plan, section, elevation, drafting or 3D view."
+    },
+    {
+      "name": "duplicate_sheet",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:duplicate_sheet",
+      "origin": [
+        "rvt-mcp:revit_duplicate_sheet"
+      ],
+      "description": "Duplicate a sheet with its layout and parameters."
+    },
+    {
+      "name": "set_view_properties",
+      "wave": "M7",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_view_properties",
+      "origin": [
+        "rvt-mcp:revit_set_view_scale",
+        "rvt-mcp:revit_set_view_crop",
+        "rvt-mcp:revit_set_view_phase"
+      ],
+      "description": "Set scale, crop, phase, detail level, discipline, display style or name of views."
+    },
+    {
+      "name": "get_material_quantities",
+      "wave": "M7",
+      "toolset": "materials",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_material_quantities",
+      "origin": [
+        "rvt-mcp:revit_get_material_quantities",
+        "rvt-mcp:revit_get_material_takeoff"
+      ],
+      "description": "Material areas and volumes by material, category or element."
+    },
+    {
+      "name": "set_material_assets",
+      "wave": "M7",
+      "toolset": "materials",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_material_assets",
+      "origin": [
+        "rvt-mcp:revit_set_material_thermal_asset",
+        "rvt-mcp:revit_set_material_structural_asset"
+      ],
+      "description": "Set or create the thermal and structural assets of a material."
+    },
+    {
+      "name": "set_material_properties",
+      "wave": "M7",
+      "toolset": "materials",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_material_properties",
+      "origin": [
+        "rvt-mcp:revit_set_material_identity",
+        "rvt-mcp:revit_set_material_appearance"
+      ],
+      "description": "Set identity, colour, transparency and patterns of a material."
+    },
+    {
+      "name": "audit_families",
+      "wave": "M7",
+      "toolset": "elements",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:audit_families",
+      "origin": [
+        "rvt-mcp:revit_audit_families"
+      ],
+      "description": "Family audit: unused, in-place, duplicates, oversized, nested, shared, naming, with a time budget."
+    },
+    {
+      "name": "get_element_relationships",
+      "wave": "M7",
+      "toolset": "elements",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_element_relationships",
+      "origin": [
+        "rvt-mcp:revit_get_element_relationships"
+      ],
+      "description": "Host, hosted, group, assembly, owner view, joins, tags, dimensions, schedules and dependents of elements."
+    },
+    {
+      "name": "export_elements_csv",
+      "wave": "M7",
+      "toolset": "elements",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "server.export_elements_csv",
+      "origin": [
+        "rvt-mcp:revit_export_elements_data"
+      ],
+      "description": "Export the parameters of a category's elements to a CSV or JSON file in a folder the user chose. Reads the model only."
+    },
+    {
+      "name": "export_shared_parameters",
+      "wave": "M7",
+      "toolset": "elements",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "server.export_shared_parameters",
+      "origin": [
+        "rvt-mcp:revit_export_shared_parameter_file"
+      ],
+      "description": "Write the shared parameters bound in the model to a shared parameter file (.txt, Revit's format) in a folder the user chose. Reads the model only."
+    },
+    {
+      "name": "import_cad",
+      "wave": "M7",
+      "toolset": "exports",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:import_cad",
+      "origin": [
+        "rvt-mcp:revit_import_cad_to_view"
+      ],
+      "description": "Link or import a DWG or DXF file into a view, from a path the user gave."
+    },
+    {
+      "name": "export_views",
+      "wave": "M7",
+      "toolset": "exports",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:export.views",
+      "origin": [
+        "rvt-mcp:revit_export_dgn",
+        "rvt-mcp:revit_export_dwf",
+        "rvt-mcp:revit_export_fbx"
+      ],
+      "description": "Export views or sheets to DWF, DWFx, DGN or FBX in a folder the user chose. The model does not change."
+    },
+    {
+      "name": "list_links",
+      "wave": "M7",
+      "toolset": "links",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_links",
+      "origin": [
+        "rvt-mcp:revit_list_linked_models",
+        "rvt-mcp:revit_list_linked_cad"
+      ],
+      "description": "Revit and CAD links and imports with instances, state, path and position."
+    },
+    {
+      "name": "acquire_shared_coordinates",
+      "wave": "M7",
+      "toolset": "links",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acquire_shared_coordinates",
+      "origin": [
+        "rvt-mcp:revit_acquire_coordinates_from_link"
+      ],
+      "description": "Take the shared coordinates of a Revit or CAD link into the host model."
+    },
+    {
+      "name": "link_model",
+      "wave": "M7",
+      "toolset": "links",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:link.create",
+      "origin": [
+        "rvt-mcp:revit_link_revit_model"
+      ],
+      "description": "Link a Revit model (.rvt) from a path the user gave. Runs outside the transaction group; the link can be unloaded with unload_link."
+    },
+    {
+      "name": "reload_link",
+      "wave": "M7",
+      "toolset": "links",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:link.reload",
+      "origin": [
+        "rvt-mcp:revit_reload_link"
+      ],
+      "description": "Reload a Revit link, from its path or another file. Runs outside the transaction group: Revit cannot undo it, so Heimdall asks first."
+    },
+    {
+      "name": "unload_link",
+      "wave": "M7",
+      "toolset": "links",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:link.unload",
+      "origin": [
+        "rvt-mcp:revit_unload_link"
+      ],
+      "description": "Unload a Revit link for every user. Revit cannot undo it: Heimdall asks first."
+    },
+    {
+      "name": "get_structural_joins",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_structural_joins",
+      "origin": [
+        "rvt-mcp:revit_analyze_structural_connections"
+      ],
+      "description": "Framing and columns with what each end is joined to, or nothing."
+    },
+    {
+      "name": "list_rebar",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_rebar",
+      "origin": [
+        "rvt-mcp:revit_list_rebar"
+      ],
+      "description": "Rebar instances with bar type, diameter, quantity, layout and host."
+    },
+    {
+      "name": "list_structural_loads",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_structural_loads",
+      "origin": [
+        "rvt-mcp:revit_get_structural_loads"
+      ],
+      "description": "Point, line and area loads with force and moment components."
+    },
+    {
+      "name": "create_beam",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_beam",
+      "origin": [
+        "rvt-mcp:revit_create_structural_beam"
+      ],
+      "description": "Create a beam, brace or girder between two points."
+    },
+    {
+      "name": "create_column",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_column",
+      "origin": [
+        "rvt-mcp:revit_create_structural_column"
+      ],
+      "description": "Place a structural or architectural column between levels."
+    },
+    {
+      "name": "create_foundation",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_foundation",
+      "origin": [
+        "rvt-mcp:revit_create_foundation_isolated",
+        "rvt-mcp:revit_create_foundation_wall"
+      ],
+      "description": "Create an isolated footing, a wall foundation or a foundation slab."
+    },
+    {
+      "name": "create_rebar",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_rebar",
+      "origin": [
+        "rvt-mcp:revit_create_rebar_set",
+        "rvt-mcp:revit_create_rebar_stirrup"
+      ],
+      "description": "Create a straight bar, a stirrup or a shaped rebar set in a concrete host."
+    },
+    {
+      "name": "set_structural_load",
+      "wave": "M7",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_structural_load",
+      "origin": [
+        "rvt-mcp:revit_set_structural_load"
+      ],
+      "description": "Update the force, moment or case of a structural load."
+    },
+    {
+      "name": "find_mep_disconnects",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:find_mep_disconnects",
+      "origin": [
+        "rvt-mcp:revit_find_mep_disconnects"
+      ],
+      "description": "MEP elements with open end connectors."
+    },
+    {
+      "name": "get_mep_connectors",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_mep_connectors",
+      "origin": [
+        "rvt-mcp:revit_get_mep_element_connectors"
+      ],
+      "description": "Connectors of MEP elements: domain, shape, size, position, direction, state and what they connect to."
+    },
+    {
+      "name": "get_panel_schedule",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_panel_schedule",
+      "origin": [
+        "rvt-mcp:revit_get_panel_schedule"
+      ],
+      "description": "An electrical panel and its circuits."
+    },
+    {
+      "name": "list_mep_systems",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_mep_systems",
+      "origin": [
+        "rvt-mcp:revit_list_mep_systems",
+        "rvt-mcp:revit_get_system_inventory",
+        "rvt-mcp:revit_detect_system_elements",
+        "rvt-mcp:revit_analyze_mep_network"
+      ],
+      "description": "MEP systems by domain with members, terminals, base equipment and open connectors."
+    },
+    {
+      "name": "connect_mep_elements",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:connect_mep_elements",
+      "origin": [
+        "rvt-mcp:revit_connect_mep_elements"
+      ],
+      "description": "Connect two MEP connectors of the same domain."
+    },
+    {
+      "name": "create_mep_fitting",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_mep_fitting",
+      "origin": [
+        "rvt-mcp:revit_create_mep_fitting"
+      ],
+      "description": "Insert an elbow, tee, union, cross or transition at connectors."
+    },
+    {
+      "name": "create_mep_segment",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_mep_segment",
+      "origin": [
+        "rvt-mcp:revit_create_duct",
+        "rvt-mcp:revit_create_pipe",
+        "rvt-mcp:revit_create_cable_tray",
+        "rvt-mcp:revit_create_conduit"
+      ],
+      "description": "Create a duct, pipe, cable tray or conduit between two points or from an open connector."
+    },
+    {
+      "name": "set_mep_system",
+      "wave": "M7",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_mep_system",
+      "origin": [
+        "rvt-mcp:revit_set_system_classification"
+      ],
+      "description": "Add MEP elements to a system or set their classification."
+    },
+    {
+      "name": "list_recent_documents",
+      "wave": "M7",
+      "toolset": "documents",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "server.list_recent_documents",
+      "origin": [
+        "rvt-mcp:revit_list_recent_models"
+      ],
+      "description": "Files in Revit's recent list; read on this machine, nothing is opened."
     }
   ],
   "prompts": [
@@ -1884,6 +3474,69 @@
         "rvt-mcp:revit_getting_started"
       ],
       "description": "What RIFT can do in this Revit session, which tools are automatic and which ask, and how to choose the working mode (Heimdall or Loki)."
+    },
+    {
+      "name": "clash_review",
+      "wave": "M7",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_workflow_clash_review"
+      ],
+      "description": "Find clashes between two categories, agree the scope, then make a review view, colour the hits and save the selection."
+    },
+    {
+      "name": "data_roundtrip",
+      "wave": "M7",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_workflow_data_roundtrip"
+      ],
+      "description": "Export a category's parameters to a file, let the user edit it, then write the changed values back in batches with dry runs."
+    },
+    {
+      "name": "naming_normalization",
+      "wave": "M7",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_workflow_naming_normalization"
+      ],
+      "description": "Analyse view, sheet, level and grid names, agree the corrections, rename and record why."
+    },
+    {
+      "name": "room_documentation",
+      "wave": "M7",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_workflow_room_documentation"
+      ],
+      "description": "Document rooms: rooms placed and tagged, callouts or plans per room, a finish schedule, sheets."
+    },
+    {
+      "name": "sheet_set",
+      "wave": "M7",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_workflow_sheet_set"
+      ],
+      "description": "Create a coordinated set of sheets, place views and schedules, fill title blocks, assign revisions, in one batch."
+    },
+    {
+      "name": "takeoff_report",
+      "wave": "M7",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_workflow_takeoff_report"
+      ],
+      "description": "Quantities by material and category, as a schedule or a file."
+    },
+    {
+      "name": "view_cleanup",
+      "wave": "M7",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_workflow_view_cleanup"
+      ],
+      "description": "Find unused views, empty schedules and naming outliers; delete only what the user agreed to."
     }
   ],
   "resources": [
@@ -1900,8 +3553,28 @@
   ],
   "excluded": [
     {
-      "origin": "pyrevit:place_family",
-      "reason": "element creation, excluded by ADR-027 §4; possible with run_modify"
+      "origin": "rvt-mcp:revit_analyze_usage_patterns",
+      "reason": "telemetry of rvt-mcp's own tool use, not model data; get_change_records and export_logs"
+    },
+    {
+      "origin": "rvt-mcp:revit_detect_firm_profile",
+      "reason": "rvt-mcp's own profile store; the naming rule comes from the user (analyze_view_names pattern)"
+    },
+    {
+      "origin": "rvt-mcp:revit_export_gbxml",
+      "reason": "needs an energy analytical model; export from Revit, or run_modify in Loki"
+    },
+    {
+      "origin": "rvt-mcp:revit_project_point_onto_face",
+      "reason": "no typed face reference; cast_ray, or Face.Project in run_query"
+    },
+    {
+      "origin": "rvt-mcp:revit_publish_coordinates_to_link",
+      "reason": "writes the linked file on disk outside any undo; acquire_shared_coordinates from the host instead"
+    },
+    {
+      "origin": "rvt-mcp:revit_resolve_history_identity",
+      "reason": "RIFT's history is keyed by document path (ADR-031 §6)"
     },
     {
       "origin": "rvt-mcp:revit_show_message",
@@ -1909,7 +3582,7 @@
     },
     {
       "origin": "rvt-mcp:revit_stairs",
-      "reason": "prompt for creating stairs: element creation, excluded by ADR-027 §4"
+      "reason": "prompt for creating stairs: parametric stairs are out of the typed API (ADR-042); possible with run_modify"
     }
   ]
 }

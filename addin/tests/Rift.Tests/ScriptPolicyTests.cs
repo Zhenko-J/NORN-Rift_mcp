@@ -88,6 +88,22 @@ public sealed class ScriptPolicyTests : IDisposable
         Assert.Contains(what, c.Message, StringComparison.Ordinal);
     }
 
+    // ── ADR-042 §7: members whose effect Revit's undo does not restore ────────────────────────────
+
+    [Theory]
+    [InlineData("doc.PublishCoordinates(x)\n", "PublishCoordinates")]
+    [InlineData("link_type.Reload()\n", "Reload")]
+    [InlineData("link_type.Unload(None)\n", "Unload")]
+    [InlineData("WorksharingUtils.RelinquishOwnership(doc, a, b)\n", "RelinquishOwnership")]
+    public void Members_outside_undo_are_refused_to_assistant_scripts_even_in_a_modify_run(string code, string what)
+    {
+        CompileResult c = _engine.Compile(code, "<test>", ScriptTrust.Agent, RunPurpose.Modify);
+        Assert.False(c.Ok);
+        Assert.Equal("PolicyError", c.ErrorType);
+        Assert.Contains(what, c.Message, StringComparison.Ordinal);
+        Assert.Contains("ADR-042", ScriptPolicy.Reason(what, ScriptPolicy.Default), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_document_member_built_at_run_time_follows_the_purpose()
     {

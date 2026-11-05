@@ -27,6 +27,7 @@ from .run_query import (
     expected_document,
     readable,
 )
+from .typed import check_read_path
 
 REQUIRED = inspect.Parameter.empty
 Refs = list[int | str]
@@ -34,6 +35,19 @@ Refs = list[int | str]
 _FOLDER = ("folder", str, REQUIRED, "absolute folder the user chose (created when missing)")
 _NAME = ("name", str | None, None, "file name without extension (default: the view or document)")
 _OVERWRITE = ("overwrite", bool, False, "replace files of that name already in the folder")
+
+#: ADR-042 §4: the link operations, which name the document they change.
+LINK_TOOLS = frozenset({"link_model", "reload_link", "unload_link"})
+
+_SHEETS = [
+    ("sheet_set", str | None, None, "export the views and sheets of this view/sheet set"),
+    (
+        "number_like",
+        str | None,
+        None,
+        "export the sheets whose number matches this pattern (* and ?), e.g. 'A1*'",
+    ),
+]
 
 #: MCP tool → (add-in operation, [(argument, type, default or REQUIRED, description)], timeout)
 OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
@@ -44,6 +58,7 @@ OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
             ("views", Refs | None, None, "view or sheet ids or names (default: the active view)"),
             _NAME,
             ("combine", bool, True, "one PDF for all the views"),
+            *_SHEETS,
             _OVERWRITE,
         ],
         600,
@@ -55,6 +70,7 @@ OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
             ("views", Refs | None, None, "view or sheet ids or names (default: the active view)"),
             _NAME,
             ("setup", str | None, None, "name of a DWG export setup of the document"),
+            *_SHEETS,
             _OVERWRITE,
         ],
         600,
@@ -90,6 +106,54 @@ OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
             ("pixel_size", int, 2000, "width in pixels, 256-8192"),
             _OVERWRITE,
         ],
+        600,
+    ),
+    # ADR-042: DWF, DWFx, DGN and FBX through the same exporter operation as PDF and DWG.
+    "export_views": (
+        "export.views",
+        [
+            ("format", Literal["dwf", "dwfx", "dgn", "fbx"], REQUIRED, "exporter"),
+            (
+                "views",
+                Refs | None,
+                None,
+                "view or sheet ids or names (default: the active view; fbx: one 3D view)",
+            ),
+            _FOLDER,
+            _NAME,
+            ("setup", str | None, None, "dgn: name of a DGN export setup of the document"),
+            _OVERWRITE,
+        ],
+        900,
+    ),
+    # ADR-042 §4: links are operations outside the transaction group; Revit cannot undo them.
+    "link_model": (
+        "link.create",
+        [
+            ("path", str, REQUIRED, "absolute path of the .rvt to link, given by the user"),
+            (
+                "placement",
+                Literal["origin", "shared", "center", "base_point"],
+                "origin",
+                "positioning: internal origins, shared coordinates, centres, or project base "
+                "points",
+            ),
+            ("reference_type", Literal["overlay", "attachment"], "overlay", "reference type"),
+            ("path_type", Literal["absolute", "relative"], "relative", "how the path is stored"),
+        ],
+        3600,
+    ),
+    "reload_link": (
+        "link.reload",
+        [
+            ("link", int | str, REQUIRED, "Revit link type or instance id or name"),
+            ("from_path", str | None, None, "reload from this .rvt instead of the link's path"),
+        ],
+        3600,
+    ),
+    "unload_link": (
+        "link.unload",
+        [("link", int | str, REQUIRED, "Revit link type or instance id or name")],
         600,
     ),
     "open_document": (
@@ -195,6 +259,16 @@ async def call_op(client: Caller, tool: str, kwargs: dict[str, Any]) -> dict[str
                 "run_baked_tool may change the model: pass expected_document (the document's "
                 "path or title)",
             )
+    if op.startswith("link."):
+        # ADR-042 §4: a link changes the model outside any undo; the document is named.
+        if not (document or "").strip():
+            raise RiftError(
+                "EXPECTED_DOCUMENT_REQUIRED",
+                f"{tool} changes the model: pass expected_document (the document's path or title)",
+            )
+        for key in ("path", "from_path"):
+            if inputs.get(key) is not None:
+                inputs[key] = check_read_path(inputs[key], (".rvt",))
     folder = inputs.get("folder")
     if folder is not None and not Path(folder).is_absolute():
         raise RiftError("BAD_REQUEST", "folder must be an absolute folder path")
@@ -226,7 +300,18 @@ def signature(tool: str) -> inspect.Signature:
         )
         for name, kind, default, description in args
     ]
-    if tool.startswith("export_") or tool == "run_baked_tool":
+    if tool in LINK_TOOLS:
+        params.append(
+            inspect.Parameter(
+                "expected_document",
+                inspect.Parameter.KEYWORD_ONLY,
+                default=inspect.Parameter.empty,
+                annotation=Annotated[
+                    str, Field(description="path or title of the document to change")
+                ],
+            )
+        )
+    elif tool.startswith("export_") or tool == "run_baked_tool":
         params.append(
             inspect.Parameter(
                 "expected_document",

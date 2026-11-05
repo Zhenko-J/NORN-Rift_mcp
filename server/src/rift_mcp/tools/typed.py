@@ -24,6 +24,7 @@ from pydantic import Field
 from ..discovery import data_root
 from ..errors import RiftError
 from .run_query import JOB_MARGIN_S, MAX_TIMEOUT_S, PIPE_WAIT_S, Caller, expected_document
+from .typed_m7 import M7_ARGS
 
 REQUIRED = inspect.Parameter.empty
 
@@ -125,7 +126,19 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("element_ids", Ids | None, None, "elements to clear (default: every element of the view)"),
     ],
     # parameters
-    "list_shared_parameters": [],
+    "list_shared_parameters": [
+        (
+            "source",
+            Literal["model", "file"],
+            "model",
+            "model: shared parameters bound in the model; file: the definitions of the shared "
+            "parameter file Revit is set to",
+        ),
+        ("group", str | None, None, "file: only this group"),
+        ("contains", str | None, None, "name filter"),
+        ("limit", int, 500, "maximum parameters returned"),
+        ("offset", int, 0, "rows to skip before the first one returned (pagination)"),
+    ],
     "list_project_parameters": [],
     "list_category_parameters": [("category", str, REQUIRED, "category name or OST_ name")],
     "create_shared_parameter": [
@@ -169,6 +182,8 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     "get_schedule_data": [
         ("schedule", Ref, REQUIRED, "schedule id or name"),
         ("limit", int, 500, "maximum rows returned"),
+        ("offset", int, 0, "rows to skip before the first one returned (pagination)"),
+        ("element_ids", bool, False, "also the element ids behind each body row"),
     ],
     "get_schedule_definition": [("schedule", Ref, REQUIRED, "schedule id or name")],
     "create_schedule": [
@@ -224,6 +239,7 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("number", str, REQUIRED, "sheet number"),
         ("name", str, REQUIRED, "sheet name"),
         ("titleblock", Ref | None, None, "title block type id or name (default: the most used)"),
+        ("placeholder", bool, False, "a placeholder sheet (no title block, listed in sheet lists)"),
     ],
     "place_view_on_sheet": [
         ("view", Ref, REQUIRED, "view or schedule id or name"),
@@ -251,11 +267,22 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     ],
     # families
     "list_loaded_families": [("category", str | None, None, "category name")],
-    "list_family_types": [("family", Ref, REQUIRED, "family id or name")],
+    "list_family_types": [
+        ("family", Ref | None, None, "family id or name (or use category)"),
+        (
+            "category",
+            str | None,
+            None,
+            "every loadable type of this category, grouped by family (when no family is given)",
+        ),
+        ("limit", int, 500, "maximum types returned"),
+        ("offset", int, 0, "rows to skip before the first one returned (pagination)"),
+    ],
     "get_family_instances": [
         ("family", Ref, REQUIRED, "family id or name"),
         ("type", Ref | None, None, "one type of the family"),
         ("limit", int, 500, "maximum instances returned"),
+        ("offset", int, 0, "rows to skip before the first one returned (pagination)"),
     ],
     "duplicate_family_type": [
         ("type", Ref, REQUIRED, "type id or name (family or system type)"),
@@ -429,11 +456,20 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "less, has_value, has_no_value; numbers in mm for lengths",
         ),
         ("limit", int, 500, "maximum elements returned"),
+        ("offset", int, 0, "rows to skip before the first one returned (pagination)"),
+        (
+            "link",
+            Ref | None,
+            None,
+            "search the document of this Revit link (instance or type id or name); ids returned "
+            "are the link's, tagged with link_instance",
+        ),
     ],
     "get_view_elements": [
         ("view", Ref | None, None, "view id or name (default: active view)"),
         ("category", str | None, None, "only this category"),
         ("limit", int, 200, "maximum elements returned"),
+        ("offset", int, 0, "rows to skip before the first one returned (pagination)"),
     ],
     "set_element_parameters": [
         (
@@ -441,7 +477,8 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             list[dict[str, Any]],
             REQUIRED,
             "[{id, parameter, value}]: text as is, numbers in mm for lengths, '12 mm' strings, "
-            "element ids, true/false",
+            "element ids, true/false; parameter may be 'GUID:<guid>'; {sheet, parameter, value} "
+            "sets the title block of a sheet (instance, then type)",
         ),
     ],
     "set_type_parameters": [
@@ -454,6 +491,7 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("category", str, REQUIRED, "category name"),
         ("view", Ref | None, None, "view id or name (default: active view)"),
         ("limit", int, 500, "maximum elements returned"),
+        ("offset", int, 0, "rows to skip before the first one returned (pagination)"),
     ],
     "audit_model": [],
     "purge_unused": [
@@ -468,7 +506,22 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             REQUIRED,
             "elements, types, templates, filters or materials to change",
         ),
-        ("limit", int, 100, "sample size per relationship group"),
+        ("limit", int | None, None, "former name of max_per_group"),
+        ("max_per_group", int, 100, "sample ids kept per group; counts stay exact unless stopped"),
+        (
+            "groups",
+            list[str] | None,
+            None,
+            "only these groups: instances_of_type, views_using_template, views_using_filter, "
+            "sheets, elements_using_material, hosted, dependents, joined, grouped, tagged_by, "
+            "dimensioned_by, scheduled_in (default: all)",
+        ),
+        (
+            "budget_s",
+            int,
+            20,
+            "stop after this many seconds and say what was not checked (under timeout_s - 5)",
+        ),
     ],
     "batch": [
         (
@@ -479,6 +532,9 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ),
     ],
 }
+
+#: M7 (ADR-042): everything a user does in Revit, arguments in their own module.
+ARGS.update(M7_ARGS)
 
 WRITE_ARGS: list[tuple[str, Any, Any, str]] = [
     ("expected_document", str, REQUIRED, "path or title of the document to change"),
@@ -580,12 +636,60 @@ def family_writes(name: str, inputs: dict[str, Any]) -> list[str]:
     return writes
 
 
+#: ADR-042 §2: a page is at most this many rows.
+MAX_LIMIT = 5000
+#: Margin a budgeted read keeps under its timeout, to return what it checked.
+BUDGET_MARGIN_S = 5
+#: ADR-042 §4: files Revit reads for a typed write, by tool: argument and allowed extensions.
+READ_PATHS: dict[str, tuple[str, tuple[str, ...]]] = {"import_cad": ("path", (".dwg", ".dxf"))}
+
+
+def check_bounds(name: str, inputs: dict[str, Any], timeout_s: int) -> None:
+    """Pagination and budgets are refused before anything is sent when out of range; the cap on
+    limit applies to the M7 tools (older tools keep theirs, read by the server's own exports)."""
+    offset = inputs.get("offset")
+    if offset is not None and int(offset) < 0:
+        raise RiftError("BAD_REQUEST", "offset must be 0 or more")
+    limit = inputs.get("limit")
+    if limit is not None and name in M7_ARGS and not 1 <= int(limit) <= MAX_LIMIT:
+        raise RiftError("BAD_REQUEST", f"limit must be between 1 and {MAX_LIMIT}")
+    budget = inputs.get("budget_s")
+    if budget is not None and not 0 < float(budget) < timeout_s - BUDGET_MARGIN_S:
+        raise RiftError(
+            "BAD_REQUEST",
+            f"budget_s must be positive and under timeout_s - {BUDGET_MARGIN_S} "
+            f"({timeout_s - BUDGET_MARGIN_S} s here): raise timeout_s or lower budget_s",
+        )
+
+
+def check_read_path(path: Any, extensions: tuple[str, ...]) -> str:
+    """A file Revit will read on the assistant's request (ADR-042 §4): absolute, local or UNC,
+    no device prefix, no URL, no '..', an allowed extension, and present on this machine."""
+    from pathlib import Path
+
+    p = str(path or "").strip().strip('"')
+    lowered = p.lower()
+    if lowered.startswith(("\\\\?\\", "\\\\.\\")) or "://" in p or lowered.startswith("file:"):
+        raise RiftError("BAD_REQUEST", "the path must be a plain local or network file path")
+    if not _absolute(p) or ".." in p.replace("/", "\\").split("\\"):
+        raise RiftError("BAD_REQUEST", "the path must be absolute, without '..'")
+    if not lowered.endswith(extensions):
+        raise RiftError("BAD_REQUEST", "the file must be " + ", ".join(extensions))
+    if not Path(p).is_file():
+        raise RiftError("BAD_REQUEST", f"no such file: {p}")
+    return p
+
+
 async def call_typed(
     client: Caller, name: str, writes: bool, kwargs: dict[str, Any]
 ) -> dict[str, Any]:
     kwargs = dict(kwargs)
     kwargs.pop("pid", None)
     timeout_s = int(kwargs.pop("timeout_s", 120))
+    check_bounds(name, kwargs, timeout_s)
+    if name in READ_PATHS:
+        key, extensions = READ_PATHS[name]
+        kwargs[key] = check_read_path(kwargs.get(key), extensions)
     document = kwargs.pop("expected_document", None)
     if writes and not (document or "").strip():
         raise RiftError(

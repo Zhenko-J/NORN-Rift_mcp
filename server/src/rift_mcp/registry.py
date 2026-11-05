@@ -21,11 +21,11 @@ from typing import Literal
 
 Risk = Literal["auto", "ask", "never_auto"]
 Status = Literal["implemented", "designed"]
-Wave = Literal["M1", "M2", "M3", "M4", "M6"]
+Wave = Literal["M1", "M2", "M3", "M4", "M6", "M7"]
 
 #: M5 (ribbon and in-Revit UI) added no tool, so it is not a tool wave.
-WAVES: tuple[Wave, ...] = ("M1", "M2", "M3", "M4", "M6")
-CURRENT_WAVE: Wave = "M6"
+WAVES: tuple[Wave, ...] = ("M1", "M2", "M3", "M4", "M6", "M7")
+CURRENT_WAVE: Wave = "M7"
 
 WAVE_TITLES: dict[str, str] = {
     "M1": "read-only end to end",
@@ -33,6 +33,7 @@ WAVE_TITLES: dict[str, str] = {
     "M3": "typed library, wave 1",
     "M4": "free code wave 2 and operations",
     "M6": "RIFT in AutoCAD",
+    "M7": "everything a user does in Revit",
 }
 
 #: Remote operations that only read the model through fixed code (ADR-012). ``risk="auto"`` is
@@ -115,8 +116,8 @@ class ToolSpec:
 
 
 def _shipped(wave: Wave) -> Status:
-    """Typed tools ship with their wave: M3 is implemented (ADR-032), later waves are designed."""
-    return "implemented" if wave == "M3" else "designed"
+    """Typed tools ship with their wave: M3 (ADR-032) and M7 (ADR-042) are implemented."""
+    return "implemented" if wave in ("M3", "M7") else "designed"
 
 
 def _read(name: str, wave: Wave, toolset: str, description: str, *origin: str) -> ToolSpec:
@@ -156,6 +157,30 @@ OVERWRITING_WRITES = frozenset(
         "replace_family_type",
         "set_element_parameters",
         "set_type_parameters",
+        # M7 (ADR-042): positions, joins, visibility, types, phases, worksets, keynotes, named
+        # sets, revisions, project information and base point, view properties, viewports,
+        # material properties and assets, shared coordinates, loads, MEP connections and systems.
+        "transform_elements",
+        "join_elements",
+        "hide_elements",
+        "change_element_type",
+        "set_element_phase",
+        "set_element_workset",
+        "set_element_keynote",
+        "save_selection_set",
+        "set_sheet_revisions",
+        "set_project_info",
+        "set_project_base_point",
+        "set_view_properties",
+        "arrange_viewports",
+        "create_sheet_set",
+        "set_material_properties",
+        "set_material_assets",
+        "acquire_shared_coordinates",
+        "set_structural_load",
+        "connect_mep_elements",
+        "set_mep_system",
+        "create_room",
     }
 )
 
@@ -210,6 +235,31 @@ def _op(name: str, toolset: str, description: str, op: str, *origin: str) -> Too
         f"tool:{op}",
         origin=origin or ("rift",),
         status="implemented",
+    )
+
+
+def _op_m7(
+    name: str,
+    toolset: str,
+    description: str,
+    op: str,
+    *origin: str,
+    risk: Risk = "ask",
+    destructive: bool = False,
+    status: Status = "implemented",
+) -> ToolSpec:
+    """An M7 operation outside the script guards (ADR-042): an add-in operation (exports, links)
+    or a tool the server serves itself (``server.<name>``: files written or read here)."""
+    return ToolSpec(
+        name,
+        "M7",
+        toolset,
+        risk,
+        description,
+        op if op.startswith("server.") else f"tool:{op}",
+        destructive=destructive,
+        origin=origin or ("rift",),
+        status=status,
     )
 
 
@@ -1102,6 +1152,729 @@ TOOLS: tuple[ToolSpec, ...] = (
 )
 
 
+#: M7 (ADR-042): everything a user does in Revit. Generated from the coverage note of the
+#: m7-coverage plan, then kept by hand.
+M7_TOOLS: tuple[ToolSpec, ...] = (
+    _write(
+        "change_element_type",
+        "M7",
+        "model",
+        "Give elements another type of their category.",
+        "rvt-mcp:revit_change_element_type",
+    ),
+    _write(
+        "create_ceiling",
+        "M7",
+        "model",
+        "Create a ceiling from a closed boundary at a height above a level.",
+        "rvt-mcp:revit_create_surface_based_element",
+    ),
+    _write(
+        "create_floor",
+        "M7",
+        "model",
+        "Create a floor from a closed boundary on a level.",
+        "rvt-mcp:revit_create_surface_based_element",
+    ),
+    _write(
+        "create_grid",
+        "M7",
+        "model",
+        "Create a straight or curved grid.",
+        "rvt-mcp:revit_create_grid",
+    ),
+    _write(
+        "create_group",
+        "M7",
+        "model",
+        "Create a model or detail group from elements.",
+        "rvt-mcp:revit_create_group_from_elements",
+    ),
+    _write(
+        "create_level",
+        "M7",
+        "model",
+        "Create a level, with its plans on request.",
+        "rvt-mcp:revit_create_level",
+    ),
+    _write("create_roof", "M7", "model", "Create a footprint roof, flat or with sloped edges."),
+    _write(
+        "create_wall",
+        "M7",
+        "model",
+        "Create a straight or curved wall between two points on a level.",
+        "rvt-mcp:revit_create_line_based_element",
+        "rvt-mcp:revit_create_structural_wall",
+    ),
+    _write(
+        "hide_elements",
+        "M7",
+        "model",
+        "Hide, isolate or unhide elements in a view, temporarily or not.",
+        "rvt-mcp:revit_operate_element",
+    ),
+    _write(
+        "join_elements",
+        "M7",
+        "model",
+        "Join or unjoin the geometry of elements, or switch a join order.",
+    ),
+    _write(
+        "place_family_instance",
+        "M7",
+        "model",
+        "Place a loadable family instance at a point, on a level, a host or in a view.",
+        "rvt-mcp:revit_create_point_based_element",
+        "rvt-mcp:revit_create_lighting_fixture",
+        "rvt-mcp:revit_create_air_terminal",
+    ),
+    _write(
+        "set_element_phase",
+        "M7",
+        "model",
+        "Set the phase created and phase demolished of elements.",
+        "rvt-mcp:revit_set_element_phase",
+    ),
+    _write(
+        "set_element_workset",
+        "M7",
+        "model",
+        "Move elements to a workset.",
+        "rvt-mcp:revit_assign_elements_to_workset",
+    ),
+    _write(
+        "transform_elements",
+        "M7",
+        "model",
+        "Move, rotate, mirror, pin or unpin elements, optionally as copies.",
+    ),
+    _read(
+        "get_room_boundaries",
+        "M7",
+        "rooms",
+        "Boundary segments of rooms in mm with the bounding elements, optionally the doors and "
+        "windows in them.",
+        "rvt-mcp:revit_get_room_boundaries",
+        "rvt-mcp:revit_get_room_openings",
+    ),
+    _read(
+        "get_room_finishes",
+        "M7",
+        "rooms",
+        "Finish materials and areas of the walls, floor and ceiling bounding each room.",
+        "rvt-mcp:revit_compute_room_finishes",
+    ),
+    _read(
+        "list_areas",
+        "M7",
+        "rooms",
+        "Areas by scheme and level with number, name and area.",
+        "rvt-mcp:revit_list_areas",
+    ),
+    _read(
+        "list_rooms",
+        "M7",
+        "rooms",
+        "Rooms (or MEP spaces) with number, name, level, phase, area, status placed/unplaced/not "
+        "enclosed/redundant.",
+        "rvt-mcp:revit_list_rooms",
+        "rvt-mcp:revit_export_room_data",
+    ),
+    _write(
+        "create_area", "M7", "rooms", "Place an area in an area plan.", "rvt-mcp:revit_create_area"
+    ),
+    _write(
+        "create_room",
+        "M7",
+        "rooms",
+        "Place a room or space at a point, or one in every enclosed circuit of a level.",
+        "rvt-mcp:revit_create_room",
+        "rvt-mcp:revit_auto_create_rooms_from_walls",
+        "rvt-mcp:revit_create_space",
+    ),
+    _write(
+        "create_room_separator",
+        "M7",
+        "rooms",
+        "Draw room, space or area boundary lines.",
+        "rvt-mcp:revit_create_room_separator",
+    ),
+    _read(
+        "find_empty_tags",
+        "M7",
+        "annotation",
+        "Tags whose text is empty, by view and category, for the user to decide what to delete.",
+        "rvt-mcp:revit_wipe_empty_tags",
+    ),
+    _read(
+        "find_undimensioned_elements",
+        "M7",
+        "annotation",
+        "Elements of a category visible in a view that no dimension references.",
+        "rvt-mcp:revit_find_undimensioned_elements",
+    ),
+    _read(
+        "list_keynotes",
+        "M7",
+        "annotation",
+        "Keynotes of the attached keynote file, by prefix or text.",
+        "rvt-mcp:revit_list_keynotes",
+    ),
+    _write(
+        "create_detail_lines",
+        "M7",
+        "annotation",
+        "Draw detail lines or an arc in a view with a line style.",
+        "rvt-mcp:revit_create_detail_line",
+    ),
+    _write(
+        "create_dimension",
+        "M7",
+        "annotation",
+        "Create an aligned, linear, angular or radial dimension between element references in a "
+        "view.",
+        "rvt-mcp:revit_create_dimensions",
+    ),
+    _write(
+        "create_filled_region",
+        "M7",
+        "annotation",
+        "Create a filled region from closed loops in a view.",
+        "rvt-mcp:revit_create_filled_region",
+    ),
+    _write(
+        "create_text_note",
+        "M7",
+        "annotation",
+        "Place a text note in a view.",
+        "rvt-mcp:revit_create_text_note",
+    ),
+    _write(
+        "set_element_keynote",
+        "M7",
+        "annotation",
+        "Set or clear the element, type or material keynote of elements.",
+        "rvt-mcp:revit_apply_keynote_to_element",
+    ),
+    _write(
+        "tag_elements",
+        "M7",
+        "annotation",
+        "Tag elements, or every element of a category, in a view.",
+        "rvt-mcp:revit_tag_elements",
+        "rvt-mcp:revit_tag_all_by_category",
+        "rvt-mcp:revit_tag_all_walls",
+        "rvt-mcp:revit_tag_all_rooms",
+        "rvt-mcp:revit_tag_all_areas",
+        "rvt-mcp:revit_tag_structural_framing",
+    ),
+    _read(
+        "cast_ray",
+        "M7",
+        "geometry",
+        "Nearest elements hit by a ray from a point in a 3D view.",
+        "rvt-mcp:revit_raycast_from_point",
+    ),
+    _read(
+        "find_clashes",
+        "M7",
+        "geometry",
+        "Intersections between two categories, with a time budget and a coverage flag.",
+        "rvt-mcp:revit_clash_detection",
+    ),
+    _read(
+        "find_elements_in_volume",
+        "M7",
+        "geometry",
+        "Elements inside or intersecting a box or a room's bounding box.",
+        "rvt-mcp:revit_find_elements_in_volume",
+    ),
+    _read(
+        "find_overlapping_elements",
+        "M7",
+        "geometry",
+        "Elements of one category whose boxes or solids overlap.",
+        "rvt-mcp:revit_find_overlapping_elements",
+    ),
+    _read(
+        "get_element_geometry",
+        "M7",
+        "geometry",
+        "Bounding box, centroid, face area, solid volume, solids, sample vertices or complexity "
+        "of elements, in mm, m2, m3.",
+        "rvt-mcp:revit_get_element_geometry",
+        "rvt-mcp:revit_get_element_bounding_box",
+        "rvt-mcp:revit_get_element_centroid",
+        "rvt-mcp:revit_compute_element_area",
+        "rvt-mcp:revit_compute_element_volume",
+        "rvt-mcp:revit_analyze_geometry_complexity",
+    ),
+    _read(
+        "measure_distance",
+        "M7",
+        "geometry",
+        "Shortest distance in mm between two elements or points, by geometry, bounding boxes or "
+        "location.",
+        "rvt-mcp:revit_measure_distance_between_elements",
+    ),
+    _read(
+        "get_model_statistics",
+        "M7",
+        "organisation",
+        "Element counts by category and type, with views, sheets, schedules, families and "
+        "warnings totals.",
+        "rvt-mcp:revit_analyze_model_statistics",
+    ),
+    _read(
+        "get_project_coordinates",
+        "M7",
+        "organisation",
+        "Internal origin, project base point, survey point, named locations, and the transforms "
+        "of a link.",
+        "rvt-mcp:revit_get_project_coordinate_system",
+        "rvt-mcp:revit_get_link_coordinate_system",
+    ),
+    _read(
+        "get_selection",
+        "M7",
+        "organisation",
+        "The elements currently selected in Revit.",
+        "rvt-mcp:revit_get_selected_elements",
+    ),
+    _read(
+        "list_assemblies",
+        "M7",
+        "organisation",
+        "Assembly instances with type, naming category and members.",
+        "rvt-mcp:revit_list_assemblies",
+        "rvt-mcp:revit_get_assembly_members",
+    ),
+    _read(
+        "list_groups",
+        "M7",
+        "organisation",
+        "Model, detail and attached groups with type, owner view and members.",
+        "rvt-mcp:revit_list_groups",
+        "rvt-mcp:revit_get_group_members",
+    ),
+    _read(
+        "list_phases",
+        "M7",
+        "organisation",
+        "Project phases in order and phase filters.",
+        "rvt-mcp:revit_list_phases",
+    ),
+    _read(
+        "list_revisions",
+        "M7",
+        "organisation",
+        "Revisions with sequence, description, date and the sheets they are on.",
+        "rvt-mcp:revit_list_revisions",
+    ),
+    _read(
+        "list_selection_sets",
+        "M7",
+        "organisation",
+        "Saved selections with their element ids.",
+        "rvt-mcp:revit_list_saved_selections",
+        "rvt-mcp:revit_load_selection",
+    ),
+    _read(
+        "list_worksets",
+        "M7",
+        "organisation",
+        "Worksets of a workshared document with owner, open state, visibility and the active one.",
+        "rvt-mcp:revit_list_worksets",
+    ),
+    _write(
+        "create_revision",
+        "M7",
+        "organisation",
+        "Create a revision.",
+        "rvt-mcp:revit_create_revision",
+    ),
+    _write(
+        "save_selection_set",
+        "M7",
+        "organisation",
+        "Save the current or a given selection under a name.",
+        "rvt-mcp:revit_save_selection",
+    ),
+    _write(
+        "set_project_base_point",
+        "M7",
+        "organisation",
+        "Set the coordinates of the project base point or survey point.",
+        "rvt-mcp:revit_set_project_base_point",
+    ),
+    _write(
+        "set_project_info",
+        "M7",
+        "organisation",
+        "Set Project Information fields and parameters.",
+        "rvt-mcp:revit_set_project_info",
+    ),
+    _write(
+        "set_sheet_revisions",
+        "M7",
+        "organisation",
+        "Assign or remove revisions on sheets.",
+        "rvt-mcp:revit_assign_revision_to_sheet",
+    ),
+    _read(
+        "analyze_view_names",
+        "M7",
+        "views and sheets",
+        "Dominant naming pattern of views, sheets, levels or grids, the outliers and suggested "
+        "names.",
+        "rvt-mcp:revit_analyze_view_naming_patterns",
+        "rvt-mcp:revit_suggest_view_name_corrections",
+    ),
+    _read(
+        "get_sheet_layout",
+        "M7",
+        "views and sheets",
+        "Title block, viewports, schedules and legends of a sheet with positions in sheet mm.",
+        "rvt-mcp:revit_get_viewport_geometry",
+        "rvt-mcp:revit_analyze_sheet_layout",
+    ),
+    _read(
+        "list_export_setups",
+        "M7",
+        "views and sheets",
+        "Print settings, view/sheet sets and DWG, DGN, DWF export setups.",
+        "rvt-mcp:revit_get_print_settings",
+        "rvt-mcp:revit_list_export_settings",
+    ),
+    _write(
+        "arrange_viewports",
+        "M7",
+        "views and sheets",
+        "Move or align viewports on a sheet.",
+        "rvt-mcp:revit_align_viewports",
+    ),
+    _write(
+        "create_callout",
+        "M7",
+        "views and sheets",
+        "Create a callout of a view.",
+        "rvt-mcp:revit_create_callout_view",
+    ),
+    _write(
+        "create_sheet_set",
+        "M7",
+        "views and sheets",
+        "Create a named view/sheet set for printing and exports.",
+        "rvt-mcp:revit_create_view_sheet_set",
+    ),
+    _write(
+        "create_view",
+        "M7",
+        "views and sheets",
+        "Create a plan, section, elevation, drafting or 3D view.",
+        "rvt-mcp:revit_create_view",
+    ),
+    _write(
+        "duplicate_sheet",
+        "M7",
+        "views and sheets",
+        "Duplicate a sheet with its layout and parameters.",
+        "rvt-mcp:revit_duplicate_sheet",
+    ),
+    _write(
+        "set_view_properties",
+        "M7",
+        "views and sheets",
+        "Set scale, crop, phase, detail level, discipline, display style or name of views.",
+        "rvt-mcp:revit_set_view_scale",
+        "rvt-mcp:revit_set_view_crop",
+        "rvt-mcp:revit_set_view_phase",
+    ),
+    _read(
+        "get_material_quantities",
+        "M7",
+        "materials",
+        "Material areas and volumes by material, category or element.",
+        "rvt-mcp:revit_get_material_quantities",
+        "rvt-mcp:revit_get_material_takeoff",
+    ),
+    _write(
+        "set_material_assets",
+        "M7",
+        "materials",
+        "Set or create the thermal and structural assets of a material.",
+        "rvt-mcp:revit_set_material_thermal_asset",
+        "rvt-mcp:revit_set_material_structural_asset",
+    ),
+    _write(
+        "set_material_properties",
+        "M7",
+        "materials",
+        "Set identity, colour, transparency and patterns of a material.",
+        "rvt-mcp:revit_set_material_identity",
+        "rvt-mcp:revit_set_material_appearance",
+    ),
+    _read(
+        "audit_families",
+        "M7",
+        "elements",
+        "Family audit: unused, in-place, duplicates, oversized, nested, shared, naming, with a "
+        "time budget.",
+        "rvt-mcp:revit_audit_families",
+    ),
+    _read(
+        "get_element_relationships",
+        "M7",
+        "elements",
+        "Host, hosted, group, assembly, owner view, joins, tags, dimensions, schedules and "
+        "dependents of elements.",
+        "rvt-mcp:revit_get_element_relationships",
+    ),
+    _op_m7(
+        "export_elements_csv",
+        "elements",
+        "Export the parameters of a category's elements to a CSV or JSON file in a folder the "
+        "user chose. Reads the model only.",
+        "server.export_elements_csv",
+        "rvt-mcp:revit_export_elements_data",
+    ),
+    _op_m7(
+        "export_shared_parameters",
+        "elements",
+        "Write the shared parameters bound in the model to a shared parameter file (.txt, Revit's "
+        "format) in a folder the user chose. Reads the model only.",
+        "server.export_shared_parameters",
+        "rvt-mcp:revit_export_shared_parameter_file",
+    ),
+    _write(
+        "import_cad",
+        "M7",
+        "exports",
+        "Link or import a DWG or DXF file into a view, from a path the user gave.",
+        "rvt-mcp:revit_import_cad_to_view",
+    ),
+    _op_m7(
+        "export_views",
+        "exports",
+        "Export views or sheets to DWF, DWFx, DGN or FBX in a folder the user chose. The model "
+        "does not change.",
+        "export.views",
+        "rvt-mcp:revit_export_dgn",
+        "rvt-mcp:revit_export_dwf",
+        "rvt-mcp:revit_export_fbx",
+        risk="ask",
+        destructive=False,
+    ),
+    _read(
+        "list_links",
+        "M7",
+        "links",
+        "Revit and CAD links and imports with instances, state, path and position.",
+        "rvt-mcp:revit_list_linked_models",
+        "rvt-mcp:revit_list_linked_cad",
+    ),
+    _write(
+        "acquire_shared_coordinates",
+        "M7",
+        "links",
+        "Take the shared coordinates of a Revit or CAD link into the host model.",
+        "rvt-mcp:revit_acquire_coordinates_from_link",
+    ),
+    _op_m7(
+        "link_model",
+        "links",
+        "Link a Revit model (.rvt) from a path the user gave. Runs outside the transaction group; "
+        "the link can be unloaded with unload_link.",
+        "link.create",
+        "rvt-mcp:revit_link_revit_model",
+        risk="never_auto",
+        destructive=False,
+    ),
+    _op_m7(
+        "reload_link",
+        "links",
+        "Reload a Revit link, from its path or another file. Runs outside the transaction group: "
+        "Revit cannot undo it, so Heimdall asks first.",
+        "link.reload",
+        "rvt-mcp:revit_reload_link",
+        risk="never_auto",
+        destructive=False,
+    ),
+    _op_m7(
+        "unload_link",
+        "links",
+        "Unload a Revit link for every user. Revit cannot undo it: Heimdall asks first.",
+        "link.unload",
+        "rvt-mcp:revit_unload_link",
+        risk="never_auto",
+        destructive=True,
+    ),
+    _read(
+        "get_structural_joins",
+        "M7",
+        "structure",
+        "Framing and columns with what each end is joined to, or nothing.",
+        "rvt-mcp:revit_analyze_structural_connections",
+    ),
+    _read(
+        "list_rebar",
+        "M7",
+        "structure",
+        "Rebar instances with bar type, diameter, quantity, layout and host.",
+        "rvt-mcp:revit_list_rebar",
+    ),
+    _read(
+        "list_structural_loads",
+        "M7",
+        "structure",
+        "Point, line and area loads with force and moment components.",
+        "rvt-mcp:revit_get_structural_loads",
+    ),
+    _write(
+        "create_beam",
+        "M7",
+        "structure",
+        "Create a beam, brace or girder between two points.",
+        "rvt-mcp:revit_create_structural_beam",
+    ),
+    _write(
+        "create_column",
+        "M7",
+        "structure",
+        "Place a structural or architectural column between levels.",
+        "rvt-mcp:revit_create_structural_column",
+    ),
+    _write(
+        "create_foundation",
+        "M7",
+        "structure",
+        "Create an isolated footing, a wall foundation or a foundation slab.",
+        "rvt-mcp:revit_create_foundation_isolated",
+        "rvt-mcp:revit_create_foundation_wall",
+    ),
+    _write(
+        "create_rebar",
+        "M7",
+        "structure",
+        "Create a straight bar, a stirrup or a shaped rebar set in a concrete host.",
+        "rvt-mcp:revit_create_rebar_set",
+        "rvt-mcp:revit_create_rebar_stirrup",
+    ),
+    _write(
+        "set_structural_load",
+        "M7",
+        "structure",
+        "Update the force, moment or case of a structural load.",
+        "rvt-mcp:revit_set_structural_load",
+    ),
+    _read(
+        "find_mep_disconnects",
+        "M7",
+        "mep",
+        "MEP elements with open end connectors.",
+        "rvt-mcp:revit_find_mep_disconnects",
+    ),
+    _read(
+        "get_mep_connectors",
+        "M7",
+        "mep",
+        "Connectors of MEP elements: domain, shape, size, position, direction, state and what "
+        "they connect to.",
+        "rvt-mcp:revit_get_mep_element_connectors",
+    ),
+    _read(
+        "get_panel_schedule",
+        "M7",
+        "mep",
+        "An electrical panel and its circuits.",
+        "rvt-mcp:revit_get_panel_schedule",
+    ),
+    _read(
+        "list_mep_systems",
+        "M7",
+        "mep",
+        "MEP systems by domain with members, terminals, base equipment and open connectors.",
+        "rvt-mcp:revit_list_mep_systems",
+        "rvt-mcp:revit_get_system_inventory",
+        "rvt-mcp:revit_detect_system_elements",
+        "rvt-mcp:revit_analyze_mep_network",
+    ),
+    _write(
+        "connect_mep_elements",
+        "M7",
+        "mep",
+        "Connect two MEP connectors of the same domain.",
+        "rvt-mcp:revit_connect_mep_elements",
+    ),
+    _write(
+        "create_mep_fitting",
+        "M7",
+        "mep",
+        "Insert an elbow, tee, union, cross or transition at connectors.",
+        "rvt-mcp:revit_create_mep_fitting",
+    ),
+    _write(
+        "create_mep_segment",
+        "M7",
+        "mep",
+        "Create a duct, pipe, cable tray or conduit between two points or from an open connector.",
+        "rvt-mcp:revit_create_duct",
+        "rvt-mcp:revit_create_pipe",
+        "rvt-mcp:revit_create_cable_tray",
+        "rvt-mcp:revit_create_conduit",
+    ),
+    _write(
+        "set_mep_system",
+        "M7",
+        "mep",
+        "Add MEP elements to a system or set their classification.",
+        "rvt-mcp:revit_set_system_classification",
+    ),
+    _op_m7(
+        "list_recent_documents",
+        "documents",
+        "Files in Revit's recent list; read on this machine, nothing is opened.",
+        "server.list_recent_documents",
+        "rvt-mcp:revit_list_recent_models",
+    ),
+)
+
+#: rvt-mcp counterparts merged into tools that existed before M7 (ADR-042): an argument more, or
+#: nothing to add.
+M7_MERGED_ORIGINS: dict[str, tuple[str, ...]] = {
+    "override_element_graphics": ("rvt-mcp:revit_color_elements",),
+    "list_family_types": ("rvt-mcp:revit_get_available_family_types",),
+    "set_element_parameters": (
+        "rvt-mcp:revit_set_parameter_value_by_guid",
+        "rvt-mcp:revit_set_titleblock_parameters",
+    ),
+    "delete_elements": ("rvt-mcp:revit_delete_saved_selection",),
+    "create_sheet": ("rvt-mcp:revit_create_placeholder_sheet",),
+    "place_view_on_sheet": ("rvt-mcp:revit_place_schedule_on_sheet",),
+    "export_pdf": ("rvt-mcp:revit_batch_export_sheets",),
+    "create_material": ("rvt-mcp:revit_duplicate_material",),
+    "get_element_parameters": ("rvt-mcp:revit_get_type_parameters",),
+    "list_project_parameters": ("rvt-mcp:revit_list_project_parameter_bindings",),
+    "get_schedule_definition": ("rvt-mcp:revit_get_schedule_formulas",),
+    "get_schedule_data": ("rvt-mcp:revit_find_schedule_elements",),
+    "edit_family": ("rvt-mcp:revit_export_family_to_path",),
+    "find_elements": ("rvt-mcp:revit_get_link_elements",),
+}
+
+TOOLS = tuple(
+    replace(t, origin=t.origin + M7_MERGED_ORIGINS.get(t.name, ())) for t in TOOLS
+) + tuple(
+    replace(t, origin=t.origin + ("pyrevit:place_family",))
+    if t.name == "place_family_instance"
+    else t
+    for t in M7_TOOLS
+)
+
+#: M7's typed reads are fixed reads like M3's (ADR-012, ADR-042 §1).
+FIXED_READ_OPS = FIXED_READ_OPS | frozenset(
+    t.remote_op for t in M7_TOOLS if t.risk == "auto" and t.remote_op.startswith("tool:")
+)
+
 #: ADR-038: tools served by both hosts. Grows slice by slice in M6 as each tool is made to work in
 #: AutoCAD; every other tool is Revit's, except the ``acad_*`` tools, which are AutoCAD's.
 MULTI_HOST: frozenset[str] = frozenset(
@@ -1207,6 +1980,60 @@ PROMPTS: tuple[PromptSpec, ...] = (
         ("rvt-mcp:revit_getting_started",),
         status="implemented",
     ),
+    PromptSpec(
+        "clash_review",
+        "M7",
+        "Find clashes between two categories, agree the scope, then make a review view, colour "
+        "the hits and save the selection.",
+        ("rvt-mcp:revit_workflow_clash_review",),
+        status="implemented",
+    ),
+    PromptSpec(
+        "data_roundtrip",
+        "M7",
+        "Export a category's parameters to a file, let the user edit it, then write the changed "
+        "values back in batches with dry runs.",
+        ("rvt-mcp:revit_workflow_data_roundtrip",),
+        status="implemented",
+    ),
+    PromptSpec(
+        "naming_normalization",
+        "M7",
+        "Analyse view, sheet, level and grid names, agree the corrections, rename and record why.",
+        ("rvt-mcp:revit_workflow_naming_normalization",),
+        status="implemented",
+    ),
+    PromptSpec(
+        "room_documentation",
+        "M7",
+        "Document rooms: rooms placed and tagged, callouts or plans per room, a finish schedule, "
+        "sheets.",
+        ("rvt-mcp:revit_workflow_room_documentation",),
+        status="implemented",
+    ),
+    PromptSpec(
+        "sheet_set",
+        "M7",
+        "Create a coordinated set of sheets, place views and schedules, fill title blocks, assign "
+        "revisions, in one batch.",
+        ("rvt-mcp:revit_workflow_sheet_set",),
+        status="implemented",
+    ),
+    PromptSpec(
+        "takeoff_report",
+        "M7",
+        "Quantities by material and category, as a schedule or a file.",
+        ("rvt-mcp:revit_workflow_takeoff_report",),
+        status="implemented",
+    ),
+    PromptSpec(
+        "view_cleanup",
+        "M7",
+        "Find unused views, empty schedules and naming outliers; delete only what the user agreed "
+        "to.",
+        ("rvt-mcp:revit_workflow_view_cleanup",),
+        status="implemented",
+    ),
 )
 
 RESOURCES: tuple[ResourceSpec, ...] = (
@@ -1224,8 +2051,21 @@ RESOURCES: tuple[ResourceSpec, ...] = (
 #: Counterparts in the other servers that RIFT deliberately does not take over, with the reason.
 #: Families excluded wholesale are in ADR-027 §4 and docs/plans/tool-catalogue/.
 EXCLUDED: dict[str, str] = {
-    "pyrevit:place_family": "element creation, excluded by ADR-027 §4; possible with run_modify",
-    "rvt-mcp:revit_stairs": "prompt for creating stairs: element creation, excluded by ADR-027 §4",
+    # ADR-042 §9: rvt-mcp tools without a safe or meaningful counterpart.
+    "rvt-mcp:revit_publish_coordinates_to_link": "writes the linked file on disk outside any "
+    "undo; acquire_shared_coordinates from the host instead",
+    "rvt-mcp:revit_project_point_onto_face": "no typed face reference; cast_ray, or Face.Project "
+    "in run_query",
+    "rvt-mcp:revit_export_gbxml": "needs an energy analytical model; export from Revit, or "
+    "run_modify in Loki",
+    "rvt-mcp:revit_detect_firm_profile": "rvt-mcp's own profile store; the naming rule comes "
+    "from the user (analyze_view_names pattern)",
+    "rvt-mcp:revit_resolve_history_identity": "RIFT's history is keyed by document path "
+    "(ADR-031 §6)",
+    "rvt-mcp:revit_analyze_usage_patterns": "telemetry of rvt-mcp's own tool use, not model "
+    "data; get_change_records and export_logs",
+    "rvt-mcp:revit_stairs": "prompt for creating stairs: parametric stairs are out of the typed "
+    "API (ADR-042); possible with run_modify",
     "rvt-mcp:revit_show_message": "modal dialog, excluded by ADR-027 §4",
 }
 

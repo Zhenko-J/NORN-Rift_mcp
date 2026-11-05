@@ -56,6 +56,21 @@ public static class Coexistence
         return new CoexistenceReport(pyRevit, agents.ToArray());
     }
 
+    /// <summary>
+    /// ADR-042 §6: why <paramref name="what"/> (saving, closing, synchronising, a link operation) is refused while another
+    /// assistant add-in is loaded and coexistence is not allowed, or null when it may run. Kept modify runs use the same rule.
+    /// </summary>
+    public static string? Refusal(CoexistenceReport report, bool coexistAllowed, string what)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (!report.OtherAgentActive || coexistAllowed)
+        {
+            return null;
+        }
+        return "another assistant add-in is loaded in this Revit (" + string.Join(", ", report.OtherAgents) + "): " + what
+            + " is refused while it is loaded (ADR-019); unload it, or set coexist_with_other_agents in RIFT's config.json";
+    }
+
     /// <summary>Glob on an assembly name: <c>*</c> any run of characters, <c>?</c> one character, case-insensitive.</summary>
     public static bool Matches(string name, string pattern) => Compile(pattern).IsMatch(name);
 
