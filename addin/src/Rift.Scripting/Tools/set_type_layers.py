@@ -10,8 +10,8 @@ FUNCTIONS = {
     "structural_deck": MaterialFunctionAssignment.StructuralDeck,
 }
 WRAP_INSERTS = {"none": getattr(OpeningWrappingCondition, "None"), "exterior": OpeningWrappingCondition.Exterior,
-                "interior": OpeningWrappingCondition.Interior, "both": OpeningWrappingCondition.Both}
-WRAP_ENDS = {"none": EndCapCondition.NoEndCap, "exterior": EndCapCondition.Exterior, "interior": EndCapCondition.Interior}
+                "interior": OpeningWrappingCondition.Interior, "both": OpeningWrappingCondition.ExteriorAndInterior}
+WRAP_ENDS = {"none": getattr(EndCapCondition, "None"), "exterior": EndCapCondition.Exterior, "interior": EndCapCondition.Interior}
 
 ref = arg("type", required=True)
 kinds = [t for t in FilteredElementCollector(doc).WhereElementIsElementType() if isinstance(t, (WallType, FloorType, RoofType, CeilingType))]

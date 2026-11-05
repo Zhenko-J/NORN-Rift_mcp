@@ -598,9 +598,9 @@ async def call_typed(
             args[key] = kwargs.pop(key)
     args["inputs"] = {k: v for k, v in kwargs.items() if v is not None}
     if name in FAMILY_FILE_TOOLS:
-        writes = family_writes(name, args["inputs"])
-        if writes:
-            args["writes"] = writes
+        paths = family_writes(name, args["inputs"])
+        if paths:
+            args["writes"] = paths
     try:
         response = await client.call(
             "tool",

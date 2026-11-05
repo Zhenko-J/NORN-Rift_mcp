@@ -313,7 +313,7 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
             out["outcome"],
             out["reason"],
         )
-        documents = out.get("documents") or []
+        documents = (out.get("run") or {}).get("documents") or []
         assert documents and all(d.get("closed") for d in documents), documents
         assert (out.get("changes") or {}).get("added", 0) >= 1, out.get("changes")
         return f"family created, loaded and rolled back; {len(documents)} family document(s) closed"

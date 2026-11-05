@@ -86,13 +86,15 @@ F.text(fdoc, "N", (0, -50))
 """
 
 LABEL_BODY = """
-F.detail_lines(fdoc, [(-400, -150), (400, -150), (400, 150), (-400, 150)], closed=True)
+from Autodesk.Revit.DB import *
+F.detail_lines(fdoc, [(-4, -2), (4, -2), (4, 2), (-4, 2)], closed=True)
 try:
-    F.label(fdoc, "Mark", (0, 0))
-    result_label = "created"
+    F.label(fdoc, (0, 0))
 except ValueError as e:
-    result_label = str(e)
-print(result_label)
+    print("no source:", e)
+src = F.open_family(project, inputs["label_source"])
+el = F.label(fdoc, (0, 0), source=src)
+print("copied label", el.Id.Value, F.labels(fdoc))
 """
 
 TITLEBLOCK_BODY = """
@@ -101,9 +103,13 @@ F.detail_lines(fdoc, [(220, 10), (220, 60), (410, 60)], closed=False)
 F.text(fdoc, "PROJECT", (300, 40))
 """
 
-COUNT_FAMILIES = "result = {'families': len(list(FilteredElementCollector(doc).OfClass(Family))), 'docs': len([d for d in app.Documents if not d.IsLinked])}\n"
+#: A door tag of the library loaded in the SANDBOX document (its labels are copied; the name depends on the template).
+LABEL_SOURCE = os.environ.get("RIFT_LABEL_SOURCE", "Etiquette de porte")
+
+COUNT_FAMILIES = "from Autodesk.Revit.DB import *\nresult = {'families': len(list(FilteredElementCollector(doc).OfClass(Family))), 'docs': len([d for d in app.Documents if not d.IsLinked])}\n"
 
 PLACE_20 = """
+from Autodesk.Revit.DB import *
 import rift_family as F
 fam = [f for f in FilteredElementCollector(doc).OfClass(Family) if f.Name == inputs['family']][0]
 ids = []
@@ -114,6 +120,7 @@ result = ids
 """
 
 MEASURE = """
+from Autodesk.Revit.DB import *
 fam = [f for f in FilteredElementCollector(doc).OfClass(Family) if f.Name == inputs['family']]
 out = {'instances': 0, 'sizes': {}, 'types': []}
 if fam:
@@ -131,6 +138,7 @@ result = out
 """
 
 WALL_TYPES = """
+from Autodesk.Revit.DB import *
 walls = [t for t in FilteredElementCollector(doc).OfClass(WallType) if t.Kind == WallKind.Basic]
 floors = list(FilteredElementCollector(doc).OfClass(FloorType))
 mats = [m.Name for m in FilteredElementCollector(doc).OfClass(Material)][:6]
@@ -138,6 +146,7 @@ result = {'wall': walls[0].Name if walls else None, 'floor': floors[0].Name if f
 """
 
 READ_LAYERS = """
+from Autodesk.Revit.DB import *
 t = [t for t in FilteredElementCollector(doc).WhereElementIsElementType() if isinstance(t, (WallType, FloorType)) and t.Name == inputs['name']]
 if not t:
     result = None
@@ -180,15 +189,15 @@ async def modify(
     return out
 
 
-async def tool(client: RevitClient, name: str, keep: bool, **kwargs: Any) -> dict[str, Any]:
+async def tool(client: RevitClient, tool_name: str, keep: bool, **kwargs: Any) -> dict[str, Any]:
     try:
-        out = await typed.call_typed(client, name, True, {**kwargs, "dry_run": True})
+        out = await typed.call_typed(client, tool_name, True, {**kwargs, "dry_run": True})
     except RiftError as exc:
         return {"ok": False, "error": exc.to_dict()}
     if not keep or out.get("outcome") != "rolled_back":
         return out
     try:
-        return await typed.call_typed(client, name, True, {**kwargs, "dry_run": False})
+        return await typed.call_typed(client, tool_name, True, {**kwargs, "dry_run": False})
     except RiftError as exc:
         return {"ok": False, "error": exc.to_dict(), "dry_run": out}
 
@@ -205,8 +214,8 @@ def brief(out: dict[str, Any]) -> dict[str, Any]:
         "flex": r.get("flex"),
         "file": r.get("file"),
         "placed": r.get("placed"),
-        "documents": out.get("documents"),
-        "files": out.get("files"),
+        "documents": (out.get("run") or {}).get("documents"),
+        "files": (out.get("run") or {}).get("files"),
         "instances": r.get("instances"),
         "layers": r.get("layers"),
         "changes": {k: (out.get("changes") or {}).get(k) for k in ("added", "modified", "deleted")},
@@ -328,14 +337,17 @@ async def main(keep: bool) -> int:
             client,
             "create_family",
             False,
-            template="Metric Generic Tag",
+            template="Metric Door Tag",
             name="RIFT tag " + stamp,
             body=LABEL_BODY,
-            load=False,
+            label_source=LABEL_SOURCE,
+            place=True,
             expected_document=title,
         )
         out["c2_tag_label"] = {"stdout": tag.get("stdout"), **brief(tag)}
-        checks["c2_label_refused_with_explanation"] = "label" in json.dumps(tag).lower()
+        tag_out = (tag.get("run") or {}).get("stdout") or ""
+        checks["c2_label_refused_without_source"] = "no source:" in tag_out
+        checks["c2_label_copied_from_library"] = "copied label" in tag_out
         tb = await tool(
             client,
             "create_family",

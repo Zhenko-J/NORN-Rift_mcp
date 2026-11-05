@@ -224,3 +224,37 @@ async def test_save_as_over_an_existing_file_asks_in_heimdall_not_in_loki() -> N
         else:
             out = await client.call("tool", args, expected_document=DOC)
             assert out["result"]["done"] == "saved as"
+
+
+async def test_a_family_tool_answers_like_every_write_tool_with_or_without_save_to() -> None:
+    # Seen in Revit on 2026-11-05: the write path's outcome went missing from the answer.
+    for inputs in ({}, {"save_to": LIB}):
+        addin = FakeAddin()
+        addin.answer("lease", LEASE_OK)
+        run = {"outcome": "rolled_back", "reason": "dry_run", "changes": {"added": 2}}
+        addin.answer(
+            "tool",
+            {"status": "ok", "result": {"tool": "create_family", "result": {}, "run": run}},
+        )
+        out = await typed.call_typed(
+            _client(addin),
+            "create_family",
+            True,
+            {"template": "T", "name": "Table", "expected_document": "P", **inputs},
+        )
+        assert (out["outcome"], out["reason"]) == ("rolled_back", "dry_run"), inputs
+        assert out["changes"] == {"added": 2}
+
+
+async def test_run_modify_compiles_for_a_modify_run() -> None:
+    # Seen in Revit on 2026-11-05: the compile step refused NewFamilyDocument as if for a query.
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("compile", COMPILE_OK)
+    addin.answer("run", {"status": "ok", "result": {"outcome": "rolled_back", "reason": "dry_run"}})
+    await rm.run_modify(
+        _client(addin),
+        rm.RunModifyInput(script="fdoc = app.NewFamilyDocument(p)\n", expected_document="P"),
+    )
+    assert addin.calls[1]["op"] == "compile"
+    assert addin.calls[1]["args"]["mode"] == "modify"

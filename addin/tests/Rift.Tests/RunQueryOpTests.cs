@@ -287,6 +287,23 @@ public sealed class RunQueryOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(compiles, c.Result!["ok"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData("query", false)]
+    [InlineData("modify", true)]
+    public void The_compile_op_applies_the_purpose_of_the_run_that_follows(string mode, bool compiles)
+    {
+        // ADR-041 §5: the server compiles before run_modify; creating a family document must not be refused at that step.
+        var body = new JsonObject
+        {
+            ["v"] = "2.0", ["id"] = "c", ["op"] = "compile",
+            ["args"] = new JsonObject { ["script"] = "fdoc = app.NewFamilyDocument('C:/t.rft')\nresult = 1\n", ["mode"] = mode },
+            ["client"] = new JsonObject { ["mode"] = "heimdall" },
+        };
+        ResponseEnvelope c = Router().Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
+        Assert.Equal("ok", c.Status);
+        Assert.Equal(compiles, c.Result!["ok"]!.GetValue<bool>());
+    }
+
     [Fact]
     public void A_runtime_error_is_a_script_error_with_type_and_line_only_in_the_message()
     {

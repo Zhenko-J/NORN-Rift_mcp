@@ -89,7 +89,10 @@ async def run_modify(client: Caller, args: RunModifyInput) -> dict[str, Any]:
             }
         warnings = [w.to_dict() for w in report.warnings]
     compiled = await client.call(
-        "compile", {"script": args.script, "language": args.language}, timeout_s=30, tool=TOOL
+        "compile",
+        {"script": args.script, "language": args.language, "mode": "modify"},
+        timeout_s=30,
+        tool=TOOL,
     )
     check = compiled.get("result") or {}
     if not check.get("ok"):

@@ -156,17 +156,23 @@ class family_tx(object):
 # ---- views, levels and reference planes -----------------------------------------------------------------------------
 
 def _views(fdoc):
-    return [v for v in FilteredElementCollector(fdoc).OfClass(View) if not v.IsTemplate and v.CanBePrinted]
+    return [v for v in FilteredElementCollector(fdoc).OfClass(View) if not v.IsTemplate and v.ViewType != ViewType.ProjectBrowser
+            and v.ViewType != ViewType.SystemBrowser and v.ViewType != ViewType.Undefined and v.ViewType != ViewType.Internal]
 
 
 def view_plan(fdoc):
+    """The plan view of a 3D family (Ref. Level), or the single drawing view of a 2D family (annotation, tag, title block, detail)."""
     for v in _views(fdoc):
         if v.ViewType == ViewType.FloorPlan:
             return v
     for v in _views(fdoc):
-        if v.ViewType in (ViewType.CeilingPlan, ViewType.DraftingView):
+        if v.ViewType in (ViewType.CeilingPlan, ViewType.DraftingView, ViewType.Detail, ViewType.EngineeringPlan, ViewType.AreaPlan):
             return v
-    raise ValueError("the family has no plan view")
+    # Annotation, tag, title block and detail families draw in one view of type DrawingSheet (Revit 2026).
+    rest = [v for v in _views(fdoc) if v.ViewType not in (ViewType.ThreeD, ViewType.Elevation, ViewType.Section, ViewType.Legend, ViewType.Schedule)]
+    if rest:
+        return rest[0]
+    raise ValueError("the family has no plan view (views: %s)" % ", ".join("%s:%s" % (v.Name, v.ViewType) for v in _views(fdoc)))
 
 
 def view_elevation(fdoc, side="front"):
@@ -444,6 +450,7 @@ def label_dim(fdoc, plane_a, plane_b, param_name=None, view=None, offset_mm=500)
     axis = plane_axis(a)
     if plane_axis(b) != axis:
         raise ValueError("the two planes must be parallel")
+    fdoc.Regenerate()   # a plane created in this transaction has no geometric reference before a regeneration
     v = view or view_for(fdoc, axis)
     oa, ob = ft(plane_offset(a)), ft(plane_offset(b))
     off = ft(offset_mm)
@@ -466,6 +473,7 @@ def equal_dim(fdoc, plane_names, view=None, offset_mm=500):
     """An EQ dimension across three or more parallel planes (keeps the middle ones centred)."""
     ps = [plane(fdoc, n) for n in plane_names]
     axis = plane_axis(ps[0])
+    fdoc.Regenerate()
     v = view or view_for(fdoc, axis)
     offs = [ft(plane_offset(p)) for p in ps]
     off = ft(offset_mm)
@@ -505,6 +513,7 @@ def _faces(element):
 def align(fdoc, element, plane_ref, view=None):
     """Locks the face of `element` lying on a reference plane to that plane (NewAlignment)."""
     rp = plane(fdoc, plane_ref)
+    fdoc.Regenerate()
     pl = rp.GetPlane()
     n, o = pl.Normal, pl.Origin
     tol = ft(0.5)
@@ -836,28 +845,55 @@ def text(fdoc, content, at_mm, text_type=None, view=None):
     return TextNote.Create(fdoc, v.Id, _xyz(at_mm), str(content), tid)
 
 
-def label(fdoc, parameter_name, at_mm, source=None, view=None):
-    """A label showing a parameter, in a tag or title block. Revit's API has no call that creates one: the label is
-    copied from a source family document (`source`: an open family document that holds a label) and re-pointed to
-    `parameter_name` when Revit allows it. Without a source, a clear refusal."""
-    if source is None:
-        raise ValueError("Revit's API cannot create a label from nothing: pass source=<a family document holding a label> "
-                         "(edit a tag or title block of the library), or add the label in Revit once the family is loaded")
+def labels(fdoc, view=None):
+    """The labels of a 2D family (TextElement with a Label parameter; a TextNote is not one), with what they show."""
     v = view or view_plan(fdoc)
+    out = []
+    for e in FilteredElementCollector(fdoc).OwnedByView(v.Id).OfClass(TextElement):
+        if isinstance(e, TextNote):
+            continue
+        p = e.LookupParameter("Label")
+        if p is None:
+            continue
+        sample = e.LookupParameter("Sample Text")
+        out.append({"id": e.Id.Value, "shows": p.AsValueString(), "sample": sample.AsString() if sample is not None else None,
+                    "type": e.Name if hasattr(e, "Name") else None})
+    return out
+
+
+def label(fdoc, at_mm, source=None, index=0, sample=None, view=None):
+    """A label (a text that shows a parameter) in a tag or title block. Revit's API neither creates a label nor reads
+    or sets the parameter it shows: the label is copied from `source` (an open family document, e.g.
+    F.open_family(project, 'Door Tag')), chosen by `index` among F.labels(source) or by its `sample` text, and moved
+    to `at_mm`. It keeps showing what it showed in the source family (a parameter of the same name in the new family).
+    Without a source: a clear refusal."""
+    if source is None:
+        raise ValueError("Revit's API cannot create a label from nothing: pass source=F.open_family(project, '<a tag or "
+                         "title block of the library>') holding the label to copy, or add the label in Revit once the "
+                         "family is loaded")
+    v = view or view_plan(fdoc)
+    have = labels(source)
+    if sample is not None:
+        hits = [l for l in have if (l["sample"] or "").strip().lower() == str(sample).strip().lower()]
+    else:
+        hits = have[index:index + 1]
+    if not hits:
+        raise ValueError("the source family holds no such label (it holds %d: %s); what a label shows cannot be read "
+                         "or changed by program" % (len(have), ", ".join(repr((l["sample"] or "").strip()) for l in have) or "none"))
     from System.Collections.Generic import List as _List
-    candidates = [e for e in FilteredElementCollector(source).OfCategory(BuiltInCategory.OST_IOSTextLabel) if e.ViewSpecific or True]
-    if not candidates:
-        raise ValueError("the source family holds no label")
     ids = _List[ElementId]()
-    ids.Add(candidates[0].Id)
-    src_view = view_plan(source)
-    copied = ElementTransformUtils.CopyElements(src_view, ids, v, Transform.Identity, CopyPasteOptions())
+    ids.Add(ElementId(hits[0]["id"]))
+    try:
+        copied = ElementTransformUtils.CopyElements(view_plan(source), ids, v, Transform.Identity, CopyPasteOptions())
+    except Exception as e:
+        raise ValueError("Revit refused to copy the label (%s): a label copies only between families of the same category "
+                         "(door tag to door tag, title block to title block); source: %s, this family: %s"
+                         % (str(e).splitlines()[0], family_category(source), family_category(fdoc)))
     el = fdoc.GetElement(copied[0])
-    ElementTransformUtils.MoveElement(fdoc, el.Id, _xyz(at_mm) - el.Coord if hasattr(el, "Coord") else _xyz(at_mm))
-    p = el.LookupParameter("Label")
-    fp = fdoc.FamilyManager.get_Parameter(parameter_name)
-    if p is not None and fp is not None and not p.IsReadOnly:
-        p.Set(fp.Id)
+    target = _xyz(at_mm)
+    origin = el.Coord if hasattr(el, "Coord") else None
+    if origin is not None:
+        ElementTransformUtils.MoveElement(fdoc, el.Id, target - origin)
     return el
 
 
@@ -992,6 +1028,9 @@ def place(project, family, type_name=None, level=None, at_mm=(0, 0, 0), view=Non
     sym = symbol(project, family, type_name)
     cat = sym.Family.FamilyCategory
     pt = _xyz(at_mm)
+    if cat is not None and cat.Id.Value == int(BuiltInCategory.OST_TitleBlocks):
+        # A title block lives on a sheet: placing one is creating a sheet with it.
+        return ViewSheet.Create(project, sym.Id)
     if cat is not None and (cat.CategoryType == CategoryType.Annotation or cat.Id.Value == int(BuiltInCategory.OST_DetailComponents)):
         v = view if view is not None else project.ActiveView
         return project.Create.NewFamilyInstance(pt, sym, v)
