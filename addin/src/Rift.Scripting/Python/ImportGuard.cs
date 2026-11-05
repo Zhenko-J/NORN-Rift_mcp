@@ -50,6 +50,8 @@ public static class ImportGuard
         "hashlib", "heapq", "itertools", "json", "keyword", "math", "numbers", "operator", "pprint", "random", "re",
         "reprlib", "statistics", "string", "struct", "textwrap", "time", "traceback", "types", "typing", "unicodedata",
         "System", "Autodesk",
+        // ADR-041: RIFT's family-authoring helpers, shipped code installed in the engine.
+        "rift_family",
     };
 
     private static readonly string[] s_refusedNamespaces =

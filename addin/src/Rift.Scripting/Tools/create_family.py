@@ -1,77 +1,73 @@
-# rift-tool: write
-# Create a loadable family from a family template (.rft) and load it into the model (ADR-041). The family document is
-# created during the run, so the run owns it and the guard closes it without saving. Tranche 1 of family authoring: the
-# family gets one type and no geometry; body and save_to are not available yet.
-# inputs: template (name of an installed template without .rft, or the absolute path of a .rft), name (family name)
-import System.IO as IO
+# rift-tool: write agent
+# Create a loadable family from a family template (.rft), build it with `body` (IronPython run inside the family
+# document, with rift_family as F), flex every type, save it (save_to, declared path only, never during a dry run), load it
+# into the model and place one instance on request (ADR-041). The family document is created during the run, so the run
+# owns it and the guard closes it without saving. The body runs with the assistant's trust: in Heimdall the script
+# policy applies to it.
+# inputs: template (installed template name or .rft path), name, body (optional), save_to (folder or .rfa path),
+# load=true, overwrite=false (replace a loaded family or an existing file), overwrite_parameters=false,
+# place ({type, level, at_mm, view} or true), flex=true
+import rift_family as F
 
-ref = str(arg("template", required=True)).strip().strip('"')
+app = doc.Application
+template = str(arg("template", required=True)).strip()
 name = str(arg("name", required=True)).strip()
-if arg("body") or arg("save_to"):
-    raise ValueError("body and save_to are not available yet in create_family: it creates and loads an empty family")
+body = arg("body")
+save_to = arg("save_to")
+load_it = bool(arg("load", True))
+overwrite = bool(arg("overwrite", False))
+overwrite_parameters = bool(arg("overwrite_parameters", False))
+placement = arg("place")
+do_flex = bool(arg("flex", True))
 if not name or re.search(r'[\\/:*?"<>|{}\[\];`~]', name):
     raise ValueError("name must be a family name without \\ / : * ? \" < > | { } [ ] ; ` ~")
-if any(f.Name == name for f in collect(Family)):
-    raise ValueError("a family named '%s' is already in the model: choose another name" % name)
+if arg("language", "python") != "python":
+    raise ValueError("body is IronPython only for now")
+existing = [f for f in collect(Family) if f.Name == name]
+if existing and load_it and not overwrite:
+    raise ValueError("a family named '%s' is already in the model: pass overwrite=true to reload over it, or another name" % name)
 
+target_path = None
+if save_to:
+    s = str(save_to).strip().strip('"')
+    target_path = s if s.lower().endswith(".rfa") else s.rstrip("\\/") + "\\" + name + ".rfa"
 
-def _template_path(ref):
-    if re.match(r"^([A-Za-z]:[\\/]|\\\\)", ref):
-        if not ref.lower().endswith(".rft") or not IO.File.Exists(ref):
-            raise ValueError("template must be an existing family template file (.rft)")
-        return ref
-    root = doc.Application.FamilyTemplatePath
-    found = []
-    if root and IO.Directory.Exists(root):
-        found = list(IO.Directory.GetFiles(root, "*.rft", IO.SearchOption.AllDirectories))
-    stem = ref[:-4] if ref.lower().endswith(".rft") else ref
-    hits = [p for p in found if IO.Path.GetFileNameWithoutExtension(p).lower() == stem.lower()]
-    if len(hits) == 1:
-        return hits[0]
-    if not hits:
-        names = sorted(set(IO.Path.GetFileNameWithoutExtension(p) for p in found), key=str)
-        raise ValueError("no family template named '%s' in the family template folder of Revit; installed: %s"
-                         % (ref, ", ".join(names[:80]) or "none"))
-    raise ValueError("several family templates are named '%s': pass the path of one of them: %s" % (ref, ", ".join(hits[:10])))
-
-
-class _NoOverwrite(IFamilyLoadOptions):
-    # A family of the model is never reloaded over by a new one.
-    def OnFamilyFound(self, familyInUse, overwriteParameterValues):
-        overwriteParameterValues.Value = False
-        return False
-
-    def OnSharedFamilyFound(self, sharedFamily, familyInUse, source, overwriteParameterValues):
-        overwriteParameterValues.Value = False
-        return False
-
-
-path = _template_path(ref)
-before = set(iid(f.Id) for f in collect(Family))
-fdoc = doc.Application.NewFamilyDocument(path)
-if fdoc is None:
-    raise ValueError("Revit could not create a family from the template '%s'" % IO.Path.GetFileName(path))
-ft = Transaction(fdoc, "rift: family type")
-ft.Start()
-try:
+fdoc = F.new_family(app, template)
+out = {"family": name, "template": F.template_path(app, template).split("\\")[-1], "family_document": fdoc.Title,
+       "category": F.family_category(fdoc)}
+with F.family_tx(fdoc, "create_family: build"):
     fm = fdoc.FamilyManager
-    if not any(t.Name == name for t in fm.Types):
+    if fm.Types.Size == 0 or (fm.Types.Size == 1 and not fm.CurrentType.Name.strip()):
         fm.NewType(name)
-    ft.Commit()
-except Exception:
-    if ft.HasStarted() and not ft.HasEnded():
-        ft.RollBack()
-    raise
-family = fdoc.LoadFamily(doc, _NoOverwrite())
-if family is None or iid(family.Id) in before:
-    raise ValueError("Revit matched the new family with one already in the model ('%s'): nothing was loaded" % fdoc.Title)
-with tx("create_family"):
-    family.Name = name
-result = {
-    "family": family.Name,
-    "id": iid(family.Id),
-    "category": family.FamilyCategory.Name if family.FamilyCategory is not None else None,
-    "template": IO.Path.GetFileName(path),
-    "types": sorted([name_of(doc.GetElement(s)) for s in family.GetFamilySymbolIds()], key=str),
-    "family_document": fdoc.Title,
-}
+    if body:
+        ns = {"fdoc": fdoc, "doc": fdoc, "project": doc, "app": app, "F": F, "rift_family": F, "MM": MM,
+              "print": print, "report_progress": report_progress, "inputs": inputs}
+        exec(str(body), ns)
+    fdoc.Regenerate()
+out["types"] = F.types(fdoc)
+out["parameters"] = F.parameters(fdoc)
+if do_flex:
+    with F.family_tx(fdoc, "create_family: flex"):
+        out["flex"] = F.flex(fdoc)
+    failed = dict((k, v) for k, v in out["flex"].items() if v != "ok")
+    if failed:
+        raise ValueError("the family does not flex: %s" % "; ".join("%s: %s" % (k, ", ".join(v)) for k, v in failed.items()))
+if target_path:
+    out["file"] = F.save_as(fdoc, target_path, overwrite=overwrite)
+if load_it:
+    fam = F.load(fdoc, doc, overwrite=overwrite, overwrite_parameters=overwrite_parameters)
+    with tx("create_family"):
+        if fam.Name != name:
+            fam.Name = name
+    out["id"] = iid(fam.Id)
+    out["replaced"] = bool(existing)
+    out["loaded_types"] = sorted([name_of(doc.GetElement(s)) for s in fam.GetFamilySymbolIds()], key=str)
+    if placement:
+        p = placement if isinstance(placement, dict) else {}
+        view = None
+        if p.get("view"):
+            view = find_one(views(), p.get("view"), "view")
+        with tx("create_family"):
+            inst = F.place(doc, fam, p.get("type"), p.get("level"), p.get("at_mm") or (0, 0, 0), view)
+        out["placed"] = {"id": iid(inst.Id), "type": name_of(inst.Symbol), "bbox_mm": F.bbox_mm(inst)}
+result = out

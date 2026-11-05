@@ -11,7 +11,9 @@ namespace Rift.Scripting.Tools;
 /// <summary>One typed tool (M3, ADR-032): its name, whether it writes, and its embedded Python source (prelude included).</summary>
 /// <param name="Deletes">A write that deletes (<c># rift-tool: write deletes</c>): in Heimdall the server asks the user's
 /// agreement in the chat before keeping it (ADR-037); the add-in runs it like any other write.</param>
-public sealed record TypedTool(string Name, bool Writes, string Source, bool Deletes = false);
+/// <param name="RunsAsAgent">ADR-041: a tool that executes a <c>body</c> written by the assistant (<c># rift-tool: write agent</c>) runs with
+/// the assistant's trust, so that the body is checked and restricted like any assistant script in Heimdall.</param>
+public sealed record TypedTool(string Name, bool Writes, string Source, bool Deletes = false, bool RunsAsAgent = false);
 
 /// <summary>
 /// The typed tools shipped with the add-in, embedded as <c>Rift.Scripting.Tools.&lt;name&gt;.py</c> resources. The first line
@@ -70,20 +72,21 @@ public sealed class TypedToolCatalog
         foreach (string resource in assembly.GetManifestResourceNames().Where(r => r.StartsWith(prefix, StringComparison.Ordinal) && r.EndsWith(".py", StringComparison.Ordinal)))
         {
             string name = resource[prefix.Length..^3];
-            if (name == CommonName)
+            if (name == CommonName || name.StartsWith('_'))
             {
-                continue;
+                continue;   // preludes (_common, _family) are not tools
             }
             string body = Read(assembly, resource)!;
             string head = body.Split('\n', 2)[0].Trim();
-            (bool writes, bool deletes) = head switch
+            (bool writes, bool deletes, bool agent) = head switch
             {
-                "# rift-tool: write deletes" => (true, true),
-                "# rift-tool: write" => (true, false),
-                "# rift-tool: read" => (false, false),
-                _ => throw new InvalidOperationException("typed tool " + name + " must start with '# rift-tool: read', '# rift-tool: write' or '# rift-tool: write deletes'"),
+                "# rift-tool: write deletes" => (true, true, false),
+                "# rift-tool: write agent" => (true, false, true),
+                "# rift-tool: write" => (true, false, false),
+                "# rift-tool: read" => (false, false, false),
+                _ => throw new InvalidOperationException("typed tool " + name + " must start with '# rift-tool: read', '# rift-tool: write', '# rift-tool: write deletes' or '# rift-tool: write agent'"),
             };
-            tools.Add(new TypedTool(name, writes, common + "\n" + body, deletes));
+            tools.Add(new TypedTool(name, writes, common + "\n" + body, deletes, agent));
         }
         return new TypedToolCatalog(tools, preludeLines);
     }

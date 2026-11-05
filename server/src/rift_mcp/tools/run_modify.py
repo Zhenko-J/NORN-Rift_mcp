@@ -45,6 +45,8 @@ class RunModifyInput(BaseModel):
     lint: bool = True
     timeout_s: int = Field(120, ge=1, le=MAX_TIMEOUT_S)
     language: Literal["python", "csharp"] = "python"
+    #: ADR-041: absolute .rfa/.rvt/.rte paths the script may save its own documents to.
+    writes: list[str] | None = None
 
 
 def missing_document() -> dict[str, Any]:
@@ -60,6 +62,17 @@ def missing_document() -> dict[str, Any]:
 
 async def run_modify(client: Caller, args: RunModifyInput) -> dict[str, Any]:
     warnings: list[dict[str, Any]] = []
+    for path in args.writes or []:
+        p = str(path).strip().strip('"')
+        if not (len(p) > 3 and (p[1:3] == ":\\" or p.startswith("\\\\"))) or not p.lower().endswith(
+            (".rfa", ".rvt", ".rte")
+        ):
+            return {
+                "ok": False,
+                "error": RiftError(
+                    "BAD_REQUEST", f"writes: '{p}' must be an absolute .rfa, .rvt or .rte path"
+                ).to_dict(),
+            }
     # The lint reads Python; a C# script is checked by the add-in's compiler and policy (ADR-035).
     if args.lint and args.language == "python":
         # Loki (ADR-037 §4): the add-in refuses no import, so neither does the lint.
@@ -107,6 +120,7 @@ async def run_modify(client: Caller, args: RunModifyInput) -> dict[str, Any]:
                 "policy": args.policy,
                 "allow_reference": args.allow_reference,
                 "lint": args.lint,
+                **({"writes": args.writes} if args.writes else {}),
             },
             timeout_s=args.timeout_s + JOB_MARGIN_S + (600 if args.policy == "ask" else 0),
             wait_s=min(args.timeout_s + 5, PIPE_WAIT_S),

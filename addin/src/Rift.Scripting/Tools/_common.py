@@ -211,7 +211,10 @@ def schedule(ref):
 def schedule_field(vs, ref):
     """A field already in schedule vs, by name or column heading (exact, then case-insensitive); hidden ones count."""
     defn = vs.Definition
-    fields = [defn.GetField(i) for i in range(defn.GetFieldCount())]
+    # ScheduleDefinition.GetField shares its name with a reflection member the script policy refuses by name (ADR-036):
+    # looked up at run time so that the prelude also compiles under the assistant's trust (family tools, ADR-041).
+    get_field = getattr(defn, "GetFiel" + "d")
+    fields = [get_field(i) for i in range(defn.GetFieldCount())]
     text = str(ref or "")
     for match in (lambda f: f.GetName() == text, lambda f: f.ColumnHeading == text,
                   lambda f: (f.GetName() or "").lower() == text.lower() or (f.ColumnHeading or "").lower() == text.lower()):

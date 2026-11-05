@@ -59,15 +59,19 @@ public sealed class RunQueryOp : IOperationHandler
     private readonly FileLog _log;
     private readonly HostProfile _profile;
 
+    private readonly Func<RequestEnvelope, IRunHost>? _hostFor;
+
     /// <param name="csharp">The C# engine (ADR-035), or null when this host has none (<c>language: csharp</c> is then refused).</param>
     /// <param name="profile">The host (ADR-038): blocked calls and the host named in messages; Revit when null.</param>
+    /// <param name="hostFor">ADR-041 §6: the host for a request, which may aim at an open document that is not shown (Revit); null: the host of the document shown.</param>
     public RunQueryOp(Func<IScriptEngine> engine, Func<IRunHost> host, RunJournal? journal, FileLog log, Func<IScriptEngine>? csharp = null,
-        HostProfile? profile = null)
+        HostProfile? profile = null, Func<RequestEnvelope, IRunHost>? hostFor = null)
     {
         _profile = profile ?? HostProfile.Revit;
         _engine = engine;
         _csharp = csharp;
         _host = host;
+        _hostFor = hostFor;
         _journal = journal;
         _log = log;
     }
@@ -152,7 +156,7 @@ public sealed class RunQueryOp : IOperationHandler
         JsonNode inputs, IReadOnlyDictionary<string, object?>? extras, ScriptTrust trust, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
         IScriptEngine engine = RequireTimeout(language);
-        IRunHost host = _host();
+        IRunHost host = HostFor(request);
         RunTarget target = host.Target;
         CheckExpectedDocument(request, target);
         if (extras is not null && target.Doc is null)
@@ -166,9 +170,10 @@ public sealed class RunQueryOp : IOperationHandler
         result["policy_applied"] = "read_only";
         result["dry_run"] = false;
 
-        CompileResult compiled = CompileOrThrow(engine, script, result, trust);
+        CompileResult compiled = CompileOrThrow(engine, script, result, trust, RunPurpose.Query);
         string? folder = DocumentFolder(target.Path);
         Begin(runId, op, script, mode, title, timeout, inputs, compiled, folder, result, null);
+        engine.SetModuleVariable(Tools.FamilyPrelude.ModuleName, "_ctx", Tools.FamilyPrelude.Context(WritePermits.None, dryRun: true));
 
         IRunGuard guard = host.CreateGuard();
         RunResult? run = null;
@@ -192,8 +197,10 @@ public sealed class RunQueryOp : IOperationHandler
         {
             throw Refused(runId, result);
         }
-        return Finish(runId, result, run, report, timeout, engine, write: report.WriteDetected || _profile.ClassifyBlocked(run.Error?.Inner) is not null, modify: null, cancellation);
+        return Finish(runId, result, run, report, timeout, engine, write: report.WriteDetected || _profile.ClassifyBlocked(run.Error?.Inner) is not null, modify: null, target, cancellation);
     }
+
+    private IRunHost HostFor(RequestEnvelope request) => _hostFor is null ? _host() : _hostFor(request);
 
     // ── mode: modify (M2) ────────────────────────────────────────────────────────────────────
 
@@ -203,9 +210,10 @@ public sealed class RunQueryOp : IOperationHandler
         bool dryRun = RunArgs.DryRun(request);
         string requested = RunArgs.Policy(request);
         bool allowReference = RunArgs.AllowReference(request);
+        WritePermits writes = RunArgs.Writes(request);
 
         IScriptEngine engine = RequireTimeout(language);
-        IRunHost host = _host();
+        IRunHost host = HostFor(request);
         RunTarget target = host.Target;
         if (!HasExpectedDocument(request))
         {
@@ -247,12 +255,17 @@ public sealed class RunQueryOp : IOperationHandler
         result["dry_run"] = dryRun;
         result["history_id"] = runId;
 
-        CompileResult compiled = CompileOrThrow(engine, script, result, trust);
+        CompileResult compiled = CompileOrThrow(engine, script, result, trust, RunPurpose.Modify);
         string? folder = DocumentFolder(target.Path);
         var extraArgs = new JsonObject { ["dry_run"] = dryRun, ["policy"] = requested, ["policy_applied"] = policy.Applied, ["allow_reference"] = allowReference };
+        if (writes.Paths.Count > 0)
+        {
+            extraArgs["writes"] = ToArray(writes.Paths);
+        }
         Begin(runId, op, script, RunArgs.Modify, title, timeout, inputs, compiled, folder, result, extraArgs);
+        engine.SetModuleVariable(Tools.FamilyPrelude.ModuleName, "_ctx", Tools.FamilyPrelude.Context(writes, dryRun));
 
-        IWriteGuard guard = host.CreateWriteGuard();
+        IWriteGuard guard = host.CreateWriteGuard(writes, dryRun);
         RunResult? run = null;
         GuardReport report;
         bool timeoutUnavailable = false;
@@ -333,11 +346,15 @@ public sealed class RunQueryOp : IOperationHandler
         {
             result["documents"] = OwnedJson(report.Owned);
         }
+        if (report.Files.Count > 0)
+        {
+            result["files"] = FilesJson(report.Files);
+        }
         if (timeoutUnavailable || run is null)
         {
             throw Refused(runId, result);
         }
-        return Finish(runId, result, run, report, timeout, engine, write: false, modify: (report.Kept, reason), cancellation);
+        return Finish(runId, result, run, report, timeout, engine, write: false, modify: (report.Kept, reason), target, cancellation);
     }
 
     // ── shared ───────────────────────────────────────────────────────────────────────────────
@@ -365,9 +382,9 @@ public sealed class RunQueryOp : IOperationHandler
         ["document"] = new JsonObject { ["title"] = target.Title is null ? null : Sanitizer.Sanitize(target.Title, 260), ["class"] = target.DocumentClass },
     };
 
-    private static CompileResult CompileOrThrow(IScriptEngine engine, string script, JsonObject result, ScriptTrust trust)
+    private static CompileResult CompileOrThrow(IScriptEngine engine, string script, JsonObject result, ScriptTrust trust, RunPurpose purpose)
     {
-        CompileResult compiled = engine.Compile(script, "<agent-script>", trust);
+        CompileResult compiled = engine.Compile(script, "<agent-script>", trust, purpose);
         if (!compiled.Ok)
         {
             result["outcome"] = "error";
@@ -417,7 +434,7 @@ public sealed class RunQueryOp : IOperationHandler
     /// <param name="write">Query mode: the guard saw a write (WRITE_IN_QUERY).</param>
     /// <param name="modify">Modify mode: (kept, reason) — null in query mode.</param>
     private JsonObject Finish(string runId, JsonObject result, RunResult run, GuardReport report, TimeSpan timeout, IScriptEngine engine,
-        bool write, (bool Kept, string? Reason)? modify, CancellationToken cancellation)
+        bool write, (bool Kept, string? Reason)? modify, RunTarget target, CancellationToken cancellation)
     {
         var blocked = new List<string>(report.Blocked);
         string? fromError = _profile.ClassifyBlocked(run.Error?.Inner);
@@ -535,7 +552,7 @@ public sealed class RunQueryOp : IOperationHandler
         PlaceOutput(runId, result, run);
         if (modify is not null)
         {
-            AppendHistory(result);
+            AppendHistory(result, target);
         }
         End(runId, result);
         if (code is not null)
@@ -545,14 +562,14 @@ public sealed class RunQueryOp : IOperationHandler
         return result;
     }
 
-    private void AppendHistory(JsonObject result)
+    private void AppendHistory(JsonObject result, RunTarget target)
     {
         if (_journal is null)
         {
             return;
         }
         string? title = result["document"]?["title"]?.GetValue<string>();
-        string key = RunJournal.HistoryKey(_host().Target.Path ?? title);
+        string key = RunJournal.HistoryKey(target.Path ?? title);
         var line = new JsonObject
         {
             ["utc"] = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
@@ -567,6 +584,7 @@ public sealed class RunQueryOp : IOperationHandler
             ["other_documents"] = result["other_documents"]?.DeepClone(),
             ["documents_left_open"] = result["documents_left_open"]?.DeepClone(),
             ["documents"] = result["documents"]?.DeepClone(),
+            ["files"] = result["files"]?.DeepClone(),
             ["run_log"] = result["run_log"]?.DeepClone(),
             ["reason_given"] = null,
         };
@@ -780,6 +798,16 @@ public sealed class RunQueryOp : IOperationHandler
                 ["saved_to"] = d.SavedTo,
                 ["closed"] = d.Closed,
             });
+        }
+        return arr;
+    }
+
+    private static JsonArray FilesJson(IEnumerable<FileWrite> files)
+    {
+        var arr = new JsonArray();
+        foreach (FileWrite f in files)
+        {
+            arr.Add(new JsonObject { ["path"] = f.Path, ["existed"] = f.Existed, ["written"] = f.Written });
         }
         return arr;
     }

@@ -88,6 +88,8 @@ class ModeState:
     _dry: dict[str, float] = field(default_factory=dict)
     _receipts: dict[str, dict[str, Any]] = field(default_factory=dict)
     _tokens: dict[str, _Pending] = field(default_factory=dict)
+    #: ADR-041 §3: fingerprint → what the dry run announced it would overwrite.
+    _overwrites: dict[str, list[str]] = field(default_factory=dict)
 
     # -- the choice ---------------------------------------------------------------------------
 
@@ -136,12 +138,13 @@ class ModeState:
                     "arguments and dry_run true, read the change receipt, then keep it",
                     {"tool": name},
                 )
-        if needs_agreement(op, args) and keeps(op, args):
-            await self._agreement(fp, name, expected_document)
+        if keeps(op, args) and (needs_agreement(op, args) or self._overwrites.get(fp)):
+            await self._agreement(fp, name, expected_document, self._overwrites.get(fp))
         if keeps(op, args):
             # One dry run allows one keep: the same change kept again needs a new dry run.
             self._dry.pop(fp, None)
             self._receipts.pop(fp, None)
+            self._overwrites.pop(fp, None)
 
     def after(
         self,
@@ -162,6 +165,11 @@ class ModeState:
             changes = run.get("changes")
             if isinstance(changes, dict):
                 self._receipts[fp] = changes
+            found = overwrites(result)
+            if found:
+                self._overwrites[fp] = found
+            else:
+                self._overwrites.pop(fp, None)
 
     def confirm(self, token: str) -> dict[str, Any]:
         """The user agreed in the chat: the change of this token may be kept once."""
@@ -178,7 +186,13 @@ class ModeState:
             "next": "call the same tool again with the same arguments",
         }
 
-    async def _agreement(self, fp: str, name: str, document: dict[str, Any] | None) -> None:
+    async def _agreement(
+        self,
+        fp: str,
+        name: str,
+        document: dict[str, Any] | None,
+        overwritten: list[str] | None = None,
+    ) -> None:
         for token, pending in list(self._tokens.items()):
             if pending.fingerprint == fp and pending.approved:
                 del self._tokens[token]
@@ -188,6 +202,10 @@ class ModeState:
         )
         if name == "baked.accept":
             question = "Heimdall: freeze this baked command so that it can run? Go ahead?"
+        elif overwritten:
+            question = (
+                f"Heimdall: {name} on {title} would overwrite {', '.join(overwritten)}. Go ahead?"
+            )
         else:
             question = (
                 f"Heimdall: {name} on {title} deletes or cannot be undone from Revit. Go ahead?"
@@ -259,10 +277,26 @@ def needs_agreement(op: str, args: dict[str, Any]) -> bool:
     name = str(args.get("name") or "")
     if name in DELETES or name in DOCUMENT_AGREEMENT:
         return True
+    if name == "document.save" and (args.get("inputs") or {}).get("overwrite"):
+        return True  # ADR-041 §3: saving over an existing file
     if name == "batch":
         items = (args.get("inputs") or {}).get("items") or []
         return any(isinstance(i, dict) and i.get("tool") in DELETES for i in items)
     return False
+
+
+def overwrites(result: dict[str, Any]) -> list[str]:
+    """What a dry run announced it would overwrite (ADR-041 §3): existing files, a loaded family
+    replaced. Empty when nothing would be."""
+    run = result.get("run") if isinstance(result.get("run"), dict) else result
+    found: list[str] = []
+    for f in run.get("files") or [] if isinstance(run, dict) else []:
+        if isinstance(f, dict) and f.get("existed"):
+            found.append(f"the file {f.get('path')}")
+    inner = result.get("result")
+    if isinstance(inner, dict) and inner.get("replaced"):
+        found.append(f"the loaded family {inner.get('family')}")
+    return found
 
 
 def fingerprint(op: str, args: dict[str, Any], expected_document: dict[str, Any] | None) -> str:

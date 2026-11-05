@@ -9,6 +9,8 @@ using Xunit;
 
 using Rift.Scripting;
 using Rift.Scripting.Python;
+using Rift.Scripting.Runs;
+using Rift.Scripting.Tools;
 
 namespace Rift.Tests;
 
@@ -56,6 +58,55 @@ public sealed class ScriptPolicyTests : IDisposable
         CompileResult c = Refused(code);
         Assert.Contains(what, c.Message, StringComparison.Ordinal);
         Assert.Contains("RIFT Python scripts", c.Message, StringComparison.Ordinal);
+    }
+
+    // ── ADR-041 §5: document authoring in a modify run ────────────────────────────────────────
+
+    [Theory]
+    [InlineData("fdoc = app.NewFamilyDocument('C:/t.rft')\n")]
+    [InlineData("fdoc = doc.EditFamily(fam)\n")]
+    [InlineData("other = app.OpenDocumentFile('C:/x.rvt')\n")]
+    public void Creating_or_opening_a_document_is_refused_in_a_query_and_allowed_in_a_modify_run(string code)
+    {
+        CompileResult query = _engine.Compile(code, "<test>", ScriptTrust.Agent, RunPurpose.Query);
+        Assert.False(query.Ok);
+        Assert.Equal("PolicyError", query.ErrorType);
+        Assert.Contains("run_modify", query.Message, StringComparison.Ordinal);
+        CompileResult modify = _engine.Compile(code, "<test>", ScriptTrust.Agent, RunPurpose.Modify);
+        Assert.True(modify.Ok, modify.Message);
+        Assert.Equal(RunPurpose.Modify, modify.Script!.Purpose);
+    }
+
+    [Theory]
+    [InlineData("uiapp.OpenAndActivateDocument('C:/x.rvt')\n", "OpenAndActivateDocument")]
+    [InlineData("uiapp.PostCommand(None)\n", "PostCommand")]
+    [InlineData("def f(s, e):\n    pass\nuiapp.Idling += f\n", "Idling")]
+    public void A_modify_run_still_refuses_activation_posted_commands_and_events(string code, string what)
+    {
+        CompileResult c = _engine.Compile(code, "<test>", ScriptTrust.Agent, RunPurpose.Modify);
+        Assert.False(c.Ok);
+        Assert.Contains(what, c.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_document_member_built_at_run_time_follows_the_purpose()
+    {
+        CompileResult modify = _engine.Compile("name = 'NewFamily' + 'Document'\nresult = hasattr(app, name)\n", "<test>", ScriptTrust.Agent, RunPurpose.Modify);
+        Assert.True(modify.Ok, modify.Message);
+        RunResult r = _engine.Run(modify.Script!, Context(), TimeSpan.FromSeconds(30), CancellationToken.None);
+        Assert.Null(r.Error);
+        RunResult q = Run("name = 'NewFamily' + 'Document'\nresult = getattr(app, name)\n");
+        Assert.NotNull(q.Error);
+    }
+
+    [Fact]
+    public void Rift_family_is_importable_by_assistant_scripts_and_knows_the_run()
+    {
+        string lib = string.Join("\\", "C:", "lib");
+        _engine.SetModuleVariable("rift_family", "_ctx", new FamilyRunContext(true, WritePermits.Of(lib + "\\Table.rfa"), _ => true, _ => Array.Empty<string>()));
+        RunResult r = Run("import rift_family as F\nresult = [F.may_write(r'" + lib + "\\table.RFA'), F.may_write(r'" + lib + "\\Other.rfa'), F.file_exists('x'), round(F.mm(1), 1)]\n");
+        Assert.Null(r.Error);
+        Assert.Equal("[[true,true],[false,true],true,304.8]", r.Value!.ToJsonString());
     }
 
     [Fact]
@@ -347,7 +398,7 @@ result = [label, total, squares[2], len(unique), len(nested), key[0], list(gen()
 
     [Theory]
     [InlineData("PostCommand", "deferred code")]
-    [InlineData("OpenDocumentFile", "open, create or copy documents")]
+    [InlineData("OpenDocumentFile", "create or open documents")]
     [InlineData("CopyModel", "open, create or copy documents")]
     [InlineData("Idling", "Revit events")]
     [InlineData("Name", null)]

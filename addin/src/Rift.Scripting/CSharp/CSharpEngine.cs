@@ -97,7 +97,9 @@ public sealed class CSharpEngine : IScriptEngine
     /// framework and every assembly loaded in the host (the user's add-ins) with no symbol refused but event subscriptions.
     /// The syntax checks and the timeout checks hold in both cases.
     /// </summary>
-    public CompileResult Compile(string source, string fileName, ScriptTrust trust)
+    public CompileResult Compile(string source, string fileName, ScriptTrust trust) => Compile(source, fileName, trust, RunPurpose.Query);
+
+    public CompileResult Compile(string source, string fileName, ScriptTrust trust, RunPurpose purpose)
     {
         bool unrestricted = trust == ScriptTrust.Unrestricted;
         ArgumentNullException.ThrowIfNull(source);
@@ -137,7 +139,7 @@ public sealed class CSharpEngine : IScriptEngine
                 error.Id + ": " + error.GetMessage(CultureInfo.InvariantCulture));
         }
         SemanticModel model = compilation.GetSemanticModel(tree);
-        IReadOnlyList<CSharpViolation> symbolViolations = CSharpPolicy.CheckSymbols(body, model, HeaderLines, _shape.Profile, unrestricted);
+        IReadOnlyList<CSharpViolation> symbolViolations = CSharpPolicy.CheckSymbols(body, model, HeaderLines, _shape.Profile, unrestricted, purpose);
         if (symbolViolations.Count > 0)
         {
             return Refused(symbolViolations);
@@ -154,7 +156,7 @@ public sealed class CSharpEngine : IScriptEngine
             Diagnostic d = result.Diagnostics.First(x => x.Severity == DiagnosticSeverity.Error);
             return new CompileResult(false, null, ScriptLine(d.Location), 0, "internal rewrite error " + d.Id + ": " + d.GetMessage(CultureInfo.InvariantCulture));
         }
-        return new CompileResult(true, new CompiledScript(Language, sha, pe.ToArray()) { Trust = trust }, 0, 0, null);
+        return new CompileResult(true, new CompiledScript(Language, sha, pe.ToArray()) { Trust = trust, Purpose = purpose }, 0, 0, null);
     }
 
     public RunResult Run(CompiledScript script, ScriptContext context, TimeSpan timeout, CancellationToken cancellation)

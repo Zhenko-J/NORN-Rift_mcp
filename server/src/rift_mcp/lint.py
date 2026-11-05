@@ -71,8 +71,8 @@ RULES: tuple[tuple[str, str, re.Pattern[str], str], ...] = (
     (
         "E011",
         "error",
-        re.compile(r"\.(Save|SaveAs|Close|SynchronizeWithCentral|SaveCloudModel)\s*\("),
-        "saving, closing or synchronising is blocked during a run (ADR-006): the run would fail",
+        re.compile(r"\.(Save|SynchronizeWithCentral|SaveCloudModel)\s*\("),
+        "saving or synchronising is blocked during a run (ADR-006): the run would fail",
     ),
     (
         "E012",
@@ -121,6 +121,13 @@ RULES: tuple[tuple[str, str, re.Pattern[str], str], ...] = (
         "warning",
         re.compile(r"\bLoadFrom\b|\bAddReference"),
         "loading assemblies from a script is outside the guard's view",
+    ),
+    (
+        "W006",
+        "warning",
+        re.compile(r"\.(SaveAs|Close)\s*\("),
+        "SaveAs and Close work only on a document the run created or opened, to a path in writes "
+        "(ADR-041); on the user's documents the guard cancels them (prefer rift_family.save_as)",
     ),
 )
 

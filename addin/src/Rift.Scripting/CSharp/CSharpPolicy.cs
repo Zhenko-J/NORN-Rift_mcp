@@ -135,7 +135,8 @@ public static class CSharpPolicy
     /// The Loki mode (ADR-037 §4): only event subscriptions are refused (the handler would stop at its first timeout check,
     /// inside the host's own dispatch); every namespace, type and member is allowed.
     /// </param>
-    public static IReadOnlyList<CSharpViolation> CheckSymbols(SyntaxNode body, SemanticModel model, int lineOffset, HostProfile? profile = null, bool unrestricted = false)
+    public static IReadOnlyList<CSharpViolation> CheckSymbols(SyntaxNode body, SemanticModel model, int lineOffset, HostProfile? profile = null, bool unrestricted = false,
+        RunPurpose purpose = RunPurpose.Query)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(model);
@@ -162,7 +163,7 @@ public static class CSharpPolicy
             IEnumerable<ISymbol> symbols = info.Symbol is { } s ? new[] { s } : info.CandidateSymbols;
             foreach (ISymbol symbol in symbols)
             {
-                string? reason = Refusal(symbol, profile);
+                string? reason = Refusal(symbol, profile, purpose);
                 if (reason is not null && seen.Add((Line(n, lineOffset), symbol.ToDisplayString())))
                 {
                     found.Add(new CSharpViolation(Line(n, lineOffset), symbol.ToDisplayString(), reason));
@@ -173,7 +174,7 @@ public static class CSharpPolicy
     }
 
     /// <summary>Why <paramref name="symbol"/> is refused, or null.</summary>
-    public static string? Refusal(ISymbol symbol, HostProfile? profile = null)
+    public static string? Refusal(ISymbol symbol, HostProfile? profile = null, RunPurpose purpose = RunPurpose.Query)
     {
         ArgumentNullException.ThrowIfNull(symbol);
         HostProfile host = profile ?? HostProfile.Revit;
@@ -193,7 +194,9 @@ public static class CSharpPolicy
             return ownerReason;
         }
         // ADR-036: posted commands, updaters, dockable panes and opening or copying documents act after or outside the guard.
+        // ADR-041 §5: a modify run may create or open the documents it then owns.
         if (owner is not null && symbol is not IEventSymbol && host.Deferred.Contains(symbol.Name)
+            && !(purpose == RunPurpose.Modify && ScriptPolicy.DocumentAuthoring.Contains(symbol.Name))
             && owner.ContainingNamespace?.ToDisplayString().StartsWith(host.ApiRoot, StringComparison.Ordinal) == true)
         {
             return host.Reason(symbol.Name);

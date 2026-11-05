@@ -49,7 +49,7 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         // P2 tools that delete: always Keep/Discard in Revit.
         "remove_parameter_binding", "unload_family",
         // ADR-041: family authoring.
-        "create_family",
+        "list_family_templates", "create_family", "edit_family", "set_type_layers",
     };
 
     private readonly EngineFixture _fixture;
@@ -136,25 +136,58 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
             "add_schedule_field", "apply_filter_to_view", "apply_view_template", "assign_material_to_element", "bind_shared_parameter",
             "clear_element_overrides", "create_family", "create_material", "create_project_parameter", "create_schedule", "create_shared_parameter",
             "create_sheet", "create_view_filter", "create_view_template_from_view", "delete_elements", "delete_view_template",
-            "duplicate_family_type", "duplicate_view_template", "format_schedule_field", "load_family", "override_element_graphics",
+            "duplicate_family_type", "duplicate_view_template", "edit_family", "format_schedule_field", "load_family", "override_element_graphics",
             "place_view_on_sheet", "purge_unused", "remove_filter_from_view", "remove_parameter_binding", "rename_family_type",
             "renumber_sheets", "replace_family_type", "set_category_visibility", "set_element_parameters", "set_filter_overrides",
-            "set_schedule_sort_filter", "set_type_parameters", "unload_family",
+            "set_schedule_sort_filter", "set_type_layers", "set_type_parameters", "unload_family",
         }, writes);
     }
 
-    [Fact]
-    public void Create_family_builds_in_a_document_it_owns_and_leaves_closing_to_the_guard()
+    [Theory]
+    [InlineData("create_family")]
+    [InlineData("edit_family")]
+    public void The_family_tools_run_their_body_with_the_assistants_trust_through_rift_family(string name)
     {
-        string body = TypedToolCatalog.Default.Find("create_family")!.Source.Split("# ---- tool body", 2)[1];
-        // ADR-041: the family document is created during the run (owned), loaded into the target, closed by the guard.
-        Assert.Contains("NewFamilyDocument(", body, StringComparison.Ordinal);
-        Assert.Contains(".LoadFamily(doc", body, StringComparison.Ordinal);
-        Assert.Contains("FamilyTemplatePath", body, StringComparison.Ordinal);
-        // An unrelated family with the same name is never reloaded over: the load options refuse and the tool says so.
+        TypedTool tool = TypedToolCatalog.Default.Find(name)!;
+        string body = tool.Source.Split("# ---- tool body", 2)[1];
+        // ADR-041: the body written by the assistant is exec'd under the assistant's trust (policy and façade in Heimdall).
+        Assert.True(tool.RunsAsAgent);
+        Assert.Contains("import rift_family as F", body, StringComparison.Ordinal);
+        Assert.Contains("exec(str(body), ns)", body, StringComparison.Ordinal);
+        // The family document is created or opened through the prelude, flexed, saved only through save_as (declared path), loaded.
+        Assert.Contains("F.flex(fdoc)", body, StringComparison.Ordinal);
+        Assert.Contains("F.save_as(fdoc", body, StringComparison.Ordinal);
+        Assert.Contains("F.load(fdoc, doc", body, StringComparison.Ordinal);
+        // A family already in the model is never reloaded over without overwrite.
         Assert.Contains("already in the model", body, StringComparison.Ordinal);
-        // Tranche 1: no body, no save_to yet.
-        Assert.Contains("not available yet", body, StringComparison.Ordinal);
+        // Compiles under the assistant's trust for a modify run (no refused name in the tool itself).
+        CompileResult agent = _fixture.Engine.Compile(tool.Source, name + ".py", ScriptTrust.Agent, RunPurpose.Modify);
+        Assert.True(agent.Ok, agent.Message);
+    }
+
+    [Fact]
+    public void Only_the_family_tools_run_as_the_assistant()
+    {
+        Assert.Equal(new[] { "create_family", "edit_family" },
+            TypedToolCatalog.Default.All.Where(t => t.RunsAsAgent).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Set_type_layers_validates_before_the_transaction_and_checks_the_structure()
+    {
+        string body = TypedToolCatalog.Default.Find("set_type_layers")!.Source.Split("# ---- tool body", 2)[1];
+        Assert.True(body.IndexOf("thickness_mm must be positive", StringComparison.Ordinal) < body.IndexOf("with tx(", StringComparison.Ordinal));
+        Assert.Contains("cs.IsValid(doc", body, StringComparison.Ordinal);
+        Assert.Contains("SetNumberOfShellLayers", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_prelude_is_a_module_not_a_tool()
+    {
+        Assert.Null(TypedToolCatalog.Default.Find("_family"));
+        Assert.Contains("def box(", FamilyPrelude.Source, StringComparison.Ordinal);
+        Assert.Contains("def label_dim(", FamilyPrelude.Source, StringComparison.Ordinal);
+        Assert.Contains("def save_as(", FamilyPrelude.Source, StringComparison.Ordinal);
     }
 
     [Fact]

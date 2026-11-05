@@ -24,7 +24,9 @@ namespace Rift.Revit.Ops;
 /// closing and synchronising need a working mode (ADR-037, <c>MODE_REQUIRED</c> otherwise) and show nothing in Revit: in
 /// Heimdall the server asks the user in the chat before closing or synchronising, in Loki nobody is asked. Runs on the API
 /// thread between jobs, so never while a script runs. Revit cannot close the active document through its API: <c>close</c>
-/// takes another open document.
+/// takes another open document. ADR-041 §6: <c>open</c> with <c>background</c> opens without showing (the document can then be
+/// the target of any tool through <c>expected_document</c>); <c>save</c> with <c>save_as</c> saves under a new name, a
+/// never-saved document included; a family template (<c>.rft</c>) is never opened as such (<c>create_family</c> starts from it).
 /// </summary>
 internal sealed class DocumentOp : IToolHandler
 {
@@ -76,6 +78,16 @@ internal sealed class DocumentOp : IToolHandler
         {
             throw new OperationException(ErrorCodes.BadRequest, "no such file", refused: true);
         }
+        if (string.Equals(Path.GetExtension(path), ".rft", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new OperationException(ErrorCodes.BadRequest, "a family template is not opened as a document (saving it would overwrite the template): use create_family with this template", refused: true);
+        }
+        if (Flag(inputs, "background"))
+        {
+            Document doc = uiapp.Application.OpenDocumentFile(path);
+            _log.Write("document opened in the background by the assistant");
+            return Describe(doc, "opened in the background");
+        }
         UIDocument opened = uiapp.OpenAndActivateDocument(path);
         _log.Write("document opened by the assistant");
         return Describe(opened.Document, "opened");
@@ -84,14 +96,37 @@ internal sealed class DocumentOp : IToolHandler
     private JsonNode SaveDocument(UIApplication uiapp, JsonObject inputs)
     {
         Document doc = Find(uiapp, Str(inputs, "document"));
+        string? saveAs = Str(inputs, "save_as");
+        if (saveAs is not null)
+        {
+            string wanted = doc.IsFamilyDocument ? ".rfa" : ".rvt";
+            string ext = Path.GetExtension(saveAs);
+            bool ok = Path.IsPathFullyQualified(saveAs) && (string.Equals(ext, wanted, StringComparison.OrdinalIgnoreCase)
+                || (!doc.IsFamilyDocument && string.Equals(ext, ".rte", StringComparison.OrdinalIgnoreCase)));
+            if (!ok)
+            {
+                throw new OperationException(ErrorCodes.BadRequest, "save_as must be an absolute path ending with " + wanted + (doc.IsFamilyDocument ? string.Empty : " or .rte"), refused: true);
+            }
+            bool overwrite = Flag(inputs, "overwrite");
+            if (File.Exists(saveAs) && !overwrite)
+            {
+                throw new OperationException(ErrorCodes.BadRequest, "a file exists at save_as: pass overwrite true to replace it", refused: true);
+            }
+            var options = new SaveAsOptions { OverwriteExistingFile = overwrite, Compact = true };
+            doc.SaveAs(saveAs, options);
+            _log.Write("document saved as by the assistant (overwrite=" + overwrite + ")");
+            return Describe(doc, "saved as");
+        }
         if (string.IsNullOrEmpty(RevitRunHost.DocumentPath(doc)))
         {
-            throw new OperationException(ErrorCodes.BadRequest, "the document was never saved: save it once yourself (Save As) first", refused: true);
+            throw new OperationException(ErrorCodes.BadRequest, "the document was never saved: pass save_as with the path to save it under", refused: true);
         }
         doc.Save();
         _log.Write("document saved by the assistant");
         return Describe(doc, "saved");
     }
+
+    private static bool Flag(JsonObject inputs, string key) => inputs[key] is JsonValue v && v.TryGetValue(out bool b) && b;
 
     private JsonNode CloseDocument(UIApplication uiapp, JsonObject inputs)
     {
@@ -101,7 +136,7 @@ internal sealed class DocumentOp : IToolHandler
         {
             throw new OperationException(ErrorCodes.BadRequest, "Revit cannot close the active document through its API: activate another document first", refused: true);
         }
-        bool save = inputs["save"] is JsonValue s && s.TryGetValue(out bool b) && b;
+        bool save = Flag(inputs, "save");
         JsonNode described = Describe(doc, save ? "saved and closed" : "closed");
         doc.Close(save);
         _log.Write("document closed by the assistant (save=" + save + ")");

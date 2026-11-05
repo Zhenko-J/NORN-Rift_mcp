@@ -33,6 +33,18 @@ public interface IScriptEngine : IDisposable
     CompileResult Compile(string source, string fileName, ScriptTrust trust);
 
     /// <summary>
+    /// ADR-041 §5: compiles for a read (<see cref="RunPurpose.Query"/>) or a modify run (<see cref="RunPurpose.Modify"/>),
+    /// where an assistant's script may create or open a document the run then owns. Engines without the distinction
+    /// compile as for a query.
+    /// </summary>
+    CompileResult Compile(string source, string fileName, ScriptTrust trust, RunPurpose purpose) => Compile(source, fileName, trust);
+
+    /// <summary>Sets a variable of a module the engine installed (<c>rift_family._ctx</c>, ADR-041); nothing in engines without modules.</summary>
+    void SetModuleVariable(string moduleName, string name, object? value)
+    {
+    }
+
+    /// <summary>
     /// Runs a compiled script. Must be called on the Revit API thread, inside the run guard. Throws
     /// <see cref="TimeoutUnavailableException"/> before executing anything when the timeout cannot be enforced.
     /// </summary>
@@ -40,6 +52,13 @@ public interface IScriptEngine : IDisposable
 }
 
 /// <summary>Who wrote a script (ADR-036): the assistant (or the user through it), or RIFT itself.</summary>
+/// <summary>ADR-041 §5: what a script is compiled for; a modify run may create or open documents, a query may not.</summary>
+public enum RunPurpose
+{
+    Query,
+    Modify,
+}
+
 public enum ScriptTrust
 {
     /// <summary>Code sent by a client: <c>run_query</c>, <c>run_modify</c>, a baked command. Checked and restricted.</summary>
@@ -58,6 +77,8 @@ public enum ScriptTrust
 public sealed record CompiledScript(string Language, string Sha256, object Handle)
 {
     public ScriptTrust Trust { get; init; } = ScriptTrust.Agent;
+
+    public RunPurpose Purpose { get; init; } = RunPurpose.Query;
 }
 
 public sealed record CompileResult(bool Ok, CompiledScript? Script, int Line, int Column, string? Message)

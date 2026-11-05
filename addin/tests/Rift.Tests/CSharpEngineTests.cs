@@ -119,7 +119,7 @@ public sealed class CSharpEngineTests : IClassFixture<CSharpEngineTests.Fixture>
 
     [Theory]
     [InlineData("PostCommand", "deferred code")]
-    [InlineData("OpenDocumentFile", "open, create or copy documents")]
+    [InlineData("OpenDocumentFile", "create or open documents")]
     [InlineData("CopyModel", "open, create or copy documents")]
     [InlineData("Refresh", null)]
     public void Revit_members_that_defer_code_or_open_documents_are_refused(string member, string? reason)

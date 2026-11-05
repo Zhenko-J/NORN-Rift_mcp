@@ -51,8 +51,18 @@ _sys.settrace = _refuse_settrace
 _sys.setprofile = _refuse_settrace
 """;
 
+    /// <summary>Installs RIFT's own module (ADR-041): exec'd once with the real builtins, then found by import.</summary>
+    private const string ModuleInstaller = """
+import sys as _sys
+_m = type(_sys)(_name)
+_m.__file__ = '<' + _name + '>'
+exec(_src, _m.__dict__)
+_sys.modules[_name] = _m
+""";
+
     private readonly ScriptEngine _engine;
     private readonly object _runLock = new();
+    private readonly IReadOnlySet<string> _refusedModify;
     private readonly Action<ScriptEngine, TracebackDelegate?> _setTrace;
     private readonly int _maxOutputBytes;
     private readonly Dictionary<string, object?> _namespaces = new(StringComparer.Ordinal);
@@ -87,6 +97,7 @@ _sys.setprofile = _refuse_settrace
         IReadOnlySet<string>? refusedMembers = null)
     {
         _refused = refusedMembers ?? ScriptPolicy.Default;
+        _refusedModify = ScriptPolicy.ForModify(_refused);
         _betweenRuns = BetweenRuns;
         var options = new Dictionary<string, object>
         {
@@ -117,6 +128,7 @@ _sys.setprofile = _refuse_settrace
             _engine.Runtime.LoadAssembly(asm);
         }
         _engine.CreateScriptSourceFromString(SysLock, "<" + Brand.Id + "-sys>", SourceCodeKind.File).Execute(_engine.CreateScope());
+        InstallModule(Rift.Scripting.Tools.FamilyPrelude.ModuleName, Rift.Scripting.Tools.FamilyPrelude.Source);
 
         TraceEventsCompiledBefore = CountTraceEvents(compileAfterSetTrace: false);
         TraceEventsCompiledAfter = CountTraceEvents(compileAfterSetTrace: true);
@@ -180,13 +192,15 @@ _sys.setprofile = _refuse_settrace
 
     public CompileResult Compile(string source, string fileName) => Compile(source, fileName, ScriptTrust.Agent);
 
-    public CompileResult Compile(string source, string fileName, ScriptTrust trust)
+    public CompileResult Compile(string source, string fileName, ScriptTrust trust) => Compile(source, fileName, trust, RunPurpose.Query);
+
+    public CompileResult Compile(string source, string fileName, ScriptTrust trust, RunPurpose purpose)
     {
         ArgumentNullException.ThrowIfNull(source);
         string sha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source))).ToLowerInvariant();
         if (trust == ScriptTrust.Agent)
         {
-            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, _refused, _profile);
+            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, Refused(purpose), _profile);
             if (violations.Count > 0)
             {
                 return new CompileResult(false, null, violations[0].Line, 0, PythonPolicy.Message(violations)) { ErrorType = "PolicyError" };
@@ -199,7 +213,7 @@ _sys.setprofile = _refuse_settrace
             CompiledCode code = src.Compile();
             // Under late compilation the run recompiles the narrowed text with the hook active.
             object handle = LateCompile ? narrowed : code;
-            return new CompileResult(true, new CompiledScript(Language, sha, handle) { Trust = trust }, 0, 0, null);
+            return new CompileResult(true, new CompiledScript(Language, sha, handle) { Trust = trust, Purpose = purpose }, 0, 0, null);
         }
         catch (SyntaxErrorException ex)
         {
@@ -242,7 +256,7 @@ _sys.setprofile = _refuse_settrace
             var stdout = new BoundedWriter(_maxOutputBytes, context.Stdout);
             var stderr = new BoundedWriter(_maxOutputBytes, context.Stderr);
             var refused = new List<string>();
-            ScriptScope scope = PrepareScope(context, refused, script.Trust);
+            ScriptScope scope = PrepareScope(context, refused, script.Trust, script.Purpose);
 
             ScriptScope sys = _engine.GetSysModule();
             object? oldOut = sys.GetVariable("stdout");
@@ -325,8 +339,28 @@ _sys.setprofile = _refuse_settrace
         _engine.Runtime.Shutdown();
     }
 
-    private ScriptScope PrepareScope(ScriptContext context, List<string> refused, ScriptTrust trust)
+    private IReadOnlySet<string> Refused(RunPurpose purpose) => purpose == RunPurpose.Modify ? _refusedModify : _refused;
+
+    private void InstallModule(string name, string source)
     {
+        ScriptScope setup = _engine.CreateScope();
+        setup.SetVariable("_name", name);
+        setup.SetVariable("_src", source);
+        _engine.CreateScriptSourceFromString(ModuleInstaller, "<" + Brand.Id + "-module>", SourceCodeKind.File).Execute(setup);
+    }
+
+    public void SetModuleVariable(string moduleName, string name, object? value)
+    {
+        if (_engine.GetSysModule().GetVariable("modules") is IronPython.Runtime.PythonDictionary modules
+            && modules.TryGetValue(moduleName, out object? m) && m is not null)
+        {
+            _engine.Operations.SetMember(m, name, value);
+        }
+    }
+
+    private ScriptScope PrepareScope(ScriptContext context, List<string> refused, ScriptTrust trust, RunPurpose purpose)
+    {
+        IReadOnlySet<string> refusedNames = Refused(purpose);
         ScriptScope scope = _engine.CreateScope();
         scope.SetVariable("uiapp", context.UiApp);
         scope.SetVariable("app", context.App);
@@ -349,14 +383,14 @@ _sys.setprofile = _refuse_settrace
         // ADR-036: an assistant's script. Code built from strings is checked like the script itself.
         string CheckAndNarrow(string source)
         {
-            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, _refused, _profile);
+            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, refusedNames, _profile);
             if (violations.Count > 0)
             {
                 throw new ArgumentException(PythonPolicy.Message(violations));
             }
             return ExceptNarrower.Narrow(_engine, source);
         }
-        var restrictions = new AgentRestrictions(name => PythonPolicy.NameRefusal(name, _refused, _profile), FacadeTypes());
+        var restrictions = new AgentRestrictions(name => PythonPolicy.NameRefusal(name, refusedNames, _profile), FacadeTypes());
         object? facade = ImportGuard.Install(scope, _engine, name => refused.Add(name), CheckAndNarrow, restrictions);
         foreach (KeyValuePair<string, object?> extra in context.Extras)
         {

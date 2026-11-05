@@ -267,15 +267,81 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("family", Ref | None, None, "family, to disambiguate a type name"),
         ("new_name", str, REQUIRED, "new name"),
     ],
+    "list_family_templates": [
+        ("language", str | None, None, "part of the language subfolder name (e.g. 'French')"),
+        ("category", str | None, None, "part of the template name (e.g. 'Furniture')"),
+    ],
     "create_family": [
         (
             "template",
             str,
             REQUIRED,
             "family template: name of an installed .rft (e.g. 'Metric Generic Model') "
-            "or its absolute path",
+            "or its absolute path (list_family_templates)",
         ),
-        ("name", str, REQUIRED, "name of the new family in the model"),
+        ("name", str, REQUIRED, "name of the new family"),
+        (
+            "body",
+            str | None,
+            None,
+            "IronPython run inside the family document: fdoc, project, app, F (rift_family: "
+            "ref_plane, param, set_type, label_dim, box, extrusion, sweep, revolution, blend, "
+            "subcategory, material, visibility, symbolic_lines, detail_lines, text, nest…), MM",
+        ),
+        (
+            "save_to",
+            str | None,
+            None,
+            "absolute folder (the file takes the family name) or .rfa path; nothing is written "
+            "during a dry run",
+        ),
+        ("load", bool, True, "load the family into the model"),
+        ("overwrite", bool, False, "replace a loaded family of that name, or an existing .rfa"),
+        ("overwrite_parameters", bool, False, "when replacing, also replace the type values"),
+        (
+            "place",
+            dict[str, Any] | bool | None,
+            None,
+            "place one instance: {type, level, at_mm: [x, y, z], view} (true: defaults)",
+        ),
+        ("flex", bool, True, "apply every type in turn; a family that fails is not loaded"),
+    ],
+    "edit_family": [
+        ("family", Ref | None, None, "a family of the model (name or id)"),
+        ("path", str | None, None, "or an absolute .rfa of the library"),
+        (
+            "body",
+            str | None,
+            None,
+            "IronPython run inside the family document (see create_family)",
+        ),
+        (
+            "save_to",
+            str | None,
+            None,
+            "absolute folder or .rfa path; with path and overwrite, the file itself is rewritten",
+        ),
+        ("overwrite", bool, False, "replace an existing file or a loaded family of that name"),
+        ("reload", bool, True, "reload into the model; placed instances follow"),
+        ("overwrite_parameters", bool, False, "when reloading, also replace the type values"),
+        ("flex", bool, True, "apply every type in turn; a family that fails is not reloaded"),
+    ],
+    "set_type_layers": [
+        ("type", Ref, REQUIRED, "wall, floor, roof or ceiling type (name or id)"),
+        ("new_name", str | None, None, "duplicate the type first and change the copy"),
+        (
+            "layers",
+            list[dict[str, Any]],
+            REQUIRED,
+            "from the exterior/top side: [{function: structure|substrate|insulation|finish1|"
+            "finish2|membrane, material, thickness_mm, core: false, wraps: false}]",
+        ),
+        (
+            "wrapping",
+            dict[str, Any] | None,
+            None,
+            "{inserts: none|exterior|interior|both, ends: none|exterior|interior}",
+        ),
     ],
     "load_family": [
         ("path", str, REQUIRED, "absolute path of the .rfa file"),
@@ -476,6 +542,43 @@ def signature(name: str, writes: bool) -> inspect.Signature:
 
 WRITE_KEYS = ("dry_run", "policy", "allow_reference")
 
+#: ADR-041: tools whose ``save_to`` becomes the run's declared write path (``args.writes``).
+FAMILY_FILE_TOOLS = frozenset({"create_family", "edit_family"})
+
+
+def _absolute(path: str) -> bool:
+    p = str(path).strip().strip('"')
+    return len(p) > 3 and (p[1:3] == ":\\" or p.startswith("\\\\"))
+
+
+def family_writes(name: str, inputs: dict[str, Any]) -> list[str]:
+    """The .rfa a family tool may write, from ``save_to`` (a folder or a file) and ``path``."""
+    writes: list[str] = []
+    save_to = inputs.get("save_to")
+    if save_to:
+        s = str(save_to).strip().strip('"')
+        if not _absolute(s):
+            raise RiftError("BAD_REQUEST", "save_to must be an absolute folder or .rfa path")
+        if s.lower().endswith(".rfa"):
+            writes.append(s)
+        else:
+            stem = inputs.get("name") or inputs.get("family")
+            if not stem and inputs.get("path"):
+                stem = str(inputs["path"]).replace("/", "\\").split("\\")[-1][:-4]
+            if not stem or not isinstance(stem, str):
+                raise RiftError(
+                    "BAD_REQUEST", "save_to is a folder: pass the family name or a .rfa path"
+                )
+            writes.append(s.rstrip("\\/") + "\\" + stem + ".rfa")
+    path = inputs.get("path")
+    if name == "edit_family" and path and inputs.get("overwrite"):
+        p = str(path).strip().strip('"')
+        if not _absolute(p):
+            raise RiftError("BAD_REQUEST", "path must be an absolute .rfa path")
+        if p.lower() not in [w.lower() for w in writes]:
+            writes.append(p)
+    return writes
+
 
 async def call_typed(
     client: Caller, name: str, writes: bool, kwargs: dict[str, Any]
@@ -494,6 +597,10 @@ async def call_typed(
         if key in kwargs:
             args[key] = kwargs.pop(key)
     args["inputs"] = {k: v for k, v in kwargs.items() if v is not None}
+    if name in FAMILY_FILE_TOOLS:
+        writes = family_writes(name, args["inputs"])
+        if writes:
+            args["writes"] = writes
     try:
         response = await client.call(
             "tool",

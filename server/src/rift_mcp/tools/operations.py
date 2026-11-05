@@ -94,12 +94,31 @@ OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
     ),
     "open_document": (
         "document.open",
-        [("path", str, REQUIRED, "absolute path of a .rvt, .rte, .rfa or .rft file")],
+        [
+            ("path", str, REQUIRED, "absolute path of a .rvt, .rte or .rfa file (not a .rft)"),
+            (
+                "background",
+                bool,
+                False,
+                "open without showing it; the document can then be the expected_document of "
+                "any tool",
+            ),
+        ],
         600,
     ),
     "save_document": (
         "document.save",
-        [("document", str | None, None, "title or path of an open document (default: active)")],
+        [
+            ("document", str | None, None, "title or path of an open document (default: active)"),
+            (
+                "save_as",
+                str | None,
+                None,
+                "save under this absolute path (.rvt/.rte for a project, .rfa for a family); "
+                "needed for a never-saved document",
+            ),
+            ("overwrite", bool, False, "replace an existing file at save_as (Heimdall asks)"),
+        ],
         900,
     ),
     "close_document": (

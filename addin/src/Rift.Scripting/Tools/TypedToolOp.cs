@@ -66,7 +66,8 @@ result = {'items': _rift_out}
             ?? throw new OperationException(ErrorCodes.BadRequest, "tool " + Sanitizer.Sanitize(name, 64) + " is not available", refused: true);
         TimeSpan timeout = Timeout(request);
         JsonObject run = tool.Writes
-            ? _runner.RunFixedModify(request, "tool:" + tool.Name, tool.Source, tool.Name, inputs, timeout, DryRunExtra(request), progress, cancellation)
+            ? _runner.RunFixedModify(request, "tool:" + tool.Name, tool.Source, tool.Name, inputs, timeout, DryRunExtra(request), progress, cancellation,
+                tool.RunsAsAgent ? RunQueryOp.AgentTrust(request) : ScriptTrust.Shipped)
             : _runner.RunFixed(request, "tool:" + tool.Name, tool.Source, tool.Name, timeout, inputs, null, progress, cancellation);
         JsonNode? value = run["result"]?.DeepClone();
         run.Remove("result");

@@ -48,6 +48,7 @@ FIXED_READ_OPS: frozenset[str] = frozenset(
         "tool:audit.p5",
         "tool:audit.p6",
         "tool:history.list",
+        "tool:list_family_templates",
         "tool:targets.list",
         "tool:baked.list",
     }
@@ -642,12 +643,32 @@ TOOLS: tuple[ToolSpec, ...] = (
         "Rename a family type.",
         "rvt-mcp:revit_rename_family_type",
     ),
+    _read(
+        "list_family_templates",
+        "M3",
+        "families",
+        "The family templates (.rft) installed with Revit, by language folder.",
+    ),
     _write(
         "create_family",
         "M3",
         "families",
-        "Create a loadable family from a family template and load it into the model (ADR-041). "
-        "For now one type and no geometry; the family document is closed without saving.",
+        "Create a loadable family from a template, build it with a script (rift_family), flex it, "
+        "save it to a declared path, load it and place it (ADR-041).",
+    ),
+    _write(
+        "edit_family",
+        "M3",
+        "families",
+        "Edit a family of the model or a .rfa with a script, flex it, save it and reload it: "
+        "placed instances follow (ADR-041).",
+    ),
+    _write(
+        "set_type_layers",
+        "M3",
+        "families",
+        "Set the layers (function, material, thickness, core, wrapping) of a wall, floor, roof or "
+        "ceiling type, duplicating it first on request.",
     ),
     _write(
         "load_family",

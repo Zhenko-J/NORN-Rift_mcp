@@ -30,11 +30,28 @@ public static class ScriptPolicy
         "NewProjectTemplateDocument",
         "NewFamilyDocument",
         "NewTitleBlockDocument",
+        "EditFamily",
         "ExternalEvent",
         "IExternalEventHandler",
         "UpdaterRegistry",
         "IUpdater",
     };
+
+    /// <summary>
+    /// ADR-041 §5: the members that create or open a document a modify run then owns (the guard closes it). Refused in
+    /// <c>run_query</c>, allowed in a modify run (<see cref="ForModify"/>).
+    /// </summary>
+    public static readonly IReadOnlySet<string> DocumentAuthoring = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "NewFamilyDocument", "NewProjectDocument", "NewProjectTemplateDocument", "NewTitleBlockDocument", "EditFamily", "OpenDocumentFile",
+    };
+
+    /// <summary><paramref name="refused"/> without <see cref="DocumentAuthoring"/>: the names refused in a modify run.</summary>
+    public static IReadOnlySet<string> ForModify(IReadOnlySet<string> refused)
+    {
+        ArgumentNullException.ThrowIfNull(refused);
+        return new HashSet<string>(refused.Where(n => !DocumentAuthoring.Contains(n)), StringComparer.Ordinal);
+    }
 
     /// <summary>Events of <c>UIApplication</c>, <c>Application</c>, their controlled forms and <c>Document</c> (Revit 2026).</summary>
     public static readonly IReadOnlySet<string> RevitEvents = new HashSet<string>(StringComparer.Ordinal)
@@ -73,8 +90,10 @@ public static class ScriptPolicy
         {
             return "Revit events are not available to scripts: the handler would run after the run and its guard";
         }
-        return name.StartsWith("Open", StringComparison.Ordinal) || name.StartsWith("New", StringComparison.Ordinal) || name == "CopyModel"
-            ? "scripts may not open, create or copy documents (use open_document)"
+        return name.StartsWith("Open", StringComparison.Ordinal) || name.StartsWith("New", StringComparison.Ordinal) || name is "CopyModel" or "EditFamily"
+            ? (DocumentAuthoring.Contains(name)
+                ? "a query may not create or open documents: do it in run_modify or with create_family / edit_family (ADR-041)"
+                : "scripts may not open, create or copy documents (use open_document)")
             : "deferred code is not available to scripts: it would run after the run and its guard";
     }
 }

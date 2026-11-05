@@ -11,13 +11,17 @@ Ouvert le 2026-11-04 à la demande du mainteneur : « RIFT doit permettre de fai
 - [ ] 1 — Balle traçante : famille vide créée, chargée, annulable (ADR-041 avant le code ; R1 tranche les incertitudes 2 et 5)
   - 2026-11-04 : code et tests faits hors Revit (ADR-041 au journal ; `OwnedDocuments`, `WritePermits.None`, garde qui possède et referme, `RunModify`, `create_family.py`, registre, `ARGS`, selftest `family_lifecycle` / `family_keep_undo`). 577 tests add-in, 209 serveur, listes générées à jour. **Reste** : R1 et R3 dans Revit (`rift-mcp selftest --write --keep` sur une copie SANDBOX) après installation du nouvel add-in, Revit fermé.
   - Écart à la porte 3 : le selftest travaille sur la copie SANDBOX affichée, pas sur « un projet neuf créé par le selftest » (la cible non affichée n'arrive qu'en tranche 7).
-- [ ] 2 — Famille paramétrique par corps de script, flexion, pose
-- [ ] 3 — Enregistrer le `.rfa`, essai à blanc sans fichier, accord sur écrasement
-- [ ] 4 — Modifier puis recharger une famille
-- [ ] 5 — Familles d'annotation et cartouche (vérifier les labels d'abord ; retour porte 1 si impossible)
-- [ ] 6 — Types système (`set_type_layers`)
-- [ ] 7 — Travailler dans un autre document
-- [ ] 8 — Les 30 gestes rejoués et la documentation
+- [ ] 2 — Famille paramétrique par corps de script, flexion, pose — code et tests hors Revit faits le 2026-11-05 (`_family.py` = module `rift_family`, `body` en Python seulement, C# reporté ; politique par usage `RunPurpose`)
+- [ ] 3 — Enregistrer le `.rfa`, essai à blanc sans fichier, accord sur écrasement — code et tests faits le 2026-11-05 (`WritePermits`, `args.writes`, `files` dans le reçu, W006, accord Heimdall sur `files[].existed` et `replaced`)
+- [ ] 4 — Modifier puis recharger une famille — code fait le 2026-11-05 (`edit_family`)
+- [ ] 5 — Familles d'annotation et cartouche — code fait le 2026-11-05 ; `label()` ne sait que copier un label d'une famille source (l'API n'en crée pas) : **à vérifier en premier dans Revit, retour porte 1 si la copie échoue**
+- [ ] 6 — Types système — code fait le 2026-11-05 (`set_type_layers`)
+- [ ] 7 — Travailler dans un autre document — code fait le 2026-11-05 (`TargetResolver`, `open_document background`, `save_document save_as/overwrite`, `.rft` refusé)
+- [ ] 8 — Les 30 gestes rejoués et la documentation — documentation faite le 2026-11-05 (README, PROTOCOL, SECURITY, first-session, instructions MCP, CHANGELOG) ; les 30 gestes restent à rejouer dans Revit (`05-recette.md` à écrire)
+
+Écarts à la conception (porte 3) notés le 2026-11-05 : le `body` n'accepte que l'IronPython (C# reporté) ; `label()` copie depuis une famille source au lieu d'un gabarit ; pas de classe `DocumentArgs` ni de test A11 côté add-in (validation testée côté serveur, S3) ; les outils de famille tournent avec la confiance de l'assistant (le préambule `_common.py` a dû éviter le nom `GetField`, confondu avec la réflexion par la politique).
+
+**Toute l'acceptation dans Revit reste à faire** (R1 à R4, critères 1 à 6) : installer l'add-in avec Revit fermé, puis `rift-mcp selftest --write --keep` sur une copie SANDBOX, puis les scénarios des critères.
 
 ## Décisions reportées au journal
 (aucune encore — le journal de RIFT est `docs/DECISIONS.md`, format ADR-NNN)

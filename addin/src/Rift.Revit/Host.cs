@@ -154,7 +154,7 @@ public sealed class Host : IDisposable, IUiHost
         var csharp = new Lazy<Rift.Scripting.CSharp.CSharpEngine>(() => new Rift.Scripting.CSharp.CSharpEngine(
             Rift.Scripting.CSharp.CSharpHostShape.Revit(new[] { typeof(Document).Assembly.Location, typeof(UIDocument).Assembly.Location })));
         Func<IScriptEngine> csharpEngine = () => csharp.Value;
-        var runQuery = new RunQueryOp(engine, runHost, _journal, _log, csharpEngine);
+        var runQuery = new RunQueryOp(engine, runHost, _journal, _log, csharpEngine, hostFor: request => RevitRunHost.For(request, () => _config, _log));
         var router = new RequestRouter(
             new IOperationHandler[]
             {

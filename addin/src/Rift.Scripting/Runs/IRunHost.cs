@@ -56,6 +56,9 @@ public interface IWriteGuard
     /// <summary>Documents owned by the run (ADR-041), so far.</summary>
     IReadOnlyList<OwnedDocument> Owned => Array.Empty<OwnedDocument>();
 
+    /// <summary>Files the run wrote, or would have written during a dry run (ADR-041 §2).</summary>
+    IReadOnlyList<FileWrite> Files => Array.Empty<FileWrite>();
+
     /// <summary>
     /// Unsubscribes first, rolls back what the script left open, then assimilates the target group when
     /// <paramref name="keep"/> is true (and nothing was left open) or rolls it back; the other documents' groups are always
@@ -110,6 +113,9 @@ public sealed record GuardReport(
 
     /// <summary>Write guard only (ADR-041): an owned document could not be closed, so the target was not kept.</summary>
     public bool OwnedLeftOpen { get; init; }
+
+    /// <summary>Write guard only (ADR-041 §2): files written, or reported during a dry run.</summary>
+    public IReadOnlyList<FileWrite> Files { get; init; } = Array.Empty<FileWrite>();
 }
 
 /// <summary>A document other than the target that a modify run committed transactions into (F-R15).</summary>
@@ -136,6 +142,9 @@ public interface IRunHost
 
     /// <summary>The write guard of <c>mode: modify</c> (M2). Hosts that cannot write (PipeHost stand-ins) throw.</summary>
     IWriteGuard CreateWriteGuard() => throw new NotSupportedException("this host cannot run mode: modify");
+
+    /// <summary>ADR-041: the write guard with the files the run may write and whether it is a dry run (then no file is written).</summary>
+    IWriteGuard CreateWriteGuard(WritePermits permits, bool dryRun) => CreateWriteGuard();
 
     /// <summary>The Keep/Discard dialog, or null when none can be shown (policy <c>ask</c> is then refused).</summary>
     IAskDialog? Ask => null;

@@ -61,6 +61,9 @@ internal static class RunArgs
         return policy;
     }
 
+    /// <summary><c>args.writes</c> (ADR-041): the files a modify run may write by saving-as a document it owns.</summary>
+    public static WritePermits Writes(RequestEnvelope request) => WritePermits.Parse(request.Args?["writes"]);
+
     /// <summary><c>args.allow_reference</c>, false by default (ADR-009).</summary>
     public static bool AllowReference(RequestEnvelope request) => Bool(request, "allow_reference") ?? false;
 

@@ -52,12 +52,12 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
     private bool _watch;
     private int _transactions;
 
-    public WriteGuard(UIApplication uiapp, Document target, FileLog log)
+    public WriteGuard(UIApplication uiapp, Document target, FileLog log, WritePermits? permits = null, bool dryRun = false)
     {
         _uiapp = uiapp;
         _target = target;
         _log = log;
-        _owned = new OwnedDocuments(WritePermits.None, dryRun: false, System.IO.File.Exists);
+        _owned = new OwnedDocuments(permits ?? WritePermits.None, dryRun, System.IO.File.Exists);
     }
 
     public bool FailureRolledBack { get; private set; }
@@ -77,6 +77,8 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
     public IReadOnlyList<string> DocumentsOpened => Array.Empty<string>();
 
     public IReadOnlyList<OwnedDocument> Owned => _owned.Report;
+
+    public IReadOnlyList<FileWrite> Files => _owned.Files;
 
     public ChangeReceipt Changes => ChangeReceipt.From(
         _added.Select(kv => (kv.Key, kv.Value.Category, kv.Value.Name)),
@@ -229,6 +231,7 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
             DocumentsOpened = ownedLeftOpen,
             Owned = _owned.Report,
             OwnedLeftOpen = ownedLeftOpen.Length > 0,
+            Files = _owned.Files,
         };
     }
 
