@@ -110,6 +110,16 @@ public sealed class Host : IDisposable, IUiHost
             _card = null;
         }
 
+        try
+        {
+            // ADR-043, domain see: get_dialog names Revit's dialog id from the first dialog of the session.
+            Ops.DialogEvents.Arm(app, _log);
+        }
+        catch (Exception ex)
+        {
+            _log.Write("dialog events unavailable: " + ex);
+        }
+
         var busy = new BusyProbe(app.MainWindowHandle);
         _dispatcher = new RevitDispatcher(generation, _log) { BusyProbe = busy.Reason };
         _dispatcher.Create();

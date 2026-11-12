@@ -78,16 +78,24 @@ internal sealed class DialogOp : IToolHandler
 
 /// <summary>
 /// Records what Revit announces through <c>UIApplication.DialogBoxShowing</c> into <see cref="DialogRecorder.Shared"/>, so
-/// that <c>dialog.read</c> can name a dialog's id. Subscribed once, on the API thread, by the first see call that runs
-/// there (<c>capture.view</c>). It only records: it never overrides a result, so the dialog shows as usual (the write
-/// guard of a modify run still cancels the dialogs a script raises, ADR-009).
+/// that <c>dialog.read</c> can name a dialog's id. Subscribed once: at start-up by the host (<see cref="Arm"/>), else
+/// on the API thread by the first see call that runs there (<c>capture.view</c>). It only records: it never overrides a
+/// result, so the dialog shows as usual (the write guard of a modify run still cancels the dialogs a script raises,
+/// ADR-009).
 /// </summary>
 internal static class DialogEvents
 {
     private static readonly object s_gate = new();
     private static bool s_armed;
 
-    public static void Ensure(UIApplication uiapp, FileLog log)
+    /// <summary>At start-up (integration of M8): dialog ids are known from the first dialog of the session.</summary>
+    public static void Arm(UIControlledApplication app, FileLog log) =>
+        Subscribe(() => app.DialogBoxShowing += OnShowing, log, "at start-up");
+
+    public static void Ensure(UIApplication uiapp, FileLog log) =>
+        Subscribe(() => uiapp.DialogBoxShowing += OnShowing, log, "on first capture");
+
+    private static void Subscribe(Action subscribe, FileLog log, string when)
     {
         lock (s_gate)
         {
@@ -95,11 +103,11 @@ internal static class DialogEvents
             {
                 return;
             }
-            uiapp.DialogBoxShowing += OnShowing;
+            subscribe();
             s_armed = true;
         }
         DialogRecorder.Shared.MarkArmed();
-        log.Write("dialog events recorded (DialogBoxShowing)");
+        log.Write("dialog events recorded (DialogBoxShowing) " + when);
     }
 
     private static void OnShowing(object? sender, DialogBoxShowingEventArgs e)

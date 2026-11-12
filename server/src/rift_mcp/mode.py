@@ -157,7 +157,9 @@ class ModeState:
                 )
         large = self._large.get(fp)
         if keeps(op, args) and (needs_agreement(op, args) or self._overwrites.get(fp) or large):
-            await self._agreement(fp, name, expected_document, self._overwrites.get(fp), large)
+            await self._agreement(
+                fp, name, expected_document, self._overwrites.get(fp), large, args.get("inputs")
+            )
         if keeps(op, args):
             # One dry run allows one keep: the same change kept again needs a new dry run.
             self._dry.pop(fp, None)
@@ -217,6 +219,7 @@ class ModeState:
         document: dict[str, Any] | None,
         overwritten: list[str] | None = None,
         large: int | None = None,
+        inputs: Any = None,
     ) -> None:
         for token, pending in list(self._tokens.items()):
             if pending.fingerprint == fp and pending.approved:
@@ -227,6 +230,13 @@ class ModeState:
         )
         if name == "baked.accept":
             question = "Heimdall: freeze this baked command so that it can run? Go ahead?"
+        elif name == "dialog.answer" and isinstance(inputs, dict) and inputs.get("button"):
+            # ADR-043, domain see: the user agrees to one button, named in the question.
+            button = str(inputs["button"])[:80]
+            question = (
+                f"Heimdall: press '{button}' in the Revit dialog blocking {title}? Pressing it "
+                "may change the model outside Revit's undo. Go ahead?"
+            )
         elif overwritten:
             question = (
                 f"Heimdall: {name} on {title} would overwrite {', '.join(overwritten)}. Go ahead?"

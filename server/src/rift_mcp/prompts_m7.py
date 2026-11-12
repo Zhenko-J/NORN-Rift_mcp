@@ -32,10 +32,13 @@ M7_PROMPTS: dict[str, tuple[str, str]] = {
         """Round-trip the parameters of a category through a file. Scope: {scope}.
 
 1. export_elements_csv into a folder the user chooses; tell them the path and the columns.
-2. Wait until the user says the file is edited; read it (the client reads it on this machine).
-3. Compare with the model (get_element_parameters) and list only the changed values.
-4. Write them with set_element_parameters inside batch (50 items at most per batch), dry run
-   first, then keep after the user agrees with the receipt."""
+2. Wait until the user says the file is edited (CSV or XLSX).
+3. import_parameters {{path, expected_document}} as a dry run: show the summary, the rows not
+   applied (not_found, ambiguous_key, read_only, wrong_unit_or_type, conflict) and the receipt.
+   A schedule export (export_schedule_csv) has no id column: use match_by parameter on a key
+   field such as Mark or Sheet Number.
+4. After the user agrees, call it again with the same arguments and dry_run false (one undo
+   entry); record_change the reason."""
         + _TAIL,
     ),
     "naming_normalization": (

@@ -60,12 +60,25 @@ def render_recette() -> str:
     return "\n\n".join(parts).rstrip() + "\n"
 
 
+def entry_lines(text: str) -> list[str]:
+    """The changelog entry of a domain file: its non-empty lines up to the first heading or HTML
+    comment. What follows (decisions, notes "For the integrator" / "Pour l'intégrateur") stays in
+    the plan and never reaches CHANGELOG.md."""
+    lines: list[str] = []
+    for ln in text.splitlines():
+        if ln.lstrip().startswith(("#", "<!--")):
+            break
+        if ln.strip():
+            lines.append(ln)
+    return lines
+
+
 def changelog_lines() -> list[str]:
     lines: list[str] = []
     for domain, _, _ in domains():
         source = PLAN / "changelog" / f"{domain}.md"
         if source.is_file():
-            lines += [ln for ln in source.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            lines += entry_lines(source.read_text(encoding="utf-8"))
     return lines
 
 

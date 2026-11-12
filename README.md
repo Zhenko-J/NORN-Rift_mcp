@@ -424,10 +424,10 @@ The listing below is generated from the tool registry (`server/src/rift_mcp/regi
 | `describe_api` | code | `auto` | implemented | — |
 | `find_elements_by_key` | elements | `auto` | implemented | — |
 | `import_parameters` | parameters | `never_auto` | implemented | — |
-| `list_toolsets` | session | `ask` | implemented | — |
+| `list_toolsets` | session | `auto` | implemented | — |
 | `enable_toolsets` | session | `ask` | implemented | — |
 | `disable_toolsets` | session | `ask` | implemented | — |
-| `describe_tool` | session | `ask` | implemented | — |
+| `describe_tool` | session | `auto` | implemented | — |
 | `create_stairs` | model | `never_auto` | implemented | `rvt-mcp:revit_stairs` |
 | `create_railing` | model | `never_auto` | implemented | — |
 | `list_stairs` | model | `auto` | implemented | — |
@@ -550,10 +550,10 @@ The [2026-10-16 benchmark](docs/benchmark/2026-10-16-comparison.md) tested the c
 | Medium | SANDBOX markers matched as substrings, so a file named `Copyright...` counted as a SANDBOX copy. A script can also edit `config.json` (through the file-system issue above). | markers fixed after the benchmark (delimited words, at least 4 characters); since ADR-036 scripts have no file access to reach `config.json` | Choose distinctive markers in `config.json`. |
 | Medium | 11 typed writes that overwrite values were annotated `destructiveHint: false`. | fixed after the benchmark | — |
 | Medium | Stale texts: the server instructions only describe the M1/M2 tools and some refusal messages mention earlier milestones (the Status dialog line "milestone M1: read-only" was removed after the benchmark). | server instructions rewritten since (working modes, typed library, families, M7); refusal messages not re-read | No functional impact. |
-| Medium | The cooperative timeout could be defeated by calls that emit no trace events, such as a catastrophic regular expression or a long native call. | unverified | Keep `timeout_s` tight and avoid unbounded regular expressions. |
-| Low | `cancel_job` cannot be reached from an MCP client, because `run_modify` returns no `job_id` while it waits. | static | Use the timeout instead. |
+| Medium | The cooperative timeout could be defeated by calls that emit no trace events, such as a catastrophic regular expression or a long native call. | M8: regular expressions of scripts carry a match timeout (at most 5 s) and `time.sleep` is interruptible; a C# `Regex` needs a `TimeSpan`; not yet played in Revit. Big-integer arithmetic and long native calls remain ([SECURITY.md](SECURITY.md)) | Keep `timeout_s` tight. |
+| Low | `cancel_job` cannot be reached from an MCP client, because `run_modify` returns no `job_id` while it waits. | M8: `list_jobs` shows the waiting calls with their job id and the pipe is free between polls; not yet played in Revit | `list_jobs`, then `cancel_job`. |
 | Low | `list_view_templates` returned the *number* of controlled parameters, not their names. | fixed 2026-10-23: the names are returned | — |
-| Low | `TARGET_LOST` on the first call after Revit restarts. | measured | Call again; the server rediscovers the instance. |
+| Low | `TARGET_LOST` on the first call after Revit restarts. | M8: the same call rediscovers the instance and is sent once more when nothing of it reached the add-in; not yet played in Revit | Call again if it still happens. |
 | Low | The add-in is unsigned. `SHA256SUMS.txt` proves integrity but not authenticity: the sums sit beside the files. | static | Build from source or verify the CI artifact. Code signing is planned (ADR-022). |
 
 The benchmark's action list (section (e)) scheduled all P1 items before v1.0.0; they are all done (see [Roadmap](#roadmap)). Still open: the cooperative timeout against calls that emit no trace events, `cancel_job` from an MCP client, rediscovery on `TARGET_LOST`, pipe read timeouts and a rate limit on secret rotation (P2), and code signing (later). [SECURITY.md](SECURITY.md) describes the threat model and how to report a vulnerability.

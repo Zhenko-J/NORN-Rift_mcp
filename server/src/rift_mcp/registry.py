@@ -1005,7 +1005,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "export_image",
         "exports",
         "Export views or sheets as PNG, JPG or TIFF images in a folder the user chose. The "
-        "model does not change.",
+        "model does not change. To look at a view yourself, use capture_view: it returns the "
+        "image.",
         "export.image",
         "rvt-mcp:revit_export_image",
         "rvt-mcp:revit_capture_view_image",
@@ -1077,7 +1078,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "show_element",
         "M4",
         "ui",
-        "Select elements and zoom the active view on them. The model does not change.",
+        "Select elements and zoom the active view on them. The model does not change. To see "
+        "them yourself, then capture_view elements=[...].",
         "rvt-mcp:revit_show_element_in_view",
         status="implemented",
     ),

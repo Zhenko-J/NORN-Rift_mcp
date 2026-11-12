@@ -563,9 +563,17 @@ async def test_describe_tool_gives_the_schema_and_an_example_even_when_switched_
 
 
 def test_toolset_tools_are_session_tools_that_ask() -> None:
+    # Integration (M8): the two reads of the server's own registry are fixed reads (`auto`, through
+    # reliability's FIXED_READ_OPS rule for read-only served tools); the two switches still ask.
+    from rift_mcp.registry import FIXED_READ_OPS
+
+    risks = {"list_toolsets": "auto", "describe_tool": "auto"}
     for name in ("list_toolsets", "enable_toolsets", "disable_toolsets", "describe_tool"):
         spec = get(name)
-        assert (spec.toolset, spec.risk, spec.remote_op) == ("session", "ask", f"server.{name}")
+        risk = risks.get(name, "ask")
+        assert (spec.toolset, spec.risk, spec.remote_op) == ("session", risk, f"server.{name}")
+        assert (spec.remote_op in FIXED_READ_OPS) == (risk == "auto")
+        assert spec.read_only == (risk == "auto")
         assert not know.FRAGMENT.served[name].revit
     assert ts.current() is not None
 

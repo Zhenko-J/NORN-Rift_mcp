@@ -86,6 +86,69 @@ _STAIRS_PROMPT = (
 )
 
 
+_X, _Y = 400_000.0, 400_000.0
+_SQUARE = [[_X, _Y], [_X + 3000, _Y], [_X + 3000, _Y + 3000], [_X, _Y + 3000]]
+_NAME = "RIFT selftest {stamp}"
+_DEPENDS = ("SCRIPT_ERROR", "BAD_REQUEST")
+_SELFTEST_ARGS: dict[str, dict[str, Any]] = {
+    "create_stairs": {"base_level": "$level", "top_level": "$level2", "start_mm": [_X, _Y, 0.0]},
+    "create_railing": {"path_mm": [[_X, _Y], [_X + 3000, _Y]], "level": "$level"},
+    "create_opening": {
+        "kind": "shaft",
+        "boundary_mm": _SQUARE,
+        "base_level": "$level",
+        "top_level": "$level2",
+    },
+    "edit_curtain_grid": {
+        "wall": "$curtain_wall",
+        "operation": "add_grid_lines",
+        "direction": "vertical",
+        "positions_mm": [500.0],
+        # A curtain wall shorter than 500 mm, or a line already there, is refused by the script.
+        "_expect": _DEPENDS,
+    },
+    "get_curtain_grid": {"wall": "$curtain_wall"},
+    "create_toposolid": {"level": "$level", "boundary_mm": _SQUARE},
+    "edit_toposolid": {
+        "_skip": "a sub-division or excavation needs a boundary inside an existing toposolid, "
+        "which depends on the model"
+    },
+    "edit_slab_shape": {"element": "$floor", "operation": "reset"},
+    "get_slab_shape": {"element": "$floor"},
+    "create_extrusion_roof": {
+        "level": "$level",
+        "profile_mm": [[0.0, 3000.0], [2500.0, 4500.0], [5000.0, 3000.0]],
+        "from_mm": [_X, _Y],
+        "to_mm": [_X + 5000, _Y],
+        "end_mm": 3000.0,
+    },
+    "create_model_lines": {"points_mm": [[_X, _Y, 0.0], [_X + 1000, _Y, 0.0]], "level": "$level"},
+    "create_reference_plane": {
+        "from_mm": [_X, _Y, 0.0],
+        "to_mm": [_X + 1000, _Y, 0.0],
+        "name": _NAME,
+        "view": "$plan",
+    },
+    "create_direct_shape": {
+        "shapes": [
+            {"kind": "box", "min_mm": [_X, _Y, 0.0], "max_mm": [_X + 1000, _Y + 1000, 1000.0]}
+        ],
+        "name": _NAME,
+    },
+    # The first roof found need not stand over the first wall: Revit may refuse the attachment.
+    "attach_walls": {"walls": ["$wall"], "target": "$roof", "_expect": _DEPENDS},
+    # A wall without an edited profile has nothing to reset: the script may say so.
+    "edit_wall_profile": {"wall": "$wall", "operation": "reset", "_expect": _DEPENDS},
+    "create_wall_sweep": {"wall": "$wall", "distance_mm": 500.0},
+    "create_parts": {"elements": ["$wall"]},
+    "create_assembly": {"elements": ["$wall"], "name": _NAME},
+    "create_assembly_views": {
+        "_skip": "Revit makes assembly views only on an assembly whose creation is committed; a "
+        "dry run of create_assembly keeps none"
+    },
+}
+
+
 FRAGMENT = Fragment(
     domain="modelling",
     title="stairs, railings, openings, curtain grids, toposolids, shape editing, extrusion roofs, "
@@ -644,6 +707,9 @@ FRAGMENT = Fragment(
         SelftestCheck("list_openings_page", _openings_page),
         SelftestCheck("direct_shape_dry_run", _direct_shape_dry_run, writes=True),
     ),
+    # rift-mcp selftest --tools (integration): minimal arguments, geometry far from the model
+    # (400 m), names stamped; $<name> is found by the selftest's read-only probe.
+    selftest_args=_SELFTEST_ARGS,
     to_check_in_revit=(
         "create_stairs straight (base Level 1, top Level 2, 3000 mm apart, riser_count 18, width "
         "1000) as a dry run: the answer gives 18 risers, riser height 166.7 mm, one run, and "

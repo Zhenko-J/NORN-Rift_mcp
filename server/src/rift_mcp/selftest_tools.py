@@ -258,11 +258,17 @@ workset = None
 if doc.IsWorkshared:
     workset = nth(FilteredWorksetCollector(doc).OfKind(WorksetKind.UserWorkset))
 load = nth(of_class(PointLoad)) or nth(of_class(LineLoad)) or nth(of_class(AreaLoad))
+level = nth(of_class(Level))
+above = sorted(
+    [l for l in of_class(Level) if level is not None and l.Elevation > level.Elevation],
+    key=lambda l: l.Elevation,
+)
 placeable = nth(types(BuiltInCategory.OST_GenericModel))
 if placeable is None:
     placeable = nth(types(BuiltInCategory.OST_Furniture))
 result = {
-    "level": iid(nth(of_class(Level))),
+    "level": iid(level),
+    "level2": iid(above[0]) if above else None,
     "plan": iid(plan),
     "area_plan": iid(area_plan),
     "template": iid(nth(of_class(View), 0, lambda v: v.IsTemplate)),
@@ -281,6 +287,9 @@ result = {
     "framing_type": iid(nth(types(BuiltInCategory.OST_StructuralFraming))),
     "column_type": iid(nth(types(BuiltInCategory.OST_StructuralColumns))),
     "floor": iid(nth(of_class(Floor))),
+    "roof": iid(nth(instances(BuiltInCategory.OST_Roofs))),
+    "curtain_wall": iid(nth(of_class(Wall), 0, lambda w: w.CurtainGrid is not None)),
+    "toposolid": iid(nth(instances(BuiltInCategory.OST_Toposolid))),
     "room": iid(nth(instances(BuiltInCategory.OST_Rooms))),
     "filter": iid(nth(of_class(ParameterFilterElement))),
     "link": iid(nth(of_class(RevitLinkInstance))),

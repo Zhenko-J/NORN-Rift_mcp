@@ -1612,7 +1612,7 @@
         "rvt-mcp:revit_capture_view_image",
         "pyrevit:get_revit_view"
       ],
-      "description": "Export views or sheets as PNG, JPG or TIFF images in a folder the user chose. The model does not change."
+      "description": "Export views or sheets as PNG, JPG or TIFF images in a folder the user chose. The model does not change. To look at a view yourself, use capture_view: it returns the image."
     },
     {
       "name": "export_schedule_csv",
@@ -1732,7 +1732,7 @@
       "origin": [
         "rvt-mcp:revit_show_element_in_view"
       ],
-      "description": "Select elements and zoom the active view on them. The model does not change."
+      "description": "Select elements and zoom the active view on them. The model does not change. To see them yourself, then capture_view elements=[...]."
     },
     {
       "name": "select_elements",
@@ -3513,7 +3513,7 @@
       "name": "list_toolsets",
       "wave": "M8",
       "toolset": "session",
-      "risk": "ask",
+      "risk": "auto",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3564,7 +3564,7 @@
       "name": "describe_tool",
       "wave": "M8",
       "toolset": "session",
-      "risk": "ask",
+      "risk": "auto",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,

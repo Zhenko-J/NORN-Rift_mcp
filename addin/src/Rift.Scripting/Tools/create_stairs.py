@@ -117,20 +117,6 @@ if with_railings:
     position = RailingPlacementPosition.Treads if pos_name == "treads" else RailingPlacementPosition.Stringer
 
 
-class _Warnings(IFailuresPreprocessor):
-    """Warnings raised when the scope commits are removed and kept for the answer; errors go on to Revit's handling."""
-
-    def __init__(self):
-        self.removed = []
-
-    def PreprocessFailures(self, accessor):
-        for f in accessor.GetFailureMessages():
-            if f.GetSeverity() == FailureSeverity.Warning:
-                self.removed.append(f.GetDescriptionText())
-                accessor.DeleteWarning(f)
-        return FailureProcessingResult.Continue
-
-
 def straight(stairs_id, a, b, z, width):
     run = StairsRun.CreateStraightRun(doc, stairs_id, Line.CreateBound(XYZ(a.X, a.Y, z), XYZ(b.X, b.Y, z)),
                                       StairsRunJustification.Center)
@@ -147,7 +133,7 @@ def landing_between(stairs_id, run1, run2, corners, z):
 
 
 warnings = []
-pre = _Warnings()
+pre = WarningsRemover()
 runs = []
 landings = []
 landing_kind = None

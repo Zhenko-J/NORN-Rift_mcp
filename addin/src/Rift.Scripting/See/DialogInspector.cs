@@ -303,7 +303,7 @@ public sealed class DialogInspector
         }
         else if (!_recorder.Armed)
         {
-            result["dialog_id_note"] = "Revit's dialog ids are recorded once a capture_view has run in this Revit session";
+            result["dialog_id_note"] = "Revit's dialog events are not recorded in this Revit session (see the add-in log), so the dialog id is unknown";
         }
         if (kind == KindSavePrompt)
         {

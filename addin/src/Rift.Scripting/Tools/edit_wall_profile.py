@@ -43,21 +43,7 @@ else:
         raise ValueError("at most 49 openings in a wall profile")
 
 
-class _Warnings(IFailuresPreprocessor):
-    """Warnings raised when the scope commits are removed and kept for the answer; errors go on to Revit's handling."""
-
-    def __init__(self):
-        self.removed = []
-
-    def PreprocessFailures(self, accessor):
-        for f in accessor.GetFailureMessages():
-            if f.GetSeverity() == FailureSeverity.Warning:
-                self.removed.append(f.GetDescriptionText())
-                accessor.DeleteWarning(f)
-        return FailureProcessingResult.Continue
-
-
-pre = _Warnings()
+pre = WarningsRemover()
 scope = None
 replaced = 0
 made = []

@@ -31,7 +31,9 @@ Expected: `All checks passed (-CheckOnly: nothing was changed).` with exit code 
 | `.NET SDK 8.0.400 or later not found` | propose `winget install Microsoft.DotNet.SDK.8`; after a yes, run it, then use a **new** shell (PATH) |
 | `uv not found` | propose `winget install astral-sh.uv`; same as above |
 | `PowerShell … found; PowerShell 7 is needed` | propose `winget install Microsoft.PowerShell`; rerun with `pwsh` |
-| `Revit 2026 is not installed` | stop: RIFT is built for Revit 2026 only today; tell the user |
+| `No supported Revit version is installed`, `Revit <year> is not installed` | RIFT builds for Revit 2025, 2026 and 2027 (only 2026 has been exercised inside Revit): if the user has another of these years, rerun with `-Year <year>` (several: `-Year 2025,2026`; default: every supported year installed); otherwise stop and tell the user |
+| `Revit <year> is not supported` (2024 or earlier) | stop: those years run on .NET Framework 4.8, which RIFT cannot use; tell the user |
+| `.NET SDK 10 … not found` (Revit 2027) | propose `winget install Microsoft.DotNet.SDK.10`; after a yes, run it, then use a **new** shell |
 | `Claude Code CLI (claude) not found` (note, not a problem) | fine: step 5 will print a block to paste into their MCP client |
 
 If the user wants the server only while they keep working in Revit, use `-SkipAddin` and tell them the add-in still has to be installed later with Revit closed.

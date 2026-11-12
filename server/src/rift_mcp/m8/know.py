@@ -137,6 +137,7 @@ FRAGMENT = Fragment(
             "session",
             "The toolsets of this server, with their tool count, one line each, and whether they "
             "are listed now (serve --toolsets-on-demand starts with the core only).",
+            risk="auto",
             read_only=True,
         ),
         served(
@@ -155,6 +156,7 @@ FRAGMENT = Fragment(
             "session",
             "One tool's full contract: risk, toolset, annotations, input schema, whether it is "
             "listed now, and an example call.",
+            risk="auto",
             read_only=True,
         ),
     ),
@@ -256,6 +258,8 @@ FRAGMENT = Fragment(
             "API): check the name with describe_api 'Type.Member'",
         ),
     ),
+    # rift-mcp selftest --tools (integration): an id that does not exist matches nothing.
+    selftest_args={"find_elements_by_key": {"keys": ["-12345"], "by": "id"}},
     selftest=(
         SelftestCheck("describe_api_wall_and_enum", _check_describe_api),
         SelftestCheck("find_elements_by_key_unknown_id", _check_keys),

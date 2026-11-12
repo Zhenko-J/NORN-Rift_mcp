@@ -590,4 +590,20 @@ def require_document_view(v=None):
         raise ValueError("view '%s' is a view template" % v.Name)
     return v
 
+
+class WarningsRemover(IFailuresPreprocessor):
+    """A failures preprocessor for an edit scope's commit (M8): warnings are removed and kept in `removed` for the
+    answer; errors go on to Revit's own handling."""
+
+    def __init__(self):
+        self.removed = []
+
+    def PreprocessFailures(self, accessor):
+        for f in accessor.GetFailureMessages():
+            if f.GetSeverity() == FailureSeverity.Warning:
+                self.removed.append(f.GetDescriptionText())
+                accessor.DeleteWarning(f)
+        return FailureProcessingResult.Continue
+
+
 # ---- tool body ---------------------------------------------------------------------------------------------------
