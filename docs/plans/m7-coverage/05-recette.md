@@ -2,6 +2,34 @@
 
 État au 2026-11-05 : **rien n'est encore joué dans Revit** (Revit fermé pendant le chantier). Le code est vérifié hors Revit : build, 1 833 tests xUnit (dont `TypedToolConventionTests` sur chaque script M7), 336 tests serveur (dont `test_m7.py`). La recette se joue sur une copie SANDBOX d'un gabarit, en mode choisi par l'utilisateur, avec le selftest d'abord.
 
+## Premier passage dans Revit (2026-11-05, add-in `4e64932`)
+
+Revit 2026.3, Heimdall, copie SANDBOX jamais enregistrée ; `rift-mcp selftest --write` : 26 ok, 3 sautés par conception (dont `paginated_read` et `model_create_dry_run` ok). `prototypes/model_recette.py` (chaque geste à blanc puis gardé, relu par un outil de lecture) : **21 étapes sur 24 ok en 30 s**.
+
+| Étape | Résultat |
+|---|---|
+| Niveaux, axes, murs | 2 niveaux et leurs plans, 4 axes, 4 murs de 8000 / 5000 mm exacts |
+| Sol, plafond | sol de 40,00 m² (contour sur axes), plafond à 2700 mm |
+| Porte, fenêtre | posées dans leurs murs hôtes (types hébergés) |
+| Pièces | séparateur, pièce manuelle, pièce automatique : 18,72 m² et 18,72 m² |
+| Étiquettes, texte | pièces étiquetées, porte étiquetée, 0 étiquette vide ; note posée |
+| Coupe, 3D, feuille, révision | créées ; feuille avec 2 fenêtres ; révision affectée (avant/après rendus) |
+| Phase, groupe, sélection, matériau | faits, avant/après rendus ; couleur relue [217, 54, 17] |
+| Mesures | distance entre murs en vis-à-vis : 4800 mm exacts |
+| Collisions | une gaine qui traverse deux murs : 2 collisions, profondeur 200 mm ; deux murs croisés ne sont pas une collision (Revit les joint) |
+| Épingler, joindre | faits |
+| Lien | lié, 3 niveaux lus dans le lien, déchargé ; au passage suivant rechargé puis déchargé |
+| Structure, MEP | poteau, poutre de 8000 mm, gaine 300 × 200, tuyau Ø50 |
+| Pagination, survey | pages disjointes ; `survey` complet en 0,14 s (jonctions, cotes) |
+
+Défauts trouvés et corrigés dans le code (**pas encore réinstallés** : il faut fermer Revit) :
+- `create_dimension` : `DimensionStyleType` n'a pas de membre `Aligned` en Revit 2026 ; une cote alignée est de style `Linear`, une cote linéaire `LinearFixed`.
+- `export_views` DWF / DWFx : Revit exige un document modifiable ; l'export tourne maintenant dans une transaction toujours annulée (comme IFC).
+
+À reprendre :
+- `create_mep_segment` échoue (« The referenced object is not valid ») quand une autre gaine existe déjà dans le modèle ; à reproduire après réinstallation.
+- Avertissements : 0 → 2 après la recette (systèmes MEP sans équipement : sens d'écoulement non calculable) ; attendu pour des réseaux nus, à exclure du critère « zéro avertissement » ou à éviter en reliant les réseaux.
+
 ## Points marqués « to check in Revit » dans les scripts (43)
 
 | Outil | Ligne | À vérifier |

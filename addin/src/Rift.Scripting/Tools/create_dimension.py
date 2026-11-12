@@ -46,7 +46,9 @@ line_from = view_point(arg("line_from_mm"), "line_from_mm") if arg("line_from_mm
 line_to = view_point(arg("line_to_mm"), "line_to_mm") if arg("line_to_mm") is not None else None
 if line_to is not None and line_from is None:
     raise ValueError("line_to_mm needs line_from_mm")
-STYLE = {"aligned": DimensionStyleType.Aligned, "linear": DimensionStyleType.Linear}
+# Revit 2026 (seen in Revit on 2026-11-05): DimensionStyleType has no Aligned member; aligned dimension types are of the
+# Linear style and linear (horizontal or vertical) ones of the LinearFixed style.
+STYLE = {"aligned": DimensionStyleType.Linear, "linear": getattr(DimensionStyleType, "LinearFixed", DimensionStyleType.Linear)}
 dim_types = [t for t in collect(DimensionType) if t.StyleType == STYLE[kind]]
 if arg("type"):
     dim_type = find_one(dim_types, arg("type"), "%s dimension type" % kind)

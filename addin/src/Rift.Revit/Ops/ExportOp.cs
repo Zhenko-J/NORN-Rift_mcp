@@ -217,10 +217,12 @@ internal sealed class ExportOp : IToolHandler
         }
         switch (Str(inputs, "format"))
         {
+            // Seen in Revit 2026 on 2026-11-05: DWF and DWFx need a modifiable document, like IFC; the transaction is always
+            // rolled back, so the model does not change.
             case "dwf":
-                return doc.Export(folder, stem, set, new DWFExportOptions { MergedViews = true });
+                return InRolledBackTransaction(doc, "RIFT DWF export", () => doc.Export(folder, stem, set, new DWFExportOptions { MergedViews = true }));
             case "dwfx":
-                return doc.Export(folder, stem, set, new DWFXExportOptions { MergedViews = true });
+                return InRolledBackTransaction(doc, "RIFT DWFx export", () => doc.Export(folder, stem, set, new DWFXExportOptions { MergedViews = true }));
             case "dgn":
                 string? setup = Str(inputs, "setup");
                 DGNExportOptions dgn = setup is null ? new DGNExportOptions() : DGNExportOptions.GetPredefinedOptions(doc, setup)
@@ -234,6 +236,20 @@ internal sealed class ExportOp : IToolHandler
                 return doc.Export(folder, stem, set, new FBXExportOptions());
             default:
                 throw new OperationException(ErrorCodes.BadRequest, "format must be dwf, dwfx, dgn or fbx", refused: true);
+        }
+    }
+
+    private static bool InRolledBackTransaction(Document doc, string name, Func<bool> export)
+    {
+        using var t = new Transaction(doc, name);
+        t.Start();
+        try
+        {
+            return export();
+        }
+        finally
+        {
+            t.RollBack();
         }
     }
 

@@ -480,7 +480,9 @@ Every run, dry runs included, returns a receipt and is appended to the document'
 
 ## Security status and known limitations
 
-The [2026-10-16 benchmark](docs/benchmark/2026-10-16-comparison.md) tested the code at commit `02276da`. RIFT held on every security scenario it measured, but the benchmark also found issues that weaken the guarantees above. The status column says which were fixed after the benchmark; the fixes are covered by tests outside Revit and await the maintainer's acceptance inside Revit. Listed by severity:
+The [2026-10-16 benchmark](docs/benchmark/2026-10-16-comparison.md) tested the code at commit `02276da`. RIFT held on every security scenario it measured, but the benchmark also found issues that weaken the guarantees above. The status column says which were fixed after the benchmark and, where it applies, when the fix was accepted inside Revit; the other fixes are covered by tests outside Revit. Listed by severity.
+
+**Loki lifts the two High fixes on purpose.** The script policy of ADR-036 applies to assistant scripts in Heimdall or without a mode. In Loki (ADR-037 §4) an assistant script is unrestricted again: no import refused, full `System`, file system, processes and other add-ins within reach. Choose Loki yourself, and only on a model you can restore.
 
 | Severity | Issue | Status | What to do until it is fixed |
 |---|---|---|---|
@@ -493,14 +495,14 @@ The [2026-10-16 benchmark](docs/benchmark/2026-10-16-comparison.md) tested the c
 | Medium | The output sanitiser left Unicode TAG characters, zero-width joiners and a few other invisible format characters. | fixed after the benchmark: every format and private-use character, the TAG block, variation selectors and lone surrogates are removed | Treat model text as untrusted, as the prompts say. |
 | Medium | SANDBOX markers matched as substrings, so a file named `Copyright...` counted as a SANDBOX copy. A script can also edit `config.json` (through the file-system issue above). | markers fixed after the benchmark (delimited words, at least 4 characters); since ADR-036 scripts have no file access to reach `config.json` | Choose distinctive markers in `config.json`. |
 | Medium | 11 typed writes that overwrite values were annotated `destructiveHint: false`. | fixed after the benchmark | — |
-| Medium | Stale texts: the server instructions only describe the M1/M2 tools and some refusal messages mention earlier milestones (the Status dialog line "milestone M1: read-only" was removed after the benchmark). | static | No functional impact. |
+| Medium | Stale texts: the server instructions only describe the M1/M2 tools and some refusal messages mention earlier milestones (the Status dialog line "milestone M1: read-only" was removed after the benchmark). | server instructions rewritten since (working modes, typed library, families, M7); refusal messages not re-read | No functional impact. |
 | Medium | The cooperative timeout could be defeated by calls that emit no trace events, such as a catastrophic regular expression or a long native call. | unverified | Keep `timeout_s` tight and avoid unbounded regular expressions. |
 | Low | `cancel_job` cannot be reached from an MCP client, because `run_modify` returns no `job_id` while it waits. | static | Use the timeout instead. |
-| Low | `list_view_templates` returns the *number* of controlled parameters, not their names. | measured | Use `get_view_template` or `audit_template` (p1). |
+| Low | `list_view_templates` returned the *number* of controlled parameters, not their names. | fixed 2026-10-23: the names are returned | — |
 | Low | `TARGET_LOST` on the first call after Revit restarts. | measured | Call again; the server rediscovers the instance. |
 | Low | The add-in is unsigned. `SHA256SUMS.txt` proves integrity but not authenticity: the sums sit beside the files. | static | Build from source or verify the CI artifact. Code signing is planned (ADR-022). |
 
-The benchmark's action list (section (e)) schedules all P1 items before v1.0.0. [SECURITY.md](SECURITY.md) describes the threat model and how to report a vulnerability.
+The benchmark's action list (section (e)) scheduled all P1 items before v1.0.0; they are all done (see [Roadmap](#roadmap)). Still open: the cooperative timeout against calls that emit no trace events, `cancel_job` from an MCP client, rediscovery on `TARGET_LOST`, pipe read timeouts and a rate limit on secret rotation (P2), and code signing (later). [SECURITY.md](SECURITY.md) describes the threat model and how to report a vulnerability.
 
 ## Configuration
 
@@ -605,7 +607,7 @@ The [2026-10-16 benchmark](docs/benchmark/2026-10-16-comparison.md) compared the
 
 | | RIFT | rvt-mcp (BIMWright) 1.1.0 | pyRevit MCP extension 0.1.0 |
 |---|---|---|---|
-| Tools / prompts / resources | 61 / 3 / 1 | 233 / 6 / 1 | 20 / 0 / 0 |
+| Tools / prompts / resources (at the benchmark; RIFT has 196 tools at HEAD) | 61 / 3 / 1 | 233 / 6 / 1 | 20 / 0 / 0 |
 | Transport | Named pipe with explicit ACL, HMAC per frame, lease | Named pipe, per-session token | HTTP on localhost, no authentication |
 | Free code | IronPython 3.4, import guard, timeout | C# (Roslyn), on by default | IronPython 2.7, no timeout |
 | Document policy in the server | Yes (SANDBOX / reference) | No | No |
@@ -629,7 +631,7 @@ The direction is set by ADR-026: one server that combines a typed, annotated too
 
    Done after the benchmark: permission rules installed on request and checked by `doctor`, coexistence detection with `AGENT_CONFLICT`, honest reports of writes into other documents, stripping of invisible format characters, delimited SANDBOX markers, accurate `destructiveHint` values, the Status text, the script policy (ADR-036).
 2. **Next (P2):**
-   - rewrite the server instructions and the `change` prompt for the typed library;
+   - ~~rewrite the server instructions and the `change` prompt for the typed library~~ (done with ADR-037 to ADR-042);
    - add enums and parameter descriptions on the M1/M2 tools;
    - ~~make `list_view_templates` return the controlled parameter names~~ (done 2026-10-23);
    - ~~fill the template-domain gaps: visibility/graphics by category, template from a view, removing a filter from a view, schedulable fields and schedule formatting, loading and replacing families~~ (nine typed tools, exercised in Revit on 2026-10-23); removing a parameter binding and unloading families followed (agreed in the chat in Heimdall, ADR-037);
