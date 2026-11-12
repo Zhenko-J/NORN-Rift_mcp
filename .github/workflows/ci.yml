@@ -56,19 +56,30 @@ jobs:
   addin:
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
-        revit: ["26"]
+        # The years of <RiftRevitYears> in addin/Directory.Build.props (test_m8_years.py checks they agree).
+        # Revit 2025-2026 run on .NET 8; Revit 2027 on .NET 10, built with the .NET 10 SDK (global.json rolls forward).
+        revit: ["25", "26", "27"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: addin/global.json
+      - name: .NET 10 SDK (Revit 2027)
+        if: matrix.revit == '27'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
       - name: restore
-        run: dotnet restore addin/rift.sln
+        run: dotnet restore addin/rift.sln -p:Configuration="Release R${{ matrix.revit }}"
       - name: build (no Revit installed — reference packages only)
         run: dotnet build addin/rift.sln -c "Release R${{ matrix.revit }}" --no-restore
       - name: test
         run: dotnet test addin/tests/Rift.Tests -c "Release R${{ matrix.revit }}" --no-build --logger trx
+      - name: Revit API names of the embedded scripts are checked against up-to-date data (tools/revit_api_years)
+        if: matrix.revit == '26'
+        run: dotnet run --project tools/revit_api_years -- --check
       - name: verify staged hashes (SHA256SUMS.txt covers every staged file, ADR-022)
         shell: pwsh
         run: pwsh -NoProfile -File tools/verify_sha256sums.ps1 -Folder "addin/dist/20${{ matrix.revit }}/rift"
@@ -76,6 +87,8 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File tools/verify_sha256sums.ps1 -Folder "addin/dist/acad-2026/RIFT.bundle/Contents/rift"
       - name: staged AutoCAD bundle
+        # Built by every job (one AutoCAD version, .NET 8); uploaded once, artifact names are unique per run.
+        if: matrix.revit == '26'
         uses: actions/upload-artifact@v4
         with:
           name: rift-autocad-2026

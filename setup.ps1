@@ -11,7 +11,10 @@
   Steps: 1 checks, 2 build the add-in, 3 install the add-in, 4 set up the server, 5 register in Claude Code,
   6 verify, 7 next steps.
 .PARAMETER Year
-  Revit version to install for (only 2026 is configured today).
+  Revit version(s) to install for: 2025, 2026, 2027 (the years of RiftRevitYears in addin\Directory.Build.props). Default:
+  every one of them installed on this machine. Each year is built in its own configuration ("Release R25", "Release R26",
+  "Release R27") and installed in its own Addins folder. Revit 2024 and earlier are not supported (.NET Framework 4.8).
+  Revit 2027 runs on .NET 10: building for it needs the .NET 10 SDK.
 .PARAMETER Scope
   Claude Code registration scope: user (default, every project), local (this folder, you only) or project (.mcp.json).
 .PARAMETER CheckOnly
@@ -32,13 +35,15 @@
 .EXAMPLE
   pwsh -File setup.ps1
   pwsh -File setup.ps1 -CheckOnly
+  pwsh -File setup.ps1 -Year 2025,2026
   pwsh -File setup.ps1 -Scope local
   pwsh -File setup.ps1 -SkipAddin -NoRegister
   pwsh -File setup.ps1 -WithPermissions -PermissionProfile session
 #>
 [CmdletBinding()]
 param(
-    [int]$Year = 2026,
+    # string[]: "pwsh -File setup.ps1 -Year 2025,2026" passes one string "2025,2026", split below.
+    [string[]]$Year,
     [ValidateSet('user', 'local', 'project')][string]$Scope = 'user',
     [switch]$CheckOnly,
     [switch]$SkipAddin,
@@ -52,8 +57,38 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $server = Join-Path $root 'server'
 $solution = Join-Path $root 'addin\rift.sln'
-$configuration = 'Release R' + ($Year % 100).ToString()
-$supportedYears = @(2026)
+
+# The years RIFT builds for: <RiftRevitYears> of addin\Directory.Build.props (one source for the build, this script and the tests).
+function Get-SupportedYears {
+    $props = Join-Path $root 'addin\Directory.Build.props'
+    $m = [regex]::Match([System.IO.File]::ReadAllText($props), '<RiftRevitYears>([^<]+)</RiftRevitYears>')
+    if (-not $m.Success) { throw "RiftRevitYears not found in $props" }
+    return @($m.Groups[1].Value.Split(';') | Where-Object { $_.Trim() } | ForEach-Object { [int]$_.Trim() })
+}
+function Get-InstalledRevitYears {
+    $found = @()
+    foreach ($key in Get-ChildItem 'HKLM:\SOFTWARE\Autodesk\Revit' -ErrorAction SilentlyContinue) {
+        if ($key.PSChildName -match '^\d{4}$') { $found += [int]$key.PSChildName }
+    }
+    return @($found | Sort-Object -Unique)
+}
+function Get-Configuration([int]$y) { return 'Release R' + ($y % 100).ToString('00') }
+# .NET SDK needed by a year: Revit 2025-2026 run on .NET 8, Revit 2027 on .NET 10 (addin\Directory.Build.props).
+function Get-NeededSdk([int]$y) { if ($y -ge 2027) { return [version]'10.0.100' } else { return [version]'8.0.400' } }
+
+$supportedYears = Get-SupportedYears
+if ($Year) {
+    $asked = @($Year | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ } | ForEach-Object {
+            if ($_ -notmatch '^\d{4}$') { Write-Host "    !!  -Year takes four-digit Revit versions, not '$_'." -ForegroundColor Red; exit 1 }
+            [int]$_ })
+}
+else {
+    $asked = @(Get-InstalledRevitYears | Where-Object { $supportedYears -contains $_ })
+}
+# From here on $Year is a sorted list of int (the [string[]] parameter variable is replaced by an untyped one).
+Remove-Variable -Name Year
+$Year = @($asked | Sort-Object -Unique)
+$buildYears = @($Year | Where-Object { $supportedYears -contains $_ })
 
 function Write-Step([string]$n, [string]$text) { Write-Host ''; Write-Host "[$n] $text" -ForegroundColor Cyan }
 function Write-Ok([string]$text) { Write-Host "    ok  $text" -ForegroundColor Green }
@@ -76,25 +111,37 @@ else { Write-Ok 'Windows' }
 if ($PSVersionTable.PSVersion.Major -lt 7) { $problems += , @("PowerShell $($PSVersionTable.PSVersion) found; PowerShell 7 is needed.", 'winget install Microsoft.PowerShell, then run: pwsh -File setup.ps1') }
 else { Write-Ok "PowerShell $($PSVersionTable.PSVersion)" }
 
-if ($supportedYears -notcontains $Year) { $problems += , @("Revit $Year has no build configuration yet (supported: $($supportedYears -join ', ')).", 'Run with -Year 2026, or open an issue for another year.') }
+if ($Year.Count -eq 0) {
+    $problems += , @("No supported Revit version is installed on this machine (RIFT builds for Revit $($supportedYears -join ', ')).", 'Install one of them, or pass -Year for the version you have.')
+}
+foreach ($y in $Year) {
+    if ($y -lt 2025) { $problems += , @("Revit $y is not supported: Revit 2024 and earlier run on .NET Framework 4.8, and RIFT needs .NET 8 (an isolated AssemblyLoadContext, ADR-021).", "Use Revit $($supportedYears -join ', ').") }
+    elseif ($supportedYears -notcontains $y) { $problems += , @("Revit $y has no build configuration yet (supported: $($supportedYears -join ', ')).", 'Pass -Year with a supported version, or open an issue for another year.') }
+    else {
+        $revitKey = "HKLM:\SOFTWARE\Autodesk\Revit\$y"
+        if (-not (Test-Path -LiteralPath $revitKey)) { $problems += , @("Revit $y is not installed on this machine (registry key $revitKey missing).", "Install Autodesk Revit $y, or pass -Year for the version you have.") }
+        else { Write-Ok "Revit $y installed ($(Get-Configuration $y))" }
+    }
+}
 
-$revitKey = "HKLM:\SOFTWARE\Autodesk\Revit\$Year"
-if (-not (Test-Path -LiteralPath $revitKey)) { $problems += , @("Revit $Year is not installed on this machine (registry key $revitKey missing).", "Install Autodesk Revit $Year, or pass -Year for the version you have.") }
-else { Write-Ok "Revit $Year installed" }
-
-if (-not $SkipAddin) {
+if (-not $SkipAddin -and $buildYears.Count -gt 0) {
+    # addin\global.json rolls forward to the newest SDK installed: that one builds every year, so it must be new enough for the newest year asked.
+    $needed = ($buildYears | ForEach-Object { Get-NeededSdk $_ } | Sort-Object | Select-Object -Last 1)
     $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
-    $sdkOk = $false
+    $newest = $null
     if ($dotnet) {
         foreach ($line in (& dotnet --list-sdks 2>$null)) {
             if ($line -match '^(\d+)\.(\d+)\.(\d+)') {
                 $v = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
-                if ($v -ge [version]'8.0.400') { $sdkOk = $true }
+                if (-not $newest -or $v -gt $newest) { $newest = $v }
             }
         }
     }
-    if (-not $sdkOk) { $problems += , @('.NET SDK 8.0.400 or later not found (needed to build the add-in).', 'winget install Microsoft.DotNet.SDK.8') }
-    else { Write-Ok '.NET SDK 8.0.400 or later' }
+    if (-not $newest -or $newest -lt $needed) {
+        $winget = if ($needed.Major -ge 10) { 'winget install Microsoft.DotNet.SDK.10' } else { 'winget install Microsoft.DotNet.SDK.8' }
+        $problems += , @(".NET SDK $needed or later not found (needed to build the add-in for Revit $($Year -join ', ')).", $winget)
+    }
+    else { Write-Ok ".NET SDK $newest (Revit $($Year -join ', ') needs $needed or later)" }
 
     if (Get-Process -Name 'Revit' -ErrorAction SilentlyContinue) {
         $problems += , @('Revit is running: the add-in cannot be installed while Revit holds its files.', 'Save your work, close Revit, then run setup.ps1 again (or use -SkipAddin to set up the server only).')
@@ -133,20 +180,23 @@ if ($SkipAddin) {
     Write-Step '3/7' 'Install the add-in: skipped (-SkipAddin)'
 }
 else {
-    Write-Step '2/7' "Build the add-in ($configuration)"
-    & dotnet build $solution -c $configuration --nologo -v quiet
-    if ($LASTEXITCODE -ne 0) { Stop-Setup 'the add-in did not build.' 'Read the errors above; check the .NET SDK with: dotnet --list-sdks' }
-    Write-Ok "staged in addin\dist\$Year\"
+    Write-Step '2/7' "Build the add-in (Revit $($Year -join ', '))"
+    foreach ($y in $Year) {
+        $configuration = Get-Configuration $y
+        & dotnet build $solution -c $configuration --nologo -v quiet
+        if ($LASTEXITCODE -ne 0) { Stop-Setup "the add-in did not build for Revit $y ($configuration)." 'Read the errors above; check the .NET SDK with: dotnet --list-sdks' }
+        Write-Ok "staged in addin\dist\$y\"
+    }
 
     # ── 3. install the add-in ──────────────────────────────────────────────────────────────
-    Write-Step '3/7' "Install the add-in for Revit $Year"
+    Write-Step '3/7' "Install the add-in for Revit $($Year -join ', ')"
     try {
         & (Join-Path $root 'install.ps1') -Years $Year
     }
     catch {
         Stop-Setup ("install.ps1 failed: " + $_.Exception.Message) 'Close Revit and run setup.ps1 again; see INSTALL.md, section Troubleshooting.'
     }
-    Write-Ok "files in $env:APPDATA\Autodesk\Revit\Addins\$Year\"
+    foreach ($y in $Year) { Write-Ok "files in $env:APPDATA\Autodesk\Revit\Addins\$y\" }
 }
 
 # ── 4. server ──────────────────────────────────────────────────────────────────────────────
@@ -185,9 +235,11 @@ else {
 # ── 6. verify ──────────────────────────────────────────────────────────────────────────────
 Write-Step '6/7' 'Verify'
 if (-not $SkipAddin) {
-    $manifest = Join-Path $env:APPDATA "Autodesk\Revit\Addins\$Year\rift.addin"
-    if (Test-Path -LiteralPath $manifest) { Write-Ok "add-in manifest present ($manifest)" }
-    else { Stop-Setup 'the add-in manifest is missing after installation.' 'Run: pwsh -File install.ps1 -Years 2026 and read its message.' }
+    foreach ($y in $Year) {
+        $manifest = Join-Path $env:APPDATA "Autodesk\Revit\Addins\$y\rift.addin"
+        if (Test-Path -LiteralPath $manifest) { Write-Ok "add-in manifest present ($manifest)" }
+        else { Stop-Setup "the add-in manifest is missing after installation for Revit $y." "Run: pwsh -File install.ps1 -Years $y and read its message." }
+    }
 }
 if (-not $SkipServer) {
     & uv run --directory $server --quiet rift-mcp tools --check *> $null

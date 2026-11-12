@@ -3,8 +3,15 @@
 # the host's cover (rvt-mcp's create_rebar_set and create_rebar_stirrup). Hooks are refused until validated in Revit.
 # inputs: host, bar_type, shape=straight|stirrup|<shape name>, layout=single, count, spacing_mm, cover_mm,
 # plane=along_length|along_width|section, hook_start, hook_end
-from Autodesk.Revit.DB.Structure import (Rebar, RebarBarType, RebarHostData, RebarShape, RebarStyle,
-                                         RebarHookOrientation)
+from Autodesk.Revit.DB.Structure import Rebar, RebarBarType, RebarHostData, RebarShape, RebarStyle
+
+# rift-years: RebarHookOrientation the hook-type overload of Rebar.CreateFromCurves (2025, 2026) is gone in 2027
+# rift-years: BarTerminationsData its replacement, absent from 2025
+try:
+    from Autodesk.Revit.DB.Structure import RebarHookOrientation
+except ImportError:
+    RebarHookOrientation = None
+    from Autodesk.Revit.DB.Structure import BarTerminationsData
 
 host = element(arg("host", required=True), "host")
 if arg("hook_start") or arg("hook_end"):
@@ -180,8 +187,13 @@ with tx("create_rebar"):
     try:
         if shape is None:
             # to check in Revit: closed stirrup (StirrupTie, 4 lines) accepted without hooks by the 2026 overload
-            rebar = Rebar.CreateFromCurves(doc, style, bar_type, None, None, host, normal, curves,
-                                           RebarHookOrientation.Left, RebarHookOrientation.Left, True, True)
+            if RebarHookOrientation is not None:
+                rebar = Rebar.CreateFromCurves(doc, style, bar_type, None, None, host, normal, curves,
+                                               RebarHookOrientation.Left, RebarHookOrientation.Left, True, True)
+            else:
+                # Revit 2027: no hooks = default terminations. to check in Revit 2027
+                rebar = Rebar.CreateFromCurves(doc, style, bar_type, host, normal, curves,
+                                               BarTerminationsData(doc), True, True)
         else:
             # to check in Revit: CreateFromRebarShape fits the shape in the box origin + x_vec, y_vec
             rebar = Rebar.CreateFromRebarShape(doc, shape, bar_type, host, origin, x_vec, y_vec)
