@@ -195,7 +195,10 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
     [Fact]
     public void Only_two_writes_are_marked_as_deleting()
     {
-        string[] deletes = TypedToolCatalog.Default.All.Where(t => t.Deletes).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        // ADR-043: an M8 fragment declares its deleting writes itself (Fragment.deletes, checked by test_m8.py); the
+        // pre-M8 list stays fixed here.
+        var m8 = ShippedTypedTools().Where(t => t.Wave == "M8").Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        string[] deletes = TypedToolCatalog.Default.All.Where(t => t.Deletes && !m8.Contains(t.Name)).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(new[] { "remove_parameter_binding", "unload_family" }, deletes);
         Assert.All(TypedToolCatalog.Default.All.Where(t => t.Deletes), t => Assert.True(t.Writes, t.Name));
     }
