@@ -51,6 +51,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="comma-separated toolsets to serve (default: all); session, code, safety, history "
         "and documents are always served",
     )
+    serve.add_argument(
+        "--toolsets-on-demand",
+        dest="toolsets_on_demand",
+        action="store_true",
+        help="start with the core toolsets only; the assistant lists the others (list_toolsets) "
+        "and switches them on (enable_toolsets) during the session",
+    )
 
     install = sub.add_parser("install", help="register the server in an MCP client")
     install.add_argument("target", nargs="?", default="claude", choices=("claude",))
@@ -145,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         from .server import main_serve
 
         wanted = {t.strip() for t in (args.toolsets or "").split(",") if t.strip()}
-        return main_serve(frozenset(wanted) or None)
+        return main_serve(frozenset(wanted) or None, args.toolsets_on_demand)
     if args.command == "install":
         return install_command(
             args.scope,

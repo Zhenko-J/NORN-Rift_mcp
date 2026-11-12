@@ -204,9 +204,14 @@ def default_client_factory(pid: int | None) -> RevitClient:
     return RevitClient(instance, read_secret(instance))
 
 
-def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None = None) -> FastMCP:
+def build_server(
+    pool: ClientPool | None = None,
+    toolsets: frozenset[str] | None = None,
+    on_demand: bool = False,
+) -> FastMCP:
     """The MCP server; ``toolsets`` (ADR-042) keeps the session, code, safety and history tools
-    and only the typed tools of these toolsets, to spare a client's context."""
+    and only the typed tools of these toolsets, to spare a client's context; ``on_demand``
+    (ADR-043) starts with those core toolsets only, the assistant enabling the others."""
     pool = pool or ClientPool()
     mcp = FastMCP("rift", instructions=INSTRUCTIONS)
     modes = pool.modes
@@ -853,12 +858,12 @@ def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None
             {"target": out.get("target"), "context": out.get("result")}, ensure_ascii=False
         )
 
-    if toolsets:
-        served = {t.name for t in mcp._tool_manager.list_tools()}
-        for spec_ in TOOLS:
-            keep = spec_.toolset in toolsets or spec_.toolset in ALWAYS_SERVED
-            if not keep and spec_.name in served:
-                mcp.remove_tool(spec_.name)
+    # ADR-043 (domain know): the toolsets listed now, switched on and off during the session
+    # (list_toolsets, enable_toolsets, disable_toolsets); --toolsets narrows the list at start-up,
+    # --toolsets-on-demand starts with ALWAYS_SERVED only. The core is never hidden.
+    from .m8 import _know_toolsets
+
+    _know_toolsets.attach(mcp, ALWAYS_SERVED, toolsets or None, on_demand)
     return mcp
 
 
@@ -922,10 +927,10 @@ def annotations(spec: ToolSpec) -> ToolAnnotations:
     )
 
 
-def main_serve(toolsets: frozenset[str] | None = None) -> int:
+def main_serve(toolsets: frozenset[str] | None = None, on_demand: bool = False) -> int:
     pool = ClientPool()
     try:
-        build_server(pool, toolsets).run(transport="stdio")
+        build_server(pool, toolsets, on_demand).run(transport="stdio")
     finally:
         pool.close()
     return 0
