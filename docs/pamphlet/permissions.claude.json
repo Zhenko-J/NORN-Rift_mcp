@@ -79,7 +79,12 @@
       "mcp__rift__get_mep_connectors",
       "mcp__rift__get_panel_schedule",
       "mcp__rift__list_mep_systems",
-      "mcp__rift__list_scope_boxes"
+      "mcp__rift__list_scope_boxes",
+      "mcp__rift__list_stairs",
+      "mcp__rift__list_openings",
+      "mcp__rift__get_curtain_grid",
+      "mcp__rift__get_slab_shape",
+      "mcp__rift__list_stacked_walls"
     ],
     "ask": [
       "mcp__rift__run_query",
@@ -199,7 +204,24 @@
       "mcp__rift__create_mep_fitting",
       "mcp__rift__create_mep_segment",
       "mcp__rift__set_mep_system",
-      "mcp__rift__list_recent_documents"
+      "mcp__rift__list_recent_documents",
+      "mcp__rift__create_stairs",
+      "mcp__rift__create_railing",
+      "mcp__rift__create_opening",
+      "mcp__rift__edit_curtain_grid",
+      "mcp__rift__create_toposolid",
+      "mcp__rift__edit_toposolid",
+      "mcp__rift__edit_slab_shape",
+      "mcp__rift__create_extrusion_roof",
+      "mcp__rift__create_model_lines",
+      "mcp__rift__create_reference_plane",
+      "mcp__rift__create_direct_shape",
+      "mcp__rift__attach_walls",
+      "mcp__rift__edit_wall_profile",
+      "mcp__rift__create_wall_sweep",
+      "mcp__rift__create_parts",
+      "mcp__rift__create_assembly",
+      "mcp__rift__create_assembly_views"
     ]
   }
 }

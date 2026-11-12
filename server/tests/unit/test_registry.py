@@ -120,9 +120,11 @@ def test_a_prompt_cannot_take_over_an_excluded_counterpart(monkeypatch: pytest.M
     from rift_mcp import registry
     from rift_mcp.registry import PROMPTS, PromptSpec, validate_surfaces
 
-    stairs = PromptSpec("stairs", "M4", "x", ("rvt-mcp:revit_stairs",))
+    # ADR-043: M8 modelling lifted rvt-mcp:revit_stairs (its own prompt `stairs` takes it over);
+    # the rule is shown on a counterpart that stays excluded.
+    message = PromptSpec("show_message", "M4", "x", ("rvt-mcp:revit_show_message",))
     with pytest.raises(RegistryError, match="excluded"):
-        validate_surfaces((*PROMPTS, stairs))
+        validate_surfaces((*PROMPTS, message))
     # getting_started (M4) shipped while M3 was the current wave.
     monkeypatch.setattr(registry, "CURRENT_WAVE", "M3")
     shipped_early = dataclasses.replace(PROMPTS[3], status="implemented")
@@ -132,7 +134,8 @@ def test_a_prompt_cannot_take_over_an_excluded_counterpart(monkeypatch: pytest.M
 
 def test_the_catalogue_lists_prompts_resources_and_exclusions() -> None:
     doc = catalog.to_document()
-    assert [p["name"] for p in doc["prompts"]] == [
+    # ADR-043: M8 fragments add their own prompts (their domain tests check them).
+    assert [p["name"] for p in doc["prompts"] if p["wave"] != "M8"] == [
         "change",
         "model_audit",
         "pre_issue_check",
