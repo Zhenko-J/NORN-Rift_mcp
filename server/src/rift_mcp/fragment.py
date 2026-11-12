@@ -185,6 +185,10 @@ class Fragment:
     #: Lint codes of this fragment that Loki lifts (rules about the import guard or the policy).
     guard_rules: frozenset[str] = frozenset()
     selftest: tuple[SelftestCheck, ...] = ()
+    #: Minimal valid arguments of this fragment's typed tools for ``rift-mcp selftest --tools``
+    #: (M8, reliability): see :data:`rift_mcp.selftest_tools.SELFTEST_ARGS` for the format
+    #: (``$level``-style references to the model, ``{stamp}``, ``_expect``, ``_skip``).
+    selftest_args: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     #: Points to check by hand in Revit, gathered into the plan's acceptance file.
     to_check_in_revit: tuple[str, ...] = ()
 
@@ -448,6 +452,11 @@ def fragment_problems(fragments: tuple[Fragment, ...]) -> list[str]:
         for name in f.read_paths:
             if name not in typed:
                 problems.append(f"{d}.{name}: read_paths names a typed tool of this fragment")
+        for name, probe in f.selftest_args.items():
+            if name not in typed:
+                problems.append(f"{d}.{name}: selftest_args names a typed tool of this fragment")
+            elif not isinstance(probe, Mapping):
+                problems.append(f"{d}.{name}: selftest_args gives a dict of arguments")
         for p in f.prompts:
             if p.spec.wave != WAVE:
                 problems.append(f"{d}: prompt {p.spec.name} belongs to wave {WAVE}")

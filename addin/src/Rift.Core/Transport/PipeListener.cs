@@ -7,6 +7,7 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 using Rift.Core.Json;
 using Rift.Core.Logging;
@@ -33,16 +34,34 @@ public sealed class PipeListener : IDisposable
     private readonly IRequestHandler _handler;
     private readonly FileLog _log;
     private readonly CancellationTokenSource _stopping = new();
+    private readonly TimeSpan _frameTimeout;
+    private readonly TimeSpan _writeTimeout;
     private NamedPipeServerStream? _pipe;
     private Thread? _thread;
 
-    public PipeListener(string preferredName, RequestAuthenticator auth, IRequestHandler handler, FileLog log)
+    /// <summary>A connected client must send its whole frame (header and body) within this delay (M8).</summary>
+    public static readonly TimeSpan DefaultFrameTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>The response must be written and read by the client within this delay (M8).</summary>
+    public static readonly TimeSpan DefaultWriteTimeout = TimeSpan.FromSeconds(30);
+
+    /// <param name="frameTimeout">M8: a client that connects and stalls (sends nothing, half a frame) is dropped after this
+    /// delay instead of holding the single pipe instance forever; <see cref="DefaultFrameTimeout"/> by default.</param>
+    /// <param name="writeTimeout">M8: a client that stops reading its response is dropped after this delay;
+    /// <see cref="DefaultWriteTimeout"/> by default.</param>
+    public PipeListener(string preferredName, RequestAuthenticator auth, IRequestHandler handler, FileLog log, TimeSpan? frameTimeout = null,
+        TimeSpan? writeTimeout = null)
     {
         _auth = auth;
         _handler = handler;
         _log = log;
+        _frameTimeout = frameTimeout ?? DefaultFrameTimeout;
+        _writeTimeout = writeTimeout ?? DefaultWriteTimeout;
         PipeName = Create(preferredName);
     }
+
+    /// <summary>Connections dropped because the peer stalled (M8): no complete frame in time, or a response it did not read.</summary>
+    public int Stalled { get; private set; }
 
     /// <summary>The effective name: the preferred one, or a random-suffixed one when the preferred name is taken (squat detection).</summary>
     public string PipeName { get; }
@@ -122,7 +141,13 @@ public sealed class PipeListener : IDisposable
                 Served++;
                 ServeOne(pipe);
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            catch (OperationCanceledException) when (!_stopping.IsCancellationRequested)
+            {
+                Stalled++;
+                _log.Write("pipe: the client stalled (no complete frame within " + Seconds(_frameTimeout) + " s, or its response unread within "
+                    + Seconds(_writeTimeout) + " s) → disconnect");
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
             {
                 _log.Write("pipe: connection dropped: " + ex.Message);
             }
@@ -132,25 +157,53 @@ public sealed class PipeListener : IDisposable
             }
             finally
             {
-                try
-                {
-                    if (pipe.IsConnected)
-                    {
-                        // DisconnectNamedPipe discards unread bytes: wait until the client has read the response.
-                        pipe.WaitForPipeDrain();
-                        pipe.Disconnect();
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
-                {
-                }
+                Release(pipe);
             }
         }
     }
 
+    /// <summary>
+    /// Ends the connection. DisconnectNamedPipe discards unread bytes, so the listener first waits until the client has read the
+    /// response, but no longer than the write delay (M8): a client that stopped reading cannot hold the single instance.
+    /// </summary>
+    private void Release(NamedPipeServerStream pipe)
+    {
+        try
+        {
+            if (!pipe.IsConnected)
+            {
+                return;
+            }
+            Task drain = Task.Run(pipe.WaitForPipeDrain);
+            bool drained;
+            try
+            {
+                drained = drain.Wait(_writeTimeout);
+            }
+            catch (AggregateException)
+            {
+                drained = true;   // the client went away while draining: nothing left to wait for
+            }
+            if (!drained)
+            {
+                Stalled++;
+                _log.Write("pipe: the client did not read its response within " + Seconds(_writeTimeout) + " s → disconnect");
+            }
+            pipe.Disconnect();
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+    }
+
+    private static string Seconds(TimeSpan t) => t.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture);
+
     private void ServeOne(NamedPipeServerStream pipe)
     {
-        string? line = ReadHeaderLine(pipe);
+        // M8: the whole frame within the frame delay; a stalled peer gets OperationCanceledException and is dropped.
+        using var frame = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+        frame.CancelAfter(_frameTimeout);
+        string? line = ReadHeaderLine(pipe, frame.Token);
         FrameHeader? header = line is null ? null : FrameHeader.TryParse(line);
         if (header is null)
         {
@@ -161,7 +214,7 @@ public sealed class PipeListener : IDisposable
         {
             return;
         }
-        byte[] body = ReadExactly(pipe, header.Length);
+        byte[] body = ReadExactly(pipe, header.Length, frame.Token);
         if (header.Kind == FrameKind.Health)
         {
             byte[] health = Encoding.UTF8.GetBytes("{\"v\":\"" + ProtocolVersion.Current + "\",\"pid\":" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + "}");
@@ -199,41 +252,45 @@ public sealed class PipeListener : IDisposable
         WriteFrame(pipe, FrameHeader.Response(proof, response.Length).Serialize(), response);
     }
 
-    private static void WriteFrame(Stream s, string headerLine, byte[] body)
+    /// <summary>Writes the response; a client that does not read it within the write delay is dropped (M8).</summary>
+    private void WriteFrame(Stream s, string headerLine, byte[] body)
     {
+        using var write = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+        write.CancelAfter(_writeTimeout);
         byte[] h = Encoding.ASCII.GetBytes(headerLine);
-        s.Write(h, 0, h.Length);
-        s.Write(body, 0, body.Length);
+        s.WriteAsync(h.AsMemory(), write.Token).AsTask().GetAwaiter().GetResult();
+        s.WriteAsync(body.AsMemory(), write.Token).AsTask().GetAwaiter().GetResult();
         s.Flush();
     }
 
-    private static string? ReadHeaderLine(Stream s)
+    private static string? ReadHeaderLine(Stream s, CancellationToken cancellation)
     {
         var buf = new byte[ProtocolVersion.MaxHeaderBytes];
+        var one = new byte[1];
         int n = 0;
         while (n < buf.Length)
         {
-            int b = s.ReadByte();
-            if (b < 0)
+            int r = s.ReadAsync(one.AsMemory(), cancellation).AsTask().GetAwaiter().GetResult();
+            if (r <= 0)
             {
                 return null;
             }
-            if (b == '\n')
+            if (one[0] == '\n')
             {
                 return Encoding.ASCII.GetString(buf, 0, n);
             }
-            buf[n++] = (byte)b;
+            buf[n++] = one[0];
         }
         return null;   // longer than 256 bytes: malformed
     }
 
-    private static byte[] ReadExactly(Stream s, int length)
+    private static byte[] ReadExactly(Stream s, int length, CancellationToken cancellation)
     {
         var buf = new byte[length];
         int off = 0;
         while (off < length)
         {
-            int r = s.Read(buf, off, length - off);
+            int r = s.ReadAsync(buf.AsMemory(off, length - off), cancellation).AsTask().GetAwaiter().GetResult();
             if (r <= 0)
             {
                 throw new IOException("short read");

@@ -41,6 +41,7 @@ namespace Rift.Scripting.Python;
 public sealed class IronPythonEngine : IScriptEngine
 {
     private const string ScriptFileName = "<agent-script>";
+    private const string TimedRegexName = "Text.RegularExpressions.Regex";
     private const string LiveProbe = "_n = 0\nfor _i in range(3):\n    _n += _i\n";
     private const string TraceSelfCheck = "s = 0\nfor i in range(50):\n    s += i\ndef f(n):\n    return n + 1\nf(1)\n";
     private const string SysLock = """
@@ -268,6 +269,8 @@ _sys.modules[_name] = _m
             ScriptError? error = null;
             bool timedOut = false;
             object? value = null;
+            // M8: every regular expression of the run matches with a timeout (RegexGuard).
+            using IDisposable regexScope = RegexGuard.Scope(timeout);
             try
             {
                 _setTrace(_engine, deadline.OnTrace);
@@ -295,6 +298,11 @@ _sys.modules[_name] = _m
             catch (Exception ex) when (ex.InnerException is KeyboardInterruptException || deadline.Expired)
             {
                 timedOut = true;
+            }
+            catch (Exception ex) when (RegexGuard.Find(ex) is { } stopped)
+            {
+                ExceptionOperations eo = _engine.GetService<ExceptionOperations>();
+                error = new ScriptError("RegexMatchTimeout", RegexGuard.Message(stopped.MatchTimeout), eo.FormatException(ex), ex) { Line = ScriptLine(eo, ex) };
             }
             catch (Exception ex)
             {
@@ -427,6 +435,11 @@ _sys.modules[_name] = _m
                 }
                 if (node is not null)
                 {
+                    // M8: the façade's Regex matches with a timeout (a catastrophic pattern emits no trace event).
+                    if (dotted == TimedRegexName)
+                    {
+                        node = IronPython.Runtime.Types.DynamicHelpers.GetPythonTypeFromType(typeof(TimedRegex));
+                    }
                     found.Add(new KeyValuePair<string, object>(dotted, node));
                 }
             }

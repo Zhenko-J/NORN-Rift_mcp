@@ -11,6 +11,19 @@ generation in the discovery file (ADR-002/003). A client that still signs with t
 gets ``UNAUTHORIZED`` signed with the new one, which its proof check rejects: in both cases the
 client re-reads the discovery and key files once and retries when the secret changed.
 
+M8 (reliability):
+
+- The add-in holds the pipe at most :data:`HOLD_S` seconds per request; a longer job answers
+  ``accepted {job_id}`` and is polled in slices of :data:`JOB_POLL_S` seconds, the pipe free in
+  between. Every waiting call and its job id are on :data:`rift_mcp.jobs.BOARD`, so that
+  ``list_jobs`` shows them and ``cancel_job`` reaches the add-in while the call still waits.
+- One exchange at a time per client (a lock), so that a cancellation sent by a second call waits
+  for the current poll instead of finding the single pipe instance busy.
+- A failure before anything was written (pipe gone, pid changed) raises
+  :class:`TargetUnreached`; :attr:`RevitClient.exchanges` counts the exchanges that may have
+  reached the add-in. The server uses both to rediscover a restarted Revit within the same call,
+  never sending twice a request that may already have run.
+
 The synchronous pipe client (transport/pipe.py, proven by P-D3) is run in a worker thread
 so that the asynchronous MCP loop keeps serving stdio.
 """
@@ -19,6 +32,7 @@ from __future__ import annotations
 
 import os
 import secrets as _secrets
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
@@ -27,6 +41,7 @@ import anyio
 
 from . import PROTOCOL_VERSION, __version__
 from . import discovery as _discovery
+from . import jobs as _jobs
 from .discovery import Instance
 from .errors import RiftError
 from .mode import ModeState
@@ -38,6 +53,17 @@ ReloadFn = Callable[[Instance], tuple[Instance, bytes] | None]
 #: Lease duration granted by the add-in (ADR-004) and the margin under which the client re-leases.
 LEASE_S = 60.0
 LEASE_MARGIN_S = 10.0
+#: Longest time the add-in holds the pipe for one request before answering ``accepted``.
+HOLD_S = 2
+#: Longest time one ``op: job`` poll holds the pipe.
+JOB_POLL_S = 2
+#: Pause between two polls: another call of this server (``cancel_job``, ``list_jobs``) gets in.
+POLL_GAP_S = 0.05
+#: Longest wait for this client's own previous exchange (the add-in may hold a request while
+#: Revit has not started its job: ``start_timeout_s``, at most 300 s).
+LOCK_WAIT_S = 330.0
+#: Ops that never become a job and are not shown on the board.
+_UNLISTED = frozenset({"lease", "job", "mode"})
 
 
 def reload_from_disk(instance: Instance) -> tuple[Instance, bytes] | None:
@@ -49,6 +75,13 @@ def reload_from_disk(instance: Instance) -> tuple[Instance, bytes] | None:
         return fresh, _discovery.read_secret(fresh)
     except RiftError:
         return None
+
+
+class TargetUnreached(RiftError):  # noqa: N818 - a RiftError with a protocol code
+    """The request was never written to the add-in (``TARGET_LOST``, ``TARGET_CHANGED``,
+    ``TARGET_BUSY``): nothing can have run."""
+
+    delivered = False
 
 
 class RevitClient:
@@ -63,6 +96,7 @@ class RevitClient:
         alive_fn: Callable[[Instance], bool] = _discovery.verify_alive,
         reload_fn: ReloadFn | None = reload_from_disk,
         clock: Callable[[], float] = time.monotonic,
+        board: _jobs.JobBoard | None = None,
     ) -> None:
         self.instance = instance
         self._secret = secret
@@ -82,6 +116,11 @@ class RevitClient:
         #: its Heimdall guards run before every asynchronous call. None for the CLI and scripts.
         self.modes: ModeState | None = None
         self._seq = 0
+        self._seq_lock = threading.Lock()
+        self._pipe_lock = threading.Lock()
+        #: Exchanges that may have reached the add-in (written, answered or not).
+        self.exchanges = 0
+        self.board = board if board is not None else _jobs.BOARD
 
     @property
     def leased(self) -> bool:
@@ -92,8 +131,9 @@ class RevitClient:
         return self.instance.generation
 
     def _next_id(self) -> str:
-        self._seq += 1
-        return f"{self.client_id}-{self._seq}"
+        with self._seq_lock:
+            self._seq += 1
+            return f"{self.client_id}-{self._seq}"
 
     # -- target ---------------------------------------------------------------------------
 
@@ -102,7 +142,7 @@ class RevitClient:
         if self._verified:
             return
         if not self._alive_fn(self.instance):
-            raise RiftError(
+            raise TargetUnreached(
                 "TARGET_CHANGED",
                 f"pid {self.instance.pid} is gone or is not the Revit of the discovery file",
                 {"pid": self.instance.pid},
@@ -131,32 +171,49 @@ class RevitClient:
             resp = self._call_fn(
                 self.instance.pipe, self._secret, body, expected_pid=self.instance.pid
             )
+        except pipe.NotDelivered as exc:
+            code = str(exc)
+            if code in ("TARGET_BUSY", "TARGET_CHANGED", "PAYLOAD_TOO_LARGE"):
+                raise TargetUnreached(code) from exc
+            raise TargetUnreached("TARGET_LOST", f"cannot reach the add-in: {exc}") from exc
         except pipe.ProofError as exc:
+            self.exchanges += 1
             raise _StaleSecret("TARGET_CHANGED", "response proof did not verify") from exc
         except pipe.PipeError as exc:
+            self.exchanges += 1
             code = str(exc)
             if code in ("TARGET_BUSY", "TARGET_CHANGED", "PAYLOAD_TOO_LARGE"):
                 raise RiftError(code) from exc
             raise RiftError("TARGET_LOST", f"pipe error: {exc}") from exc
         except OSError as exc:
+            self.exchanges += 1
             raise RiftError("TARGET_LOST", f"cannot reach the add-in: {exc}") from exc
+        self.exchanges += 1
         if (resp.body.get("error") or {}).get("code") == "UNAUTHORIZED":
             raise _StaleSecret("UNAUTHORIZED", str(resp.body["error"].get("message") or ""))
         return resp.body
 
     def _raw_call(self, body: dict[str, Any]) -> dict[str, Any]:
-        """One signed exchange; after a rotation, one retry with the re-read secret."""
-        self.verify_target()
+        """One signed exchange; after a rotation, one retry with the re-read secret. One exchange
+        at a time per client."""
+        if not self._pipe_lock.acquire(timeout=LOCK_WAIT_S):
+            raise TargetUnreached(
+                "TARGET_BUSY", f"another call of this server held the pipe for {LOCK_WAIT_S:.0f} s"
+            )
         try:
-            return self._send(body)
-        except _StaleSecret as stale:
-            if not self._reload_secret():
+            self.verify_target()
+            try:
+                return self._send(body)
+            except _StaleSecret as stale:
+                if not self._reload_secret():
+                    raise RiftError(stale.code, stale.message) from None
+            # The add-in refused the frame before running anything: a fresh nonce makes it new.
+            try:
+                return self._send({**body, "id": self._next_id()})
+            except _StaleSecret as stale:
                 raise RiftError(stale.code, stale.message) from None
-        # The add-in refused the frame before running anything: a fresh nonce makes it new.
-        try:
-            return self._send({**body, "id": self._next_id()})
-        except _StaleSecret as stale:
-            raise RiftError(stale.code, stale.message) from None
+        finally:
+            self._pipe_lock.release()
 
     def _envelope(
         self,
@@ -266,29 +323,52 @@ class RevitClient:
         tool: str | None = None,
         wait_s: int | None = None,
         expected_document: dict[str, Any] | None = None,
+        scope: Any = None,
     ) -> dict[str, Any]:
         """One request; ``accepted`` is followed by ``job`` polling until ``timeout_s``.
 
-        ``wait_s`` (default ``timeout_s``) is how long the add-in holds the pipe before
-        answering ``accepted {job_id}``: keep it short for long scripts so that the pipe
-        is not held for minutes.
+        ``wait_s`` (default ``timeout_s``) is how long the add-in may hold the pipe before
+        answering ``accepted {job_id}``; it is capped at :data:`HOLD_S` (except for ``op: job``,
+        whose own ``wait_s`` argument says how long it waits), so that the pipe stays free for
+        ``cancel_job`` and ``list_jobs`` while a job runs. ``scope`` tags the board entry (the MCP
+        call it belongs to).
         """
         self.ensure_lease_sync()
-        envelope = self._envelope(
-            op, args, wait_s if wait_s is not None else timeout_s, tool, expected_document
-        )
-        response = self._check(self._raw_call(envelope))
-        if response.get("status") == "accepted":
-            job_id = (response.get("result") or {}).get("job_id")
-            return self.wait_job_sync(str(job_id), timeout_s, tool=tool)
-        return response
+        hold = wait_s if wait_s is not None else timeout_s
+        if op != "job":
+            hold = max(1, min(hold, HOLD_S))
+        entry = None if op in _UNLISTED else self.board.open(self.instance.pid, op, tool, scope)
+        try:
+            envelope = self._envelope(op, args, hold, tool, expected_document)
+            response = self._check(self._raw_call(envelope))
+            if response.get("status") == "accepted":
+                result = response.get("result") or {}
+                job_id = str(result.get("job_id"))
+                if entry is not None:
+                    self.board.update(
+                        entry,
+                        job_id=job_id,
+                        state="queued",
+                        progress=result.get("progress"),
+                        message=result.get("message"),
+                    )
+                return self.wait_job_sync(job_id, timeout_s, tool=tool, entry=entry)
+            return response
+        finally:
+            if entry is not None:
+                self.board.close(entry)
 
     def wait_job_sync(
-        self, job_id: str, timeout_s: int, *, tool: str | None = None
+        self,
+        job_id: str,
+        timeout_s: int,
+        *,
+        tool: str | None = None,
+        entry: _jobs.Waiting | None = None,
     ) -> dict[str, Any]:
         deadline = time.monotonic() + max(timeout_s, 1)
         while True:
-            remaining = int(max(1, min(30, deadline - time.monotonic())))
+            remaining = int(max(1, min(JOB_POLL_S, deadline - time.monotonic())))
             response = self._check(
                 self._raw_call(
                     self._envelope(
@@ -299,8 +379,17 @@ class RevitClient:
             result = response.get("result") or {}
             if result.get("state") == "done":
                 return {**response, "result": result.get("result"), "job": {"job_id": job_id}}
+            if entry is not None:
+                self.board.update(
+                    entry,
+                    state=str(result.get("state") or "running"),
+                    progress=result.get("progress"),
+                    message=result.get("message"),
+                )
             if time.monotonic() >= deadline:
                 raise RiftError("TARGET_BUSY", f"job {job_id} still running", {"job_id": job_id})
+            # The pipe is free here: a cancel_job or list_jobs of another call goes through.
+            time.sleep(POLL_GAP_S)
 
     async def ensure_lease(self) -> dict[str, Any]:
         return await anyio.to_thread.run_sync(self.ensure_lease_sync)
@@ -317,6 +406,7 @@ class RevitClient:
     ) -> dict[str, Any]:
         if self.modes is not None:
             await self.modes.before(op, args, expected_document)
+        scope = _jobs.CALL_SCOPE.get()
         response = await anyio.to_thread.run_sync(
             lambda: self.call_sync(
                 op,
@@ -325,6 +415,7 @@ class RevitClient:
                 tool=tool,
                 wait_s=wait_s,
                 expected_document=expected_document,
+                scope=scope,
             )
         )
         if self.modes is not None:

@@ -36,15 +36,35 @@ public sealed class JobTable
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
     }
 
-    public Job Create(string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true)
+    public Job Create(string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true,
+        string? label = null)
     {
-        var job = new Job(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), op, work, mayWrite);
+        var job = new Job(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), op, work, mayWrite, label);
         lock (_gate)
         {
             Purge();
             _jobs[job.Id] = job;
         }
         return job;
+    }
+
+    /// <summary>M8: the jobs not finished yet (queued, then running), oldest first; finished ones too when asked.</summary>
+    public IReadOnlyList<Job> List(bool includeFinished = false)
+    {
+        lock (_gate)
+        {
+            Purge();
+            var found = new List<Job>();
+            foreach (Job job in _jobs.Values)
+            {
+                if (includeFinished || job.State != JobState.Done)
+                {
+                    found.Add(job);
+                }
+            }
+            found.Sort((a, b) => a.QueuedUtc.CompareTo(b.QueuedUtc));
+            return found;
+        }
     }
 
     public Job? Find(string id)

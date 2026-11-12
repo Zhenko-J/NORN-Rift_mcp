@@ -179,7 +179,7 @@
       "origin": [
         "rift"
       ],
-      "description": "Cancel a queued or running job; a run_modify being cancelled is rolled back entirely."
+      "description": "Cancel a queued or running job by its id (list_jobs shows the jobs and their id while a call still waits); a run_modify being cancelled is rolled back entirely."
     },
     {
       "name": "list_view_templates",
@@ -3457,6 +3457,23 @@
         "rift"
       ],
       "description": "Scope boxes with their name and extents in mm (minimum, maximum and size of their bounding box), paged; optionally the views, levels and grids that use each one."
+    },
+    {
+      "name": "list_jobs",
+      "wave": "M8",
+      "toolset": "jobs",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "server.list_jobs",
+      "origin": [
+        "rift"
+      ],
+      "description": "The jobs Revit is running or has queued for this session, and the calls of this server still waiting on them: job id, tool, state, age in seconds, progress. Pass a job_id to cancel_job to stop one (a run_modify is then rolled back)."
     }
   ],
   "prompts": [

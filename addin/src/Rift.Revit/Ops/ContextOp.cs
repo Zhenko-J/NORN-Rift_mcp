@@ -105,7 +105,7 @@ internal sealed class ContextOp : IOperationHandler
         return new JsonObject
         {
             ["read_only"] = false,
-            ["milestone"] = "M4",
+            ["milestone"] = "M8",
             ["run_modes"] = new JsonArray("query", "modify"),
             ["document_class"] = documentClass,
             ["write_policy"] = decision.Refused ? decision.RefusalCode : decision.Applied,

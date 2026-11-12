@@ -16,14 +16,16 @@ import json
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
+import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.prompts import Prompt
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from . import __version__
+from . import jobs as _jobs
 from . import mode as _mode
-from .client import RevitClient
+from .client import RevitClient, TargetUnreached
 from .discovery import (
     HOST_NAMES,
     REVIT,
@@ -109,8 +111,12 @@ INSTRUCTIONS = (
 )
 
 
-#: Errors after which the cached client is dropped, so that the next call rediscovers the target.
+#: Errors after which the cached client is dropped, so that the next call rediscovers the target
+#: (M8: the same call does, once, when nothing of it reached the add-in).
 FORGET_ON = frozenset({"TARGET_CHANGED", "TARGET_LOST"})
+#: How often a waiting call reports its job (id, state, progress) to an MCP client that asked for
+#: progress notifications.
+PROGRESS_EVERY_S = 1.0
 
 
 def _host(client: RevitClient) -> str:
@@ -230,9 +236,8 @@ def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None
     @mcp.tool(name=spec.name, description=spec.description, annotations=annotations(spec))
     async def get_context(pid: int | None = None) -> dict[str, Any]:
         """Return the context of the running Revit or AutoCAD; pass pid when several run."""
-        client: RevitClient | None = None
-        try:
-            client = pool.get(pid, spec.hosts)  # type: ignore[arg-type]
+
+        async def context(client: RevitClient) -> dict[str, Any]:
             response = await client.call("context", {}, timeout_s=60, tool="get_context")
             return {
                 "ok": True,
@@ -241,10 +246,8 @@ def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None
                 "elapsed_ms": response.get("elapsed_ms"),
                 "server": {"version": __version__, "mode": modes.describe()},
             }
-        except RiftError as exc:
-            if client is not None and exc.code in FORGET_ON:
-                pool.forget(client)
-            return {"ok": False, "error": exc.to_dict()}
+
+        return await guarded(pid, context, spec.hosts)  # type: ignore[arg-type]
 
     async def push(mode: str) -> dict[str, Any]:
         """Sets the mode on the Revit add-in, which holds it with the ribbon switch (ADR-037
@@ -336,14 +339,7 @@ def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None
             )
         except ValueError as exc:
             return {"ok": False, "error": {"code": "BAD_REQUEST", "message": str(exc)}}
-        client: RevitClient | None = None
-        try:
-            client = pool.get(pid, rq.hosts)  # type: ignore[arg-type]
-            return await _run_query.run_query(client, args)
-        except RiftError as exc:
-            if client is not None and exc.code in FORGET_ON:
-                pool.forget(client)
-            return {"ok": False, "error": exc.to_dict()}
+        return await guarded(pid, lambda c: _run_query.run_query(c, args), rq.hosts)  # type: ignore[arg-type]
 
     at = get("audit_template")
 
@@ -364,14 +360,7 @@ def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None
             )
         except ValueError as exc:
             return {"ok": False, "error": {"code": "BAD_REQUEST", "message": str(exc)}}
-        client: RevitClient | None = None
-        try:
-            client = pool.get(pid)
-            return await _audit.audit(client, args)
-        except RiftError as exc:
-            if client is not None and exc.code in FORGET_ON:
-                pool.forget(client)
-            return {"ok": False, "error": exc.to_dict()}
+        return await guarded(pid, lambda c: _audit.audit(c, args))
 
     aw = get("audit_template_write")
 
@@ -393,28 +382,108 @@ def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None
             )
         except ValueError as exc:
             return {"ok": False, "error": {"code": "BAD_REQUEST", "message": str(exc)}}
-        client: RevitClient | None = None
         try:
-            client = pool.get(pid)
-            return await _audit.audit_write(client, args, write_to)
-        except RiftError as exc:
-            if client is not None and exc.code in FORGET_ON:
-                pool.forget(client)
-            return {"ok": False, "error": exc.to_dict()}
+            return await guarded(pid, lambda c: _audit.audit_write(c, args, write_to))
         except OSError as exc:
             return {"ok": False, "error": {"code": "WRITE_FAILED", "message": str(exc)}}
 
-    async def guarded(
-        pid: int | None, call: Callable[[RevitClient], Any], hosts: tuple[Host, ...] = REVIT
+    def rediscover(
+        client: RevitClient, pid: int | None, hosts: tuple[Host, ...], before: int, exc: RiftError
+    ) -> RevitClient | None:
+        """M8: the instance that replaces ``client`` after a restart, or None when the call must
+        not be sent again: a pid was asked or pinned (the user chose that instance), something of
+        the call may already have reached the add-in, or no other instance is there."""
+        if exc.code not in FORGET_ON or pid is not None or pool.pinned is not None:
+            return None
+        if client.exchanges != before:
+            return None
+        pool.forget(client)
+        try:
+            fresh = pool.get(None, hosts)
+        except RiftError:
+            return None
+        if fresh is client or fresh.instance.pid == client.instance.pid:
+            return None
+        return fresh
+
+    async def attempt(
+        pid: int | None, call: Callable[[RevitClient], Any], hosts: tuple[Host, ...]
     ) -> dict[str, Any]:
         client: RevitClient | None = None
         try:
             client = pool.get(pid, hosts)
-            return await call(client)
+            before = client.exchanges
+            try:
+                return await call(client)
+            except TargetUnreached as exc:
+                # TARGET_LOST before anything was written (Revit restarted): one more try on the
+                # instance discovery shows now, within the same call.
+                fresh = rediscover(client, pid, hosts, before, exc)
+                if fresh is None:
+                    raise
+                lost, client = client.instance.pid, fresh
+                out = await call(client)
+                if isinstance(out, dict):
+                    out.setdefault(
+                        "rediscovered",
+                        {"from_pid": lost, "to_pid": client.instance.pid, "reason": exc.code},
+                    )
+                return out
         except RiftError as exc:
             if client is not None and exc.code in FORGET_ON:
                 pool.forget(client)
             return {"ok": False, "error": exc.to_dict()}
+
+    def progress_context() -> Any:
+        """The MCP context of the current tool call when its client asked for progress."""
+        try:
+            ctx = mcp.get_context()
+            meta = ctx.request_context.meta
+        except Exception:  # noqa: BLE001 - no request context (tests, resources)
+            return None
+        if meta is None or getattr(meta, "progressToken", None) is None:
+            return None
+        return ctx
+
+    async def report_jobs(ctx: Any, scope: object) -> None:
+        """M8: the job id of a waiting call, as MCP progress notifications, so that the client
+        can cancel it (cancel_job) while the call still waits."""
+        last: tuple[Any, ...] | None = None
+        while True:
+            await anyio.sleep(PROGRESS_EVERY_S)
+            for entry in _jobs.BOARD.snapshot(scope):
+                if not entry.get("job_id"):
+                    continue
+                text = f"{entry['tool']}: job {entry['job_id']} {entry['state']}"
+                if entry.get("message"):
+                    text += f" ({entry['message']})"
+                text += f"; cancel_job {entry['job_id']} stops it"
+                key = (text, entry.get("progress"))
+                if key == last:
+                    continue
+                last = key
+                try:
+                    await ctx.report_progress(entry.get("progress") or 0, 100, text)
+                except Exception:  # noqa: BLE001 - progress is a convenience
+                    return
+
+    async def guarded(
+        pid: int | None, call: Callable[[RevitClient], Any], hosts: tuple[Host, ...] = REVIT
+    ) -> dict[str, Any]:
+        scope = object()
+        token = _jobs.CALL_SCOPE.set(scope)
+        try:
+            ctx = progress_context()
+            if ctx is None:
+                return await attempt(pid, call, hosts)
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(report_jobs, ctx, scope)
+                try:
+                    return await attempt(pid, call, hosts)
+                finally:
+                    tasks.cancel_scope.cancel()
+        finally:
+            _jobs.CALL_SCOPE.reset(token)
 
     # ── M2 — guarded writes ──────────────────────────────────────────────────────────────────
     rm = get("run_modify")
@@ -481,7 +550,10 @@ def build_server(pool: ClientPool | None = None, toolsets: frozenset[str] | None
     @mcp.tool(name=cj.name, description=cj.description, annotations=annotations(cj))
     async def cancel_job(job_id: str, pid: int | None = None) -> dict[str, Any]:
         """Cancel a queued or running job (a run_modify is then rolled back)."""
-        return await guarded(pid, lambda c: _history.cancel_job(c, job_id))
+        # M8: a job another call of this server waits on goes to that call's instance.
+        if pid is None:
+            pid = _jobs.BOARD.pid_of(job_id.strip())
+        return await guarded(pid, lambda c: _history.cancel_job(c, job_id.strip()))
 
     @mcp.prompt(name="change", description=get_prompt("change").description)
     def change_prompt(goal: str = "") -> str:

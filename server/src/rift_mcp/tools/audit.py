@@ -42,8 +42,9 @@ PRESETS: dict[str, tuple[str, str, tuple[str, ...] | None]] = {
     "p6": (ALL_TOOL, MERGED, (MERGED,)),
 }
 
-#: How long the add-in holds the pipe before answering ``accepted {job_id}``.
-PIPE_WAIT_S = 25
+#: How long the add-in holds the pipe before answering ``accepted {job_id}`` (M8: short, so
+#: that ``cancel_job`` gets through while the audit runs).
+PIPE_WAIT_S = 2
 JOB_MARGIN_S = 60
 MAX_TIMEOUT_S = 3600
 #: ``all`` runs six scripts: the job may need more than one script's deadline.
