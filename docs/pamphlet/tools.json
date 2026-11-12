@@ -3578,6 +3578,380 @@
       "description": "One tool's full contract: risk, toolset, annotations, input schema, whether it is listed now, and an example call."
     },
     {
+      "name": "create_stairs",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_stairs",
+      "origin": [
+        "rvt-mcp:revit_stairs"
+      ],
+      "description": "Create stairs by component between two levels: one straight run, an L or a U with a landing, or runs and landings sketched from boundary, riser and path lines; riser count or height, tread depth, run width, stairs type; railings on request."
+    },
+    {
+      "name": "create_railing",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_railing",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a railing along a path sketched on a level, or on stairs or a ramp (treads or stringer)."
+    },
+    {
+      "name": "list_stairs",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_stairs",
+      "origin": [
+        "rift"
+      ],
+      "description": "Stairs with base and top levels, risers, treads, riser height, tread depth, runs (width, relative heights, path ends in mm), landings and railings, paged."
+    },
+    {
+      "name": "create_opening",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_opening",
+      "origin": [
+        "rift"
+      ],
+      "description": "Cut an opening: a shaft between two levels, an opening by boundary in a floor, roof or ceiling, a rectangular opening in a straight wall, or an opening in a beam or column."
+    },
+    {
+      "name": "list_openings",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_openings",
+      "origin": [
+        "rift"
+      ],
+      "description": "Sketched openings and shafts with their kind, host, levels and extents in mm, paged (door and window families are found with find_elements)."
+    },
+    {
+      "name": "edit_curtain_grid",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_curtain_grid",
+      "origin": [
+        "rift"
+      ],
+      "description": "Edit a curtain wall's grid: add horizontal or vertical grid lines at positions, add mullions on grid lines, remove or restore grid line segments, change panel types (including to a door or window panel family)."
+    },
+    {
+      "name": "get_curtain_grid",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_curtain_grid",
+      "origin": [
+        "rift"
+      ],
+      "description": "A curtain wall's grid: counts, then one page of its grid lines (position along the wall or above its base), its panels (type, the grid lines they sit between) or its mullions."
+    },
+    {
+      "name": "create_toposolid",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_toposolid",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a toposolid (the topography of Revit 2024 and later) from a boundary, survey points, or both, on a level."
+    },
+    {
+      "name": "edit_toposolid",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_toposolid",
+      "origin": [
+        "rift"
+      ],
+      "description": "Edit a toposolid: add a sub-division from a boundary, let an element (a floor used as a building pad) excavate it, or remove that excavation."
+    },
+    {
+      "name": "edit_slab_shape",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_slab_shape",
+      "origin": [
+        "rift"
+      ],
+      "description": "Shape-edit a floor, roof or toposolid by points: add points with an offset, set the offset of existing points, draw split lines, or reset the shape."
+    },
+    {
+      "name": "get_slab_shape",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_slab_shape",
+      "origin": [
+        "rift"
+      ],
+      "description": "The shape points of a floor, roof or toposolid: one page of vertices (position in mm, kind) and its creases."
+    },
+    {
+      "name": "create_extrusion_roof",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_extrusion_roof",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a roof by extrusion: an open profile in a vertical reference plane (existing, or created through two points), extruded across the plane between two distances."
+    },
+    {
+      "name": "create_model_lines",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_model_lines",
+      "origin": [
+        "rift"
+      ],
+      "description": "Draw model lines (3D) on a sketch plane: a polyline or an arc, on a level, a reference plane or the points' own plane, in a line style."
+    },
+    {
+      "name": "create_reference_plane",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_reference_plane",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a named reference plane through two points and the vertical, or through a third point."
+    },
+    {
+      "name": "create_direct_shape",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_direct_shape",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a DirectShape in a model category from boxes, extrusions of a profile and meshes of triangles (bounded sizes), named: geometry no family covers."
+    },
+    {
+      "name": "attach_walls",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:attach_walls",
+      "origin": [
+        "rift"
+      ],
+      "description": "Attach the top or base of walls to a roof, floor, ceiling or wall, or detach them."
+    },
+    {
+      "name": "edit_wall_profile",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_wall_profile",
+      "origin": [
+        "rift"
+      ],
+      "description": "Replace the elevation profile of a straight wall by an outline drawn along it (with openings), or reset it to a rectangle."
+    },
+    {
+      "name": "create_wall_sweep",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_wall_sweep",
+      "origin": [
+        "rift"
+      ],
+      "description": "Add a wall sweep or reveal to a wall, horizontal at a height or vertical at a distance, on its exterior or interior side."
+    },
+    {
+      "name": "list_stacked_walls",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_stacked_walls",
+      "origin": [
+        "rift"
+      ],
+      "description": "Stacked wall types with their instance count and the wall types they stack bottom up (read from an instance), or one stacked wall's members, paged."
+    },
+    {
+      "name": "create_parts",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_parts",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create parts from elements, or divide parts by levels, grids, reference planes and lines sketched on a level."
+    },
+    {
+      "name": "create_assembly",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_assembly",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create an assembly from elements, named after a category of its members."
+    },
+    {
+      "name": "create_assembly_views",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_assembly_views",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create the views of a kept assembly: 3D, detail sections and elevations, parts list, material takeoff, a one-category schedule and a sheet."
+    },
+    {
       "name": "list_jobs",
       "wave": "M8",
       "toolset": "jobs",
@@ -3747,6 +4121,15 @@
       "description": "Find unused views, empty schedules and naming outliers; delete only what the user agreed to."
     },
     {
+      "name": "stairs",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rvt-mcp:revit_stairs"
+      ],
+      "description": "Create stairs between two levels by component, check them, then add the railings."
+    },
+    {
       "name": "visual_check",
       "wave": "M8",
       "status": "implemented",
@@ -3769,6 +4152,26 @@
     }
   ],
   "excluded": [
+    {
+      "origin": "revit-api:add_border_mullions",
+      "reason": "CurtainGridLine.AddMullions covers grid lines only: the border mullions come from the curtain wall type"
+    },
+    {
+      "origin": "revit-api:create_building_pad",
+      "reason": "BuildingPad.Create still exists in 2026 but hosts on a topography surface, which Revit 2024 and later replace by toposolids: model the pad as a floor and edit_toposolid excavate"
+    },
+    {
+      "origin": "revit-api:create_model_text",
+      "reason": "ModelText is created only in a family document (FamilyItemFactory.NewModelText): build a generic model family with create_family and place it"
+    },
+    {
+      "origin": "revit-api:create_ramp",
+      "reason": "Revit's API has no ramp creation (no Ramp class, no creation method in the 2026 API): draw the ramp in Revit; railings go on it with create_railing"
+    },
+    {
+      "origin": "revit-api:edit_slope_arrow",
+      "reason": "no API edits a floor or roof sketch's slope arrow; edit_slab_shape sets point offsets instead"
+    },
     {
       "origin": "rvt-mcp:revit_analyze_usage_patterns",
       "reason": "telemetry of rvt-mcp's own tool use, not model data; get_change_records and export_logs"
@@ -3796,10 +4199,6 @@
     {
       "origin": "rvt-mcp:revit_show_message",
       "reason": "modal dialog, excluded by ADR-027 §4"
-    },
-    {
-      "origin": "rvt-mcp:revit_stairs",
-      "reason": "prompt for creating stairs: left out of M7 by choice (ADR-042, corrected by ADR-043: StairsEditScope creates them); possible with run_modify until the modelling fragment of M8 takes it over"
     }
   ]
 }
