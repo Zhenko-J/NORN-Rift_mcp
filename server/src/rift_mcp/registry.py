@@ -393,7 +393,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M2",
         "jobs",
         "ask",
-        "Cancel a queued or running job; a run_modify being cancelled is rolled back entirely.",
+        "Cancel a queued or running job by its id (list_jobs shows the jobs and their id while "
+        "a call still waits); a run_modify being cancelled is rolled back entirely.",
         "job.cancel",
         status="implemented",
     ),
@@ -1898,13 +1899,15 @@ TOOLS = tuple(
     for t in TOOLS
 ) + tuple(t for f in FRAGMENTS for t in f.tools)
 
-#: A fragment's ``auto`` tools are fixed reads (a typed read script, or a C# operation it
-#: declares read-only); ``validate`` still checks every other ADR-012 rule on them.
+#: A fragment's ``auto`` tools are fixed reads (a typed read script, a C# operation it declares
+#: read-only, or a tool the server serves read-only, e.g. ``list_jobs``); ``validate`` still
+#: checks every other ADR-012 rule on them.
 FIXED_READ_OPS = FIXED_READ_OPS | frozenset(
     t.remote_op
     for f in FRAGMENTS
     for t in f.tools
-    if t.risk == "auto" and t.remote_op.startswith("tool:")
+    if t.risk == "auto"
+    and (t.remote_op.startswith("tool:") or (t.remote_op.startswith("server.") and t.read_only))
 )
 OVERWRITING_WRITES = OVERWRITING_WRITES | frozenset(n for f in FRAGMENTS for n in f.overwriting)
 

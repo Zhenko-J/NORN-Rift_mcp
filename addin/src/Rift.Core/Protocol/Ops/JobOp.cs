@@ -28,6 +28,10 @@ public sealed class JobOp : IOperationHandler
 
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
+        if (request.Args?["list"] is JsonValue l && l.TryGetValue(out bool list) && list)
+        {
+            return List(request.Args?["include_finished"] is JsonValue f && f.TryGetValue(out bool all) && all);
+        }
         string? id = request.Args?["job_id"]?.GetValue<string>();
         Job? job = string.IsNullOrEmpty(id) ? null : _jobs.Find(id);
         if (job is null)
@@ -71,5 +75,40 @@ public sealed class JobOp : IOperationHandler
             node["result"] = job.Result?.DeepClone();
         }
         return node;
+    }
+
+    /// <summary>
+    /// M8, <c>op: job {list: true}</c>: the queued and running jobs (finished ones too with <c>include_finished</c>), oldest first,
+    /// with what the client called, their age and progress, so that a client can find the id to cancel. No result is sent.
+    /// </summary>
+    private JsonObject List(bool includeFinished)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var jobs = new JsonArray();
+        foreach (Job job in _jobs.List(includeFinished))
+        {
+            var row = new JsonObject
+            {
+                ["job_id"] = job.Id,
+                ["tool"] = job.Label,
+                ["op"] = job.Op,
+                ["state"] = job.State.ToString().ToLowerInvariant(),
+                ["age_s"] = Math.Round((now - job.QueuedUtc).TotalSeconds, 1),
+                ["progress"] = job.Progress.Percent,
+                ["message"] = job.Progress.Message,
+                ["may_write"] = job.MayWrite,
+                ["cancel_requested"] = job.CancelRequested,
+            };
+            if (job.StartedUtc is { } started)
+            {
+                row["running_s"] = Math.Round(((job.FinishedUtc ?? now) - started).TotalSeconds, 1);
+            }
+            if (job.Error is not null)
+            {
+                row["error"] = job.Error.Code;
+            }
+            jobs.Add(row);
+        }
+        return new JsonObject { ["jobs"] = jobs, ["count"] = jobs.Count };
     }
 }

@@ -33,6 +33,11 @@ public sealed record AgentRestrictions(Func<string, string?> Refusal, IReadOnlyL
 /// <c>delattr</c>, <c>hasattr</c> and <c>vars</c> refuse the names <see cref="PythonPolicy"/> refuses; code built from
 /// strings is checked by the policy too. Scripts shipped with the add-in keep the plain guard.
 /// </para>
+/// <para>
+/// M8 (reliability): except in Loki, <c>re</c> is a module whose patterns carry the run's match timeout
+/// (<see cref="RegexGuard"/>), wherever the script reaches it; an assistant's <c>time.sleep</c> sleeps in short slices so
+/// that the cooperative timeout still stops it.
+/// </para>
 /// </summary>
 public static class ImportGuard
 {
@@ -120,7 +125,72 @@ def build_facade(pairs):
         setattr(node, parts[-1], value)
     return root
 
-def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None, denied=None):
+def timed_re(real, arm, real_getattr, real_setattr):
+    # M8: patterns of this module carry the run's match timeout (RegexGuard.Arm); a catastrophic one ends with an error.
+    module = _types.ModuleType('re')
+    for attr in dir(real):
+        if attr.startswith('_') and attr not in ('__name__', '__doc__', '__all__'):
+            continue
+        try:
+            real_setattr(module, attr, real_getattr(real, attr))
+        except AttributeError:
+            pass
+    real_compile = real.compile
+
+    def armed(p):
+        if arm(p):
+            for empty in ('', b''):
+                try:
+                    p.fullmatch(empty)
+                    break
+                except TypeError:
+                    pass
+            arm(p)
+        return p
+
+    def compile(pattern, flags=0):
+        return armed(real_compile(pattern, flags))
+
+    def match(pattern, string, flags=0):
+        return compile(pattern, flags).match(string)
+
+    def fullmatch(pattern, string, flags=0):
+        return compile(pattern, flags).fullmatch(string)
+
+    def search(pattern, string, flags=0):
+        return compile(pattern, flags).search(string)
+
+    def sub(pattern, repl, string, count=0, flags=0):
+        return compile(pattern, flags).sub(repl, string, count)
+
+    def subn(pattern, repl, string, count=0, flags=0):
+        return compile(pattern, flags).subn(repl, string, count)
+
+    def split(pattern, string, maxsplit=0, flags=0):
+        return compile(pattern, flags).split(string, maxsplit)
+
+    def findall(pattern, string, flags=0):
+        return compile(pattern, flags).findall(string)
+
+    def finditer(pattern, string, flags=0):
+        return compile(pattern, flags).finditer(string)
+
+    for f in (compile, match, fullmatch, search, sub, subn, split, findall, finditer):
+        real_setattr(module, f.__name__, f)
+    return module
+
+def cooperative_sleep(real_sleep, monotonic):
+    # M8: time.sleep in short slices, so that the cooperative timeout (a trace hook) still sees the script.
+    def sleep(seconds):
+        end = monotonic() + float(seconds)
+        while True:
+            left = end - monotonic()
+            if left <= 0:
+                return None
+            real_sleep(0.05 if left > 0.05 else left)
+    return sleep
+
+def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None, denied=None, arm=None):
     real_import = _builtins.__import__
     real_exec = _builtins.exec
     real_eval = _builtins.eval
@@ -134,12 +204,20 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
     agent = refusal is not None
     facade = build_facade(facade_pairs) if agent else None
     copies = {}
+    timed = [None]
+
+    def _timed():
+        if timed[0] is None:
+            timed[0] = timed_re(real_import('re'), arm, real_getattr, real_setattr)
+        return timed[0]
 
     def _copy(module):
         key = id(module)
         if key in copies:
             return copies[key]
         name = real_getattr(module, '__name__', '?')
+        if name == 're' and arm is not None:
+            return _timed()
         copy = _types.ModuleType(name)
         copies[key] = copy
         drop = denied.get(name.split('.')[0], ()) if denied is not None else ()
@@ -155,6 +233,8 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
             if isinstance(value, _types.ModuleType):
                 value = _copy(value)
             real_setattr(copy, attr, value)
+        if name == 'time':
+            real_setattr(copy, 'sleep', cooperative_sleep(real_getattr(module, 'sleep'), real_getattr(module, 'monotonic')))
         return copy
 
     def _facade(name, fromlist):
@@ -186,6 +266,8 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
             raise ImportError(reason)
         if agent and name.split('.')[0] == 'System':
             return _facade(name, fromlist)
+        if name == 're' and arm is not None:
+            return _timed()
         module = real_import(name, globals, locals, fromlist, level)
         if agent and name.split('.')[0] != 'Autodesk':
             return _copy(module)
@@ -330,9 +412,11 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
         Func<string?, object?, int, string?> check = unrestricted ? static (_, _, _) => null : Check;
         Func<string, string> narrowFn = narrow ?? (s => ExceptNarrower.Narrow(engine, s));
         Action<string> refused = onRefused;
+        // M8: re patterns get the run's match timeout, except in Loki (the real modules, unrestricted).
+        Func<object?, bool>? arm = unrestricted ? null : RegexGuard.Arm;
         object pair = agent is null
-            ? engine.Operations.Invoke(factory, check, narrowFn, refused)
-            : engine.Operations.Invoke(factory, check, narrowFn, refused, agent.Refusal, FacadePairs(agent.SystemTypes), Denied());
+            ? engine.Operations.Invoke(factory, check, narrowFn, refused, null, null, null, arm)
+            : engine.Operations.Invoke(factory, check, narrowFn, refused, agent.Refusal, FacadePairs(agent.SystemTypes), Denied(), arm);
         var both = (IronPython.Runtime.PythonTuple)pair;
         scope.SetVariable("__builtins__", both[0]);
         return agent is null ? null : both[1];

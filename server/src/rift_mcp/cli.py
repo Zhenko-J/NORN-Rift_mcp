@@ -9,8 +9,10 @@
   (``docs/pamphlet/permissions.claude.json``), the input schemas of the shipped tools
   (``docs/pamphlet/schemas.json``). Each takes ``--check`` (CI) and ``--write``.
 - ``doctor`` — which Revit instance the server would talk to, and why the others are ignored.
-- ``selftest [--write] [--keep]`` — acceptance checks of M1-M3 against the open Revit (reads;
-  write tools as dry runs on a SANDBOX copy with ``--write``; one kept change with ``--keep``).
+- ``selftest [--write] [--keep]`` — acceptance checks against the open Revit (reads; write
+  tools as dry runs on a SANDBOX copy with ``--write``; one kept change with ``--keep``).
+  ``selftest --tools [--only a,b]`` (M8): every typed tool once, writes as dry runs, SANDBOX
+  copy only; per tool ok / refused / failed / skipped (``selftest_tools.py``).
 - ``purge [--days N]`` — delete run journals older than N days (default: every journal).
 - ``export-logs [--days N] [--out DIR]`` — the logs and journals of the last N days (default 7),
   redacted, in one zip to send for support (``support.py``).
@@ -105,6 +107,14 @@ def build_parser() -> argparse.ArgumentParser:
     selftest = sub.add_parser("selftest", help="acceptance checks against the open Revit")
     selftest.add_argument("--write", action="store_true", help="also dry-run write tools (SANDBOX)")
     selftest.add_argument("--keep", action="store_true", help="keep one change (one undo entry)")
+    selftest.add_argument(
+        "--tools",
+        action="store_true",
+        help="play every typed tool once, writes as dry runs (SANDBOX copy only; keeps nothing)",
+    )
+    selftest.add_argument(
+        "--only", default=None, help="with --tools: only these tools (comma-separated)"
+    )
     selftest.add_argument("--pid", type=int, default=None)
 
     purge = sub.add_parser("purge", help="delete run journals under the data folder")
@@ -158,7 +168,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "doctor":
         return doctor()
     if args.command == "selftest":
-        return selftest_command(write=args.write, keep=args.keep, pid=args.pid)
+        if args.tools and (args.write or args.keep):
+            print("--tools plays every write as a dry run: no --write or --keep", file=sys.stderr)
+            return 2
+        only = [t.strip() for t in (args.only or "").split(",") if t.strip()] or None
+        return selftest_command(
+            write=args.write, keep=args.keep, pid=args.pid, tools=args.tools, only=only
+        )
     if args.command == "purge":
         return purge(args.days)
     if args.command == "export-logs":
@@ -231,12 +247,21 @@ def listing_command(kind: str, fmt: str, *, check: bool, write: bool) -> int:
     return 0
 
 
-def selftest_command(*, write: bool, keep: bool, pid: int | None) -> int:
-    """Runs the acceptance checks against the live Revit and prints the report (JSON)."""
+def selftest_command(
+    *,
+    write: bool,
+    keep: bool,
+    pid: int | None,
+    tools: bool = False,
+    only: list[str] | None = None,
+) -> int:
+    """Runs the acceptance checks against the live Revit and prints the report (JSON); with
+    ``tools``, every typed tool once on a SANDBOX copy (writes as dry runs, M8)."""
     import anyio
 
     from .errors import RiftError
     from .selftest import selftest
+    from .selftest_tools import selftest_tools
     from .server import default_client_factory
 
     try:
@@ -246,7 +271,10 @@ def selftest_command(*, write: bool, keep: bool, pid: int | None) -> int:
         return 1
     client.client_name = "rift-selftest"
     try:
-        report = anyio.run(lambda: selftest(client, write=write, keep=keep))
+        if tools:
+            report = anyio.run(lambda: selftest_tools(client, only=only))
+        else:
+            report = anyio.run(lambda: selftest(client, write=write, keep=keep))
     finally:
         # ADR-004: the MCP session that comes next gets Revit at once.
         client.release_lease_sync()

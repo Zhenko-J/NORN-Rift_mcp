@@ -205,6 +205,10 @@ public static class CSharpPolicy
         {
             return "reflection is not allowed (System.Type." + symbol.Name + ")";
         }
+        if (RegexRefusal(symbol, owner) is { } regex)
+        {
+            return regex;
+        }
         switch (symbol)
         {
             case IMethodSymbol m:
@@ -215,6 +219,41 @@ public static class CSharpPolicy
                 return TypeRefusal(f.Type);
             case IEventSymbol:
                 return null;
+        }
+        return null;
+    }
+
+    /// <summary>Static members of <c>Regex</c> that match (they would use the process-wide default timeout, infinite in Revit).</summary>
+    private static readonly HashSet<string> s_regexMatching = new(StringComparer.Ordinal)
+    {
+        "IsMatch", "Match", "Matches", "Replace", "Split", "Count", "EnumerateMatches", "EnumerateSplits",
+    };
+
+    /// <summary>The sentence of a refused regular expression (M8, reliability).</summary>
+    public const string RegexTimeoutReason =
+        "a regular expression needs a match timeout in a C# script (it matches inside .NET, where the run's timeout cannot stop it): "
+        + "pass a TimeSpan, e.g. new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(2))";
+
+    /// <summary>
+    /// M8: a regular expression matched without a timeout emits no checkpoint, so a catastrophic pattern would hold Revit past
+    /// the run's timeout. A constructor or static matching member of <c>Regex</c> without a <c>TimeSpan</c> parameter, and
+    /// <c>Regex.InfiniteMatchTimeout</c>, are refused; instance members keep the instance's timeout.
+    /// </summary>
+    private static string? RegexRefusal(ISymbol symbol, INamedTypeSymbol? owner)
+    {
+        if (owner?.ToDisplayString() != "System.Text.RegularExpressions.Regex")
+        {
+            return null;
+        }
+        if (symbol is IFieldSymbol { Name: "InfiniteMatchTimeout" } or IPropertySymbol { Name: "InfiniteMatchTimeout" })
+        {
+            return RegexTimeoutReason;
+        }
+        if (symbol is IMethodSymbol m
+            && (m.MethodKind == MethodKind.Constructor || (m.IsStatic && s_regexMatching.Contains(m.Name)))
+            && !m.Parameters.Any(p => p.Type.ToDisplayString() == "System.TimeSpan"))
+        {
+            return RegexTimeoutReason;
         }
         return null;
     }

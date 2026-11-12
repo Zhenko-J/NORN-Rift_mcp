@@ -21,8 +21,9 @@ from ..errors import RiftError
 TOOL = "run_query"
 
 #: How long the add-in holds the pipe before answering ``accepted {job_id}``; a longer
-#: script is then followed with ``op: job`` without blocking the pipe.
-PIPE_WAIT_S = 25
+#: script is then followed with ``op: job`` without blocking the pipe (M8: two seconds, so that
+#: ``cancel_job`` and ``list_jobs`` get through while a script runs; ``client.HOLD_S``).
+PIPE_WAIT_S = 2
 #: Margin of the job wait over the script deadline (queueing, conversion, journal).
 JOB_MARGIN_S = 60
 MAX_TIMEOUT_S = 3600
@@ -96,8 +97,8 @@ def read_only_refusal(mode: str) -> dict[str, Any] | None:
         "ok": False,
         "error": RiftError(
             "READ_ONLY_MODE",
-            f"mode {mode!r} is not available: RIFT M1 is read-only (mode: query); "
-            "run_modify arrives with M2",
+            f"mode {mode!r} is not available: run_query only reads (mode: query); "
+            "change the model with run_modify or a typed write tool",
         ).to_dict(),
     }
 

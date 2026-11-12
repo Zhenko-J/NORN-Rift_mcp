@@ -217,7 +217,11 @@ public sealed class RequestRouter : IRequestHandler
         }
         ResponseEnvelope response = Handle(request, sw, cancellation);
         string label = LabelOf(request);
-        Completed?.Invoke(label, response.Status, response.Error?.Code, response.Error?.Message);
+        // M8: the client polls a long job every couple of seconds; a poll that finds it still running carries no news.
+        if (!IsQuietPoll(request, response))
+        {
+            Completed?.Invoke(label, response.Status, response.Error?.Code, response.Error?.Message);
+        }
         if (!string.Equals(request.Op, "job", StringComparison.Ordinal))
         {
             string key = response.Status == ResponseEnvelope.Accepted && response.Result?["job_id"] is JsonValue id && id.TryGetValue(out string? jobId)
@@ -226,6 +230,26 @@ public sealed class RequestRouter : IRequestHandler
             Record(key, label, response);
         }
         return response;
+    }
+
+    /// <summary>An <c>op: job</c> answered without news: the job still queued or running, or the list of jobs.</summary>
+    public static bool IsQuietPoll(RequestEnvelope request, ResponseEnvelope response)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(response);
+        if (!string.Equals(request.Op, "job", StringComparison.Ordinal) || response.Error is not null)
+        {
+            return false;
+        }
+        if (request.Args?["list"] is JsonValue l && l.TryGetValue(out bool list) && list)
+        {
+            return true;
+        }
+        if (request.Args?["cancel"] is JsonValue c && c.TryGetValue(out bool cancel) && cancel)
+        {
+            return false;
+        }
+        return response.Result?["state"] is JsonValue s && s.TryGetValue(out string? state) && state is "queued" or "running";
     }
 
     private void Record(string key, string label, ResponseEnvelope response)
@@ -288,7 +312,7 @@ public sealed class RequestRouter : IRequestHandler
                 // Paused between the gate and here: no job is created.
                 return Paused(request.Id, pausedSince, sw.ElapsedMilliseconds);
             }
-            Job job = _jobs.Create(request.Op, (progress, ct) => handler.Execute(request, progress, ct), handler.MayWrite(request));
+            Job job = _jobs.Create(request.Op, (progress, ct) => handler.Execute(request, progress, ct), handler.MayWrite(request), LabelOf(request));
             _apiThread.Enqueue(job);
             if (!job.WaitStarted(_startTimeout))
             {

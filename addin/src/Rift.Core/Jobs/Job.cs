@@ -22,16 +22,21 @@ public sealed class Job : IDisposable
     private readonly CancellationTokenSource _cancel = new();
     private readonly object _gate = new();
 
-    internal Job(string id, string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true)
+    internal Job(string id, string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true,
+        string? label = null)
     {
         Id = id;
         Op = op;
         Work = work;
         MayWrite = mayWrite;
+        Label = string.IsNullOrWhiteSpace(label) ? op : label;
         QueuedUtc = DateTimeOffset.UtcNow;
     }
 
     public string Id { get; }
+
+    /// <summary>What the client called (the MCP tool name sent in <c>client.tool</c>), or the op (M8: <c>op: job {list}</c>).</summary>
+    public string Label { get; }
 
     public string Op { get; }
 
