@@ -132,7 +132,8 @@ def test_a_prompt_cannot_take_over_an_excluded_counterpart(monkeypatch: pytest.M
 
 def test_the_catalogue_lists_prompts_resources_and_exclusions() -> None:
     doc = catalog.to_document()
-    assert [p["name"] for p in doc["prompts"]] == [
+    # ADR-043: the M8 fragments' prompts follow these.
+    assert [p["name"] for p in doc["prompts"]][:11] == [
         "change",
         "model_audit",
         "pre_issue_check",

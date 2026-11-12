@@ -79,6 +79,7 @@
       "mcp__rift__get_mep_connectors",
       "mcp__rift__get_panel_schedule",
       "mcp__rift__list_mep_systems",
+      "mcp__rift__snapshot_elements",
       "mcp__rift__list_scope_boxes"
     ],
     "ask": [
@@ -199,7 +200,14 @@
       "mcp__rift__create_mep_fitting",
       "mcp__rift__create_mep_segment",
       "mcp__rift__set_mep_system",
-      "mcp__rift__list_recent_documents"
+      "mcp__rift__list_recent_documents",
+      "mcp__rift__snapshot_model",
+      "mcp__rift__compare_snapshots",
+      "mcp__rift__revert_to_snapshot",
+      "mcp__rift__for_each_document",
+      "mcp__rift__open_background_document",
+      "mcp__rift__close_background_document",
+      "mcp__rift__check_rules"
     ]
   }
 }
