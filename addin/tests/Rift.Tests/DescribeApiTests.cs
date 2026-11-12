@@ -22,6 +22,9 @@ internal static class RevitReference
 {
     private static readonly Lazy<ApiCatalog?> s_catalog = new(Load);
 
+    /// <summary>The Revit year whose reference assemblies these tests and the shipped lint index are made from.</summary>
+    public const string Year = "2026";
+
     /// <summary>The catalog of RevitAPI and RevitAPIUI, or null when the NuGet cache does not hold them (restore first).</summary>
     public static ApiCatalog? Catalog => s_catalog.Value;
 
@@ -51,9 +54,22 @@ internal static class RevitReference
         {
             return null;
         }
+        string version = m.Groups[1].Value;
+        // Domain years: the version is one property per Revit year; these tests read the Revit 2026 reference.
+        Match property = Regex.Match(version, @"^\$\((\w+)\)$");
+        if (property.Success)
+        {
+            Match year = Regex.Match(props,
+                "<" + property.Groups[1].Value + " Condition=\"'\\$\\(RevitVersion\\)' == '" + Year + "'\">([^<]+)</");
+            if (!year.Success)
+            {
+                return null;
+            }
+            version = year.Groups[1].Value;
+        }
         string cache = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        string path = Path.Combine(cache, package.ToLowerInvariant(), m.Groups[1].Value, "ref", "net8.0", assembly);
+        string path = Path.Combine(cache, package.ToLowerInvariant(), version, "ref", "net8.0", assembly);
         return File.Exists(path) ? path : null;
     }
 
