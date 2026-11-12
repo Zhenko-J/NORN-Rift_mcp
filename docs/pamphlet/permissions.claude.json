@@ -79,7 +79,9 @@
       "mcp__rift__get_mep_connectors",
       "mcp__rift__get_panel_schedule",
       "mcp__rift__list_mep_systems",
-      "mcp__rift__list_scope_boxes"
+      "mcp__rift__list_scope_boxes",
+      "mcp__rift__describe_api",
+      "mcp__rift__find_elements_by_key"
     ],
     "ask": [
       "mcp__rift__run_query",
@@ -199,7 +201,12 @@
       "mcp__rift__create_mep_fitting",
       "mcp__rift__create_mep_segment",
       "mcp__rift__set_mep_system",
-      "mcp__rift__list_recent_documents"
+      "mcp__rift__list_recent_documents",
+      "mcp__rift__import_parameters",
+      "mcp__rift__list_toolsets",
+      "mcp__rift__enable_toolsets",
+      "mcp__rift__disable_toolsets",
+      "mcp__rift__describe_tool"
     ]
   }
 }
