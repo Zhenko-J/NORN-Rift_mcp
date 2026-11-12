@@ -23,7 +23,7 @@ namespace Rift.AutoCAD.Guard;
 /// reported as a write (<c>WRITE_IN_QUERY</c>). Saving, closing, plotting and sending commands cannot be vetoed by an
 /// AutoCAD event: the script policy of the AutoCAD profile refuses them by name before the script runs (ADR-039 §4).
 /// </summary>
-internal sealed class AcadReadGuard : IRunGuard
+internal sealed class AcadReadGuard : IRunGuard, IAcadGuard
 {
     private readonly Document _active;
     private readonly FileLog _log;
@@ -37,6 +37,9 @@ internal sealed class AcadReadGuard : IRunGuard
         _active = active;
         _log = log;
     }
+
+    /// <summary>ADR-044: the owning wrapper of the guard's transaction while armed (the typed tools read through it as <c>rift_tx</c>).</summary>
+    public Transaction? Transaction => _tx;
 
     public void Arm()
     {

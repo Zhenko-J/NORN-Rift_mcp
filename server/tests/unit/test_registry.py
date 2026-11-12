@@ -171,7 +171,7 @@ def test_the_writes_that_delete_are_marked_on_both_sides() -> None:
     tools = Path(__file__).resolve().parents[3] / "addin" / "src" / "Rift.Scripting" / "Tools"
     heads = {
         p.stem: p.read_text(encoding="utf-8").split("\n", 1)[0].strip()
-        for p in tools.glob("*.py")
+        for p in [*tools.glob("*.py"), *tools.glob("AutoCad/*.py")]  # M8: AutoCAD writes too
         if p.stem != "_common"
     }
     assert {n for n, h in heads.items() if h == "# rift-tool: write deletes"} == typed.DELETES

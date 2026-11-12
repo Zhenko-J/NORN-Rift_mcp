@@ -3442,6 +3442,346 @@
       "description": "Files in Revit's recent list; read on this machine, nothing is opened."
     },
     {
+      "name": "acad_get_entities",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_get_entities",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: the properties of objects given by handle: class, layer, colour, linetype, lineweight, extents, space and layout, and their geometry (points, radius, angles in degrees, text, block attributes, dimension measurement)."
+    },
+    {
+      "name": "acad_find_text",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_find_text",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: texts that contain a string (single-line and multiline text, attribute values, dimension overrides) in model and paper spaces, with handle, layer and layout; paged."
+    },
+    {
+      "name": "acad_list_styles",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_list_styles",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: text styles, dimension styles, linetypes or page setups (named setups and each layout's plotter, paper and plot style table); paged."
+    },
+    {
+      "name": "acad_get_selection",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_get_selection",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: the objects the user selected before the call (pickfirst set), with handle, class, layer and layout; the selection is not changed."
+    },
+    {
+      "name": "acad_get_extents",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:acad_get_extents",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: the drawing's extents: the header values and those computed from the objects of each space, with the units."
+    },
+    {
+      "name": "acad_edit_layers",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_edit_layers",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: create layers, rename them, or set colour, linetype, lineweight, on/off, frozen, locked, plottable, description. Removing an unused layer is acad_purge."
+    },
+    {
+      "name": "acad_create_entities",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_create_entities",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: draw lines, polylines, circles, arcs, texts, mtexts, hatches and dimensions from points in drawing units, in model space or a layout's paper space."
+    },
+    {
+      "name": "acad_transform_entities",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_transform_entities",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: move, copy, rotate, scale or mirror objects given by handle (drawing units, degrees)."
+    },
+    {
+      "name": "acad_set_entity_properties",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_set_entity_properties",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: change the layer, colour, linetype or lineweight of objects given by handle."
+    },
+    {
+      "name": "acad_erase_entities",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_erase_entities",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: erase objects given by handle; Heimdall asks the user before keeping."
+    },
+    {
+      "name": "acad_insert_block",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_insert_block",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: insert a block defined in the drawing at a point, with scale, rotation and attribute values."
+    },
+    {
+      "name": "acad_set_block_attributes",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_set_block_attributes",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: set attribute values of block references, by handle or by block and layout (title blocks); a missing tag is skipped, not fatal."
+    },
+    {
+      "name": "acad_edit_layouts",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_edit_layouts",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: create or rename a layout, or add a viewport to one (centre, size, model view centre, scale)."
+    },
+    {
+      "name": "acad_replace_text",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_replace_text",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: find and replace a string in texts, mtexts, attributes and dimension overrides; the dry run lists every change (old and new) before anything is kept."
+    },
+    {
+      "name": "acad_purge",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acad_purge",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: remove unused layers, blocks, linetypes, text and dimension styles that AutoCAD says can be purged; the dry run lists them; Heimdall asks before keeping."
+    },
+    {
+      "name": "acad_edit_xrefs",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acadxref.edit",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: attach or overlay a .dwg as an external reference, detach, reload, unload, or change one's path. Outside undo, no dry run: Heimdall asks the user first."
+    },
+    {
+      "name": "acad_open_drawing",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acaddoc.open",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: open a .dwg or .dxf drawing the user named (it becomes active); a template is never opened."
+    },
+    {
+      "name": "acad_save_drawing",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acaddoc.save",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: save the drawing named by expected_document, or save it as a new .dwg. Needs a working mode; saved at once."
+    },
+    {
+      "name": "acad_close_drawing",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acaddoc.close",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: close the drawing named by expected_document (the active one included), saving it or not. In Heimdall the user agrees first."
+    },
+    {
+      "name": "acad_export_pdf",
+      "wave": "M8",
+      "toolset": "autocad",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:acadplot.export",
+      "origin": [
+        "rift"
+      ],
+      "description": "AutoCAD: plot layouts to PDF or DWF files, one per layout, in a folder the user chose, with each layout's page setup; the drawing does not change."
+    },
+    {
       "name": "list_scope_boxes",
       "wave": "M8",
       "toolset": "organisation",
@@ -3573,6 +3913,14 @@
     }
   ],
   "excluded": [
+    {
+      "origin": "rift:acad_audit",
+      "reason": "the AutoCAD .NET API has no drawing audit (only DBObject.Audit with an AuditInfo it cannot create); the AUDIT command would have to be sent with SendStringToExecute, which RIFT refuses (ADR-039 §4)"
+    },
+    {
+      "origin": "rift:acad_capture_view",
+      "reason": "no image of an AutoCAD view without a shared rendering mechanism; proposed for the integrator (ADR-044)"
+    },
     {
       "origin": "rvt-mcp:revit_analyze_usage_patterns",
       "reason": "telemetry of rvt-mcp's own tool use, not model data; get_change_records and export_logs"
