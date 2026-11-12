@@ -3457,6 +3457,57 @@
         "rift"
       ],
       "description": "Scope boxes with their name and extents in mm (minimum, maximum and size of their bounding box), paged; optionally the views, levels and grids that use each one."
+    },
+    {
+      "name": "capture_view",
+      "wave": "M8",
+      "toolset": "ui",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "server.capture_view",
+      "origin": [
+        "rift"
+      ],
+      "description": "Look at Revit: return a view, a sheet or a region of a view as a PNG image in the answer (the active view by default; a region in model mm or around element ids, with a margin). Long side max_px (default 1568, 256-2048). The view keeps its own visual style; the model does not change."
+    },
+    {
+      "name": "get_dialog",
+      "wave": "M8",
+      "toolset": "ui",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:dialog.read",
+      "origin": [
+        "rift"
+      ],
+      "description": "The modal dialog that blocks Revit (every call answers REVIT_BUSY while it is open): title, message, buttons and which of them answer_dialog may press, its kind and, when Revit announced it, its dialog id. Works while Revit is blocked; open: false when no dialog waits."
+    },
+    {
+      "name": "answer_dialog",
+      "wave": "M8",
+      "toolset": "ui",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:dialog.answer",
+      "origin": [
+        "rift"
+      ],
+      "description": "Press one button of the modal dialog that blocks Revit, read first with get_dialog (dialog_key). Only the user decides which button: Heimdall asks them first; a prompt to save also needs confirm_button with their exact choice. Nothing is ever typed: a dialog that asks for input or a file picker is only cancelled."
     }
   ],
   "prompts": [
@@ -3558,6 +3609,15 @@
         "rvt-mcp:revit_workflow_view_cleanup"
       ],
       "description": "Find unused views, empty schedules and naming outliers; delete only what the user agreed to."
+    },
+    {
+      "name": "visual_check",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Verify a change by looking at it: capture the view before, make the change as a dry run, capture after, compare the images and report."
     }
   ],
   "resources": [

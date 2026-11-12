@@ -278,7 +278,7 @@ public sealed class RequestRouter : IRequestHandler
         }
         try
         {
-            if (!handler.NeedsApiThread)
+            if (!handler.NeedsApiThreadFor(request))
             {
                 JsonNode? result = handler.Execute(request, new Progress<(int, string)>(), cancellation);
                 return new ResponseEnvelope(ProtocolVersion.Current, request.Id, ResponseEnvelope.Ok, SafeTarget(), result, null, sw.ElapsedMilliseconds);
