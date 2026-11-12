@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <!-- Stage: addin/dist/<year>/rift.addin + rift/{Rift.Addin.dll, Rift.Revit.dll + its deps.json and dependencies} (ADR-022). -->
-  <Target Name="Stage" AfterTargets="Build" Condition="'$(RevitVersion)' != ''">
+  <Target Name="Stage" AfterTargets="Build" Condition="'$(RiftStage)' == 'true'">
     <PropertyGroup>
       <StageDir>$(MSBuildThisFileDirectory)..\..\dist\$(RevitVersion)\</StageDir>
       <RevitOutDir>$(MSBuildThisFileDirectory)..\Rift.Revit\bin\$(Configuration)\</RevitOutDir>

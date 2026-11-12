@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
+       Maintainer tool, not part of the solution (M8, domain years): reads the Revit API reference assemblies of every
+       supported year and writes addin/tests/Rift.Tests/ApiYears/revit-api-years.json, the names that exist in one year
+       and not in another. ScriptApiYearsTests scans the IronPython tool scripts against it.
+       Run from the repository root (a double hyphen cannot be written in an XML comment, see Program.cs for the command
+       line): the "write" mode regenerates the file, the "check" mode fails when it is out of date.
+       The versions below must be the ones of addin/Directory.Packages.props (the tool refuses otherwise). PackageDownload
+       fetches a package without a target framework check, so the .NET 8 SDK reads the .NET 10 assemblies of 2027 too. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="Nice3point.Revit.Api.RevitAPI" Version="[2025.4.60];[2026.3.0];[2027.3.0]" />
+    <PackageDownload Include="Nice3point.Revit.Api.RevitAPIUI" Version="[2025.4.60];[2026.3.0];[2027.3.0]" />
+  </ItemGroup>
+</Project>

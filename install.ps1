@@ -8,11 +8,19 @@
   unsigned-publisher question only once. Refuses to run while Revit is running.
   The add-in places its RIFT panel in the NORN ribbon tab, shared by the
   maintainer's suite of Revit plugins (ADR-028).
+  Each year has its own staged build (dotnet build addin/rift.sln -c "Release R25",
+  "Release R26", "Release R27"), its own SHA256SUMS.txt and its own Addins folder.
 .PARAMETER Years
   Revit versions to install (default: every version detected in the registry
-  for which a staged build exists).
+  for which a staged build exists). Revit 2024 and earlier are refused: RIFT
+  needs .NET 8 (Revit 2025 and later).
 .PARAMETER Source
   Folder containing <year>\rift.addin (default: addin\dist next to this script).
+.PARAMETER AddinsRoot
+  Folder that holds the per-year Addins folders (default:
+  %APPDATA%\Autodesk\Revit\Addins). Another folder lays the same files out
+  without Revit (packaging, tests); the "Revit is running" check applies only
+  to the default folder, the one Revit reads.
 .PARAMETER Uninstall
   Removes the manifest and the rift folder. %LOCALAPPDATA%\rift is kept unless -Purge.
 .PARAMETER RemoveLegacy
@@ -26,13 +34,16 @@
   a staged folder whose files are missing, extra or different from the sums is refused.
 .EXAMPLE
   pwsh -File install.ps1 -Years 2026
+  pwsh -File install.ps1 -Years 2025,2026
   pwsh -File install.ps1 -Years 2026 -RemoveLegacy
   pwsh -File install.ps1 -Uninstall -Years 2026
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [int[]]$Years,
+    # string[]: "pwsh -File install.ps1 -Years 2025,2026" passes one string "2025,2026", split below.
+    [string[]]$Years,
     [string]$Source = (Join-Path $PSScriptRoot 'addin\dist'),
+    [string]$AddinsRoot = (Join-Path $env:APPDATA 'Autodesk\Revit\Addins'),
     [switch]$Uninstall,
     [switch]$Purge,
     [switch]$RemoveLegacy,
@@ -61,17 +72,48 @@ function Remove-LegacyAddin([string]$addins, [int]$year) {
     }
 }
 
-if (Get-Process -Name 'Revit' -ErrorAction SilentlyContinue) {
+$defaultAddinsRoot = Join-Path $env:APPDATA 'Autodesk\Revit\Addins'
+$revitReadsTarget = [System.IO.Path]::GetFullPath($AddinsRoot).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($defaultAddinsRoot).TrimEnd('\')
+if ($revitReadsTarget -and (Get-Process -Name 'Revit' -ErrorAction SilentlyContinue)) {
     throw 'Revit is running. Close it before installing or removing the add-in.'
 }
 
-if (-not $Years) {
-    $Years = Get-InstalledRevitYears | Where-Object { Test-Path -LiteralPath (Join-Path $Source "$_\rift.addin") }
-    if (-not $Years) { throw "No staged build found under $Source for an installed Revit version. Build first: dotnet build addin/rift.sln -c 'Release R26'." }
+if ($Years) {
+    $asked = @($Years | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ } | ForEach-Object {
+            if ($_ -notmatch '^\d{4}$') { throw "-Years takes four-digit Revit versions, not '$_'." }
+            [int]$_ })
+}
+else {
+    $asked = @(Get-InstalledRevitYears | Where-Object { Test-Path -LiteralPath (Join-Path $Source "$_\rift.addin") })
+}
+# From here on $Years is a sorted list of int (the [string[]] parameter variable is replaced by an untyped one).
+Remove-Variable -Name Years
+$Years = @($asked | Sort-Object -Unique)
+if ($Years.Count -eq 0) {
+    throw "No staged build found under $Source for an installed Revit version. Build first, once per year: dotnet build addin/rift.sln -c 'Release R26' (R25 for Revit 2025, R27 for Revit 2027)."
+}
+
+# Revit 2024 and earlier run on .NET Framework 4.8: RIFT has no build for them (addin/Directory.Build.props, RiftRevitYears).
+$tooOld = @($Years | Where-Object { $_ -lt 2025 })
+if ($tooOld.Count -gt 0) { throw "RIFT does not support Revit $($tooOld -join ', '): it needs .NET 8, that is Revit 2025 or later." }
+
+# Every staged year is checked against its own SHA256SUMS.txt (ADR-022) before anything is copied: a truncated download or
+# a tampered file of one year leaves every year untouched.
+if (-not $Uninstall) {
+    foreach ($year in $Years) {
+        $stage = Join-Path $Source "$year"
+        if (-not (Test-Path -LiteralPath (Join-Path $stage 'rift.addin'))) { throw "No staged build for Revit $year under $stage; nothing installed. Build it: dotnet build addin/rift.sln -c 'Release R$($year % 100)'." }
+        if (-not $SkipHashCheck) {
+            $verify = Join-Path $PSScriptRoot 'tools\verify_sha256sums.ps1'
+            if (-not (Test-Path -LiteralPath $verify)) { throw "tools\verify_sha256sums.ps1 not found next to install.ps1 (use -SkipHashCheck to install anyway)" }
+            & pwsh -NoProfile -File $verify -Folder (Join-Path $stage 'rift')
+            if ($LASTEXITCODE -ne 0) { throw "SHA256SUMS.txt does not match the staged build for Revit $year; nothing installed (use -SkipHashCheck to override)" }
+        }
+    }
 }
 
 foreach ($year in $Years) {
-    $addins = Join-Path $env:APPDATA "Autodesk\Revit\Addins\$year"
+    $addins = Join-Path $AddinsRoot "$year"
     $manifest = Join-Path $addins 'rift.addin'
     $target = Join-Path $addins 'rift'
 
@@ -91,16 +133,6 @@ foreach ($year in $Years) {
     }
 
     $stage = Join-Path $Source "$year"
-    if (-not (Test-Path -LiteralPath (Join-Path $stage 'rift.addin'))) { throw "No staged build for Revit $year under $stage" }
-
-    # The staged folder must match its SHA256SUMS.txt (ADR-022): a truncated download or a tampered file never gets installed.
-    if (-not $SkipHashCheck) {
-        $verify = Join-Path $PSScriptRoot 'tools\verify_sha256sums.ps1'
-        if (-not (Test-Path -LiteralPath $verify)) { throw "tools\verify_sha256sums.ps1 not found next to install.ps1 (use -SkipHashCheck to install anyway)" }
-        & pwsh -NoProfile -File $verify -Folder (Join-Path $stage 'rift')
-        if ($LASTEXITCODE -ne 0) { throw "SHA256SUMS.txt does not match the staged build for Revit $year; nothing installed (use -SkipHashCheck to override)" }
-    }
-
     if ($PSCmdlet.ShouldProcess("Revit $year", "install RIFT add-in into $addins")) {
         # Downloaded archives carry the mark of the web; local builds do not, Unblock-File is harmless either way.
         Get-ChildItem -LiteralPath $stage -Recurse -File | Unblock-File

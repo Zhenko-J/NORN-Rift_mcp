@@ -2,11 +2,15 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+    <RiftRevitApiVersion Condition="'$(RevitVersion)' == '2025'">2025.4.60</RiftRevitApiVersion>
+    <RiftRevitApiVersion Condition="'$(RevitVersion)' == '2026'">2026.3.0</RiftRevitApiVersion>
+    <RiftRevitApiVersion Condition="'$(RevitVersion)' == '2027'">2027.3.0</RiftRevitApiVersion>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Revit API reference assemblies (build-time only, never redistributed). One pair of lines per supported year. -->
-    <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="2026.3.0" />
-    <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.3.0" />
+    <!-- Revit API reference assemblies (build-time only, never redistributed), one version per supported year
+         (RevitVersion comes from the configuration, Directory.Build.props). 2027.x targets net10.0-windows. -->
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="$(RiftRevitApiVersion)" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RiftRevitApiVersion)" />
     <!-- AutoCAD API reference assemblies (ADR-038, build-time only, never redistributed): AutoCAD 2026 = R25.1 on .NET 8.
          25.1.1 targets net10.0 only: it is not the API of the AutoCAD 2026 builds that run on .NET 8. -->
     <PackageVersion Include="AutoCAD.NET" Version="25.1.0" />

@@ -9,9 +9,9 @@ RIFT needs nothing but Revit: no pyRevit and no other add-in. In Revit it shows 
 | You need | Why | How to get it |
 |---|---|---|
 | Windows 11 | RIFT talks to Revit through a Windows named pipe | — |
-| Autodesk Revit 2026 | the only version built today | — |
+| Autodesk Revit 2025, 2026 or 2027 | RIFT builds one add-in per year; only 2026 has been exercised inside Revit so far. Revit 2024 and earlier are not supported (.NET Framework 4.8) | — |
 | PowerShell 7 (`pwsh`) | runs the setup script | `winget install Microsoft.PowerShell` |
-| .NET SDK 8.0.400 or later | builds the add-in (Revit does not need to be installed for the build) | `winget install Microsoft.DotNet.SDK.8` |
+| .NET SDK 8.0.400 or later (Revit 2025, 2026); .NET SDK 10 (Revit 2027) | builds the add-in (Revit does not need to be installed for the build); the newest SDK installed builds every year | `winget install Microsoft.DotNet.SDK.8` (or `.10`) |
 | uv | installs Python 3.13 and the server dependencies, once | `winget install astral-sh.uv` |
 | Git | to clone the repository | `winget install Git.Git` |
 | An MCP client | the assistant that uses RIFT; Claude Code is set up automatically, any stdio client works | [Claude Code](https://docs.anthropic.com/claude-code) |
@@ -31,8 +31,8 @@ pwsh -File setup.ps1
 The script prints each step and stops at the first problem with what to do. It:
 
 1. checks the requirements above and that Revit is closed;
-2. builds the add-in (`dotnet build addin/rift.sln -c "Release R26"`);
-3. installs it into `%APPDATA%\Autodesk\Revit\Addins\2026\`, after checking every file against `SHA256SUMS.txt`;
+2. builds the add-in once for every supported Revit year installed on the machine (`dotnet build addin/rift.sln -c "Release R26"`, `"Release R25"`, `"Release R27"`), or for the years given with `-Year 2025,2026`;
+3. installs each year into its own `%APPDATA%\Autodesk\Revit\Addins\<year>\`, after checking every file of every year against that year's `SHA256SUMS.txt` (one mismatch and no year is installed);
 4. sets up the server (`uv sync`);
 5. registers it in Claude Code as `rift` (`claude mcp add … --scope user`), or prints a configuration block when Claude Code is not installed;
 6. checks that the add-in files are in place and that the server starts;
@@ -43,6 +43,7 @@ Useful options:
 | Option | Effect |
 |---|---|
 | `-CheckOnly` | runs the checks only, changes nothing |
+| `-Year 2025,2026` | builds and installs for these Revit years only (default: every supported year installed) |
 | `-Scope local` or `-Scope project` | registers RIFT for this folder only, or in a shared `.mcp.json`, instead of for every project |
 | `-NoRegister` | sets everything up but registers nothing; prints the block for any MCP client |
 | `-SkipAddin` | server only (Revit may stay open) |
@@ -111,7 +112,7 @@ with Revit closed.
 With Revit closed:
 
 ```powershell
-pwsh -File install.ps1 -Uninstall -Years 2026
+pwsh -File install.ps1 -Uninstall -Years 2026     # or -Years 2025,2026,2027
 claude mcp remove rift
 ```
 
@@ -122,8 +123,8 @@ Add `-Purge` to the first command to delete `%LOCALAPPDATA%\rift` (logs, run jou
 The same steps without `setup.ps1`, from the repository folder, Revit closed:
 
 ```powershell
-dotnet build addin/rift.sln -c "Release R26"
-pwsh -File install.ps1 -Years 2026
+dotnet build addin/rift.sln -c "Release R26"      # one build per year: "Release R25", "Release R27" (.NET SDK 10)
+pwsh -File install.ps1 -Years 2026                 # or -Years 2025,2026: each into Addins\<year>\
 uv sync --directory server
 uv run --directory server rift-mcp install claude
 ```
@@ -138,9 +139,11 @@ uv run --directory server rift-mcp install claude
 |---|---|---|
 | `setup.ps1` stops at "Revit is running" | the add-in files are in use | save, close Revit, run again; or `-SkipAddin` for the server only |
 | `.NET SDK 8.0.400 or later not found` | no SDK, or only a runtime | `winget install Microsoft.DotNet.SDK.8`, new terminal |
+| `.NET SDK 10.0.100 or later not found` | Revit 2027 runs on .NET 10 | `winget install Microsoft.DotNet.SDK.10`, new terminal; or `-Year` without 2027 |
+| `Revit 2024 is not supported` | Revit 2024 and earlier run on .NET Framework 4.8 | use Revit 2025 or later |
 | `uv not found` | uv not installed or not on PATH | `winget install astral-sh.uv`, new terminal |
 | `claude mcp add failed` | a server named `rift` is already registered | `claude mcp remove rift --scope user`, run again |
-| no `NORN` tab in Revit | the add-in did not load | check `%APPDATA%\Autodesk\Revit\Addins\2026\rift.addin` and the log in `%LOCALAPPDATA%\rift\logs\` |
+| no `NORN` tab in Revit | the add-in did not load | check `%APPDATA%\Autodesk\Revit\Addins\<year>\rift.addin` (the year of the Revit you started) and the log in `%LOCALAPPDATA%\rift\logs\` |
 | `NO_TARGET` in the assistant | Revit is not running, or not with the add-in | start Revit, then `rift-mcp doctor` |
 | `TARGET_LOST` once after restarting Revit | the server remembered the previous Revit | ask again: the second call finds the new instance |
 | `LEASE_HELD` | another assistant session holds RIFT | wait about a minute, or close the other session |

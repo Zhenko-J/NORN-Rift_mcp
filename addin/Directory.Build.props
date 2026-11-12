@@ -5,7 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Pinned to the .NET 8 rule set rather than "latest": Revit 2027 needs the .NET 10 SDK, whose newer rules would turn
+         into errors (TreatWarningsAsErrors) in the projects that build the same way for every year. -->
+    <AnalysisLevel>8.0-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
@@ -16,21 +18,28 @@
     <Product>RIFT</Product>
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
     <!-- Every project understands the per-year configurations so that the solution builds with one -c flag. -->
-    <Configurations>Debug;Release;Debug R26;Release R26</Configurations>
+    <Configurations>Debug;Release;Debug R25;Release R25;Debug R26;Release R26;Debug R27;Release R27</Configurations>
+    <!-- The Revit years RIFT builds for (M8, domain years). setup.ps1 reads this list; the CI matrix repeats it.
+         Revit 2024 and earlier run on .NET Framework 4.8, which has no AssemblyLoadContext (ADR-021 isolation), no
+         System.Text.Json in the box, no LibraryImport and no C# 12 runtime features RIFT uses: they are not offered. -->
+    <RiftRevitYears>2025;2026;2027</RiftRevitYears>
+    <!-- A configuration without a year ("Debug", "Release": IDE tooling, `dotnet test` without -c) compiles against this
+         year's API, with this year's constants, and stages nothing. -->
+    <RiftDefaultRevitYear>2026</RiftDefaultRevitYear>
     <Optimize Condition="$(Configuration.StartsWith('Release'))">true</Optimize>
     <DebugType>portable</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
-  <!-- "Release R26" → RevitVersion=2026 ; projects without a year suffix (Core, Scripting, Tests, PipeHost) have no RevitVersion. -->
+  <!-- "Release R25" → RevitVersion=2025 and staging into addin/dist/2025; "Release" → RevitVersion=$(RiftDefaultRevitYear),
+       no staging. Every project sees the year (one -c flag for the whole solution) and its constants REVIT2025,
+       REVIT2025_OR_GREATER… -->
   <PropertyGroup>
     <RevitYear2>$([System.Text.RegularExpressions.Regex]::Match('$(Configuration)', '\d{2}$').Value)</RevitYear2>
     <RevitVersion Condition="'$(RevitYear2)' != ''">20$(RevitYear2)</RevitVersion>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(RevitVersion)' != ''">
-    <TargetFramework Condition="$(RevitVersion) &lt;= 2024">net48</TargetFramework>
-    <TargetFramework Condition="$(RevitVersion) &gt;= 2025 and $(RevitVersion) &lt;= 2026">net8.0-windows</TargetFramework>
-    <TargetFramework Condition="$(RevitVersion) &gt;= 2027">net10.0-windows</TargetFramework>
+    <RiftStage Condition="'$(RevitYear2)' != ''">true</RiftStage>
+    <RevitVersion Condition="'$(RevitVersion)' == ''">$(RiftDefaultRevitYear)</RevitVersion>
+    <RiftStage Condition="'$(RiftStage)' == ''">false</RiftStage>
     <DefineConstants>$(DefineConstants);REVIT$(RevitVersion)</DefineConstants>
     <DefineConstants Condition="$(RevitVersion) &gt;= 2022">$(DefineConstants);REVIT2022_OR_GREATER</DefineConstants>
     <DefineConstants Condition="$(RevitVersion) &gt;= 2023">$(DefineConstants);REVIT2023_OR_GREATER</DefineConstants>
@@ -39,9 +48,21 @@
     <DefineConstants Condition="$(RevitVersion) &gt;= 2026">$(DefineConstants);REVIT2026_OR_GREATER</DefineConstants>
     <DefineConstants Condition="$(RevitVersion) &gt;= 2027">$(DefineConstants);REVIT2027_OR_GREATER</DefineConstants>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(RevitVersion)' == ''">
+
+  <!-- Runtime: Revit 2025 and 2026 run on .NET 8, Revit 2027 on .NET 10. Only the projects loaded by Revit itself (Rift.Revit,
+       its bootstrap Rift.Addin) and the tests follow the year; Rift.Core, Rift.Scripting and Rift.Ui stay on .NET 8 in every
+       configuration because AutoCAD 2026 (.NET 8) loads them too, and a .NET 10 Rift.Revit references .NET 8 libraries. -->
+  <PropertyGroup>
+    <RiftFollowsRevitRuntime Condition="'$(MSBuildProjectName)' == 'Rift.Revit' or '$(MSBuildProjectName)' == 'Rift.Addin' or '$(MSBuildProjectName)' == 'Rift.Tests'">true</RiftFollowsRevitRuntime>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(RiftFollowsRevitRuntime)' == 'true' and $(RevitVersion) &gt;= 2027">net10.0-windows</TargetFramework>
   </PropertyGroup>
+
+  <!-- A year outside RiftRevitYears is refused before anything is built, with the reason. -->
+  <Target Name="RiftCheckRevitYear" BeforeTargets="Restore;CollectPackageReferences;BeforeBuild" Condition="$(RevitVersion) &lt; 2025 or $(RevitVersion) &gt; 2027">
+    <Error Condition="$(RevitVersion) &lt; 2025" Text="RIFT does not build for Revit $(RevitVersion): Revit 2024 and earlier run on .NET Framework 4.8, which has no AssemblyLoadContext (the add-in's isolation, ADR-021), and RIFT's code needs .NET 8. Supported years: $(RiftRevitYears)." />
+    <Error Condition="$(RevitVersion) &gt; 2027" Text="RIFT has no build configuration for Revit $(RevitVersion) yet. Supported years: $(RiftRevitYears)." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />

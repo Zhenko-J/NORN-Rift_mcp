@@ -42,7 +42,7 @@ RIFT is **not**:
 - **A sandbox.** Scripts run inside the Revit process with your Windows rights. The guard rails protect your *model* from an assistant's mistakes. They do not protect your *machine* from a hostile script. See [SECURITY.md](SECURITY.md).
 - **A hosted service.** Nothing is deployed anywhere, there is no account to create, and RIFT makes no outgoing network calls and no LLM calls.
 - **A modelling tool for elements.** RIFT is template-centric: view templates, filters, parameters, schedules, sheets, materials, families and model checks. Since ADR-041 it also **builds families and system types** (`create_family`, `edit_family`, `set_type_layers`, the `rift_family` helpers); typed tools for placing walls, rooms, annotation, MEP or structure stay out of scope (ADR-027 §4); a guarded script can still do that through `run_modify`.
-- **Multi-version yet.** Only Revit 2026 is built and tested.
+- **Tested on every Revit year it builds for.** It builds for Revit 2025, 2026 and 2027 ([supported Revit years](#supported-revit-years)), but only Revit 2026 has been exercised inside Revit.
 
 ## Highlights
 
@@ -79,11 +79,24 @@ Versions at HEAD: `rift-mcp` 1.0.0, add-in 1.0.0, wire protocol 2.0. Acceptance 
 | Component | Requirement |
 |---|---|
 | Operating system | Windows 11 (Windows only: named pipes and Windows ACLs) |
-| Revit | Autodesk Revit 2026. Builds for other years are not configured yet. |
-| Building the add-in | .NET SDK 8.0.400 or later (`addin/global.json`). Revit does not need to be installed for the build. |
+| Revit | Autodesk Revit 2025, 2026 or 2027 (see [supported Revit years](#supported-revit-years)); only 2026 has been exercised inside Revit. |
+| Building the add-in | .NET SDK 8.0.400 or later for Revit 2025 and 2026; .NET SDK 10 for Revit 2027 (`addin/global.json` rolls forward to the newest SDK installed, which then builds every year). Revit does not need to be installed for the build. |
 | Installing the add-in | PowerShell 7 (`pwsh`). Revit must be closed. |
 | Server | Python 3.13 and [uv](https://docs.astral.sh/uv/) |
 | MCP client | Any stdio MCP client. `rift-mcp install claude` automates the Claude Code setup; other clients get a config block to paste. |
+
+### Supported Revit years
+
+One build per year, each installed in its own `%APPDATA%\Autodesk\Revit\Addins\<year>\` folder with its own `SHA256SUMS.txt`. The list lives in `addin/Directory.Build.props` (`RiftRevitYears`); `setup.ps1`, the CI matrix and the tests read or check it.
+
+| Revit | Runtime | Build configuration | Status |
+|---|---|---|---|
+| 2027 | .NET 10 | `Release R27` (.NET SDK 10) | Configured, built by its CI job with the .NET 10 SDK. The add-in's Revit code was compiled against the 2027 API and .NET 10 reference assemblies outside the SDK, without errors. Not yet exercised inside Revit. |
+| 2026 | .NET 8 | `Release R26` | Accepted inside Revit 2026.3. |
+| 2025 | .NET 8 | `Release R25` | Builds; not yet exercised inside Revit. |
+| 2024 and earlier | .NET Framework 4.8 | none | Not supported: the add-in isolates its dependencies in an `AssemblyLoadContext` (ADR-021), which .NET Framework does not have, and its code needs .NET 8. |
+
+The C# code compiles per year with constants `REVIT2025`, `REVIT2026`, `REVIT2027` and `REVIT2025_OR_GREATER`… The IronPython tool scripts are shared by every year: `ScriptApiYearsTests` checks them against the Revit API names that differ between the years (generated from the reference assemblies by `tools/revit_api_years`), and a script that uses one handles it at run time and declares it with a `# rift-years:` line. The server needs nothing per year: it reads the Revit version from the add-in's discovery record (`rift-mcp doctor`, `list_targets`, `get_context`).
 
 ## Quick start
 
@@ -674,9 +687,10 @@ The direction is set by ADR-026: one server that combines a typed, annotated too
 **Build and test**
 
 ```powershell
-# Add-in (no Revit needed: reference packages only)
-dotnet build addin/rift.sln -c "Release R26"
-dotnet test addin/tests/Rift.Tests -c Release
+# Add-in (no Revit needed: reference packages only), one configuration per Revit year
+dotnet build addin/rift.sln -c "Release R26"   # also "Release R25"; "Release R27" needs the .NET 10 SDK
+dotnet test addin/tests/Rift.Tests -c Release  # builds what it reads first; "Release R26" etc. work too
+dotnet run --project tools/revit_api_years -- --check   # Revit API names that differ between years, up to date
 
 # Server
 uv sync --directory server --all-extras
@@ -691,7 +705,7 @@ At HEAD there are 366 xUnit tests and 138 pytest tests. The xUnit tests compile 
 
 - **Privacy:** gitleaks, a clean-room guard (no pyRevit code imported or referenced) and a private-term check.
 - **Server:** ruff, pytest, and freshness checks for the schemas, permissions, tool listings and pamphlet.
-- **Add-in:** builds without Revit, runs xUnit, verifies `SHA256SUMS.txt`, and uploads the staged add-in.
+- **Add-in:** one job per Revit year (2025, 2026, 2027): builds without Revit, runs xUnit, verifies `SHA256SUMS.txt`, and uploads the staged add-in of that year.
 - **Changelog:** requires a `CHANGELOG.md` line on every pull request, unless the PR has the `no-changelog` label.
 
 **Contributing.** Read [CONTRIBUTING.md](CONTRIBUTING.md). In short:
