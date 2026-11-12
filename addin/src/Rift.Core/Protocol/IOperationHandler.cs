@@ -15,6 +15,13 @@ public interface IOperationHandler
 
     bool NeedsApiThread { get; }
 
+    /// <summary>
+    /// ADR-043, domain see: whether this request needs the API thread; <see cref="NeedsApiThread"/> unless the handler
+    /// knows better per request (<c>op: tool</c> names <c>dialog.*</c> run on the pipe thread, because a modal dialog
+    /// blocks the API thread they are about).
+    /// </summary>
+    bool NeedsApiThreadFor(RequestEnvelope request) => NeedsApiThread;
+
     /// <summary>Returns the <c>result</c> node. Throws <see cref="OperationException"/> for a protocol-level error or refusal.</summary>
     JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation);
 

@@ -25,6 +25,13 @@ public interface IToolHandler
 
     /// <summary>Whether tool <paramref name="name"/> may change the document (ADR-039); true unless the handler knows better.</summary>
     bool MayWrite(string name, RequestEnvelope request) => true;
+
+    /// <summary>
+    /// ADR-043, domain see: whether tool <paramref name="name"/> runs as a job on the API thread (true unless the handler
+    /// knows better). False only for a tool that never touches the Revit API and must answer while the API thread is
+    /// blocked, such as reading or answering the modal dialog that blocks it.
+    /// </summary>
+    bool NeedsApiThread(string name) => true;
 }
 
 /// <summary>
@@ -44,6 +51,14 @@ public sealed class ToolOp : IOperationHandler
     public string Op => "tool";
 
     public bool NeedsApiThread => true;
+
+    /// <summary>The serving handler's answer (ADR-043, domain see); an unknown name goes to the API thread as before.</summary>
+    public bool NeedsApiThreadFor(RequestEnvelope request)
+    {
+        string name = NameOf(request);
+        IToolHandler? handler = _handlers.FirstOrDefault(h => h.Serves(name));
+        return handler is null || handler.NeedsApiThread(name);
+    }
 
     public IEnumerable<string> Names => _handlers.SelectMany(h => h.Names);
 
