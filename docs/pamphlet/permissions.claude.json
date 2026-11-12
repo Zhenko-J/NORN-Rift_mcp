@@ -79,7 +79,14 @@
       "mcp__rift__get_mep_connectors",
       "mcp__rift__get_panel_schedule",
       "mcp__rift__list_mep_systems",
-      "mcp__rift__list_scope_boxes"
+      "mcp__rift__list_scope_boxes",
+      "mcp__rift__get_electrical_settings",
+      "mcp__rift__get_space_loads",
+      "mcp__rift__get_routing_preferences",
+      "mcp__rift__get_mep_sections",
+      "mcp__rift__get_rebar_details",
+      "mcp__rift__get_analytical_model",
+      "mcp__rift__get_structural_settings"
     ],
     "ask": [
       "mcp__rift__run_query",
@@ -199,7 +206,31 @@
       "mcp__rift__create_mep_fitting",
       "mcp__rift__create_mep_segment",
       "mcp__rift__set_mep_system",
-      "mcp__rift__list_recent_documents"
+      "mcp__rift__list_recent_documents",
+      "mcp__rift__create_circuit",
+      "mcp__rift__edit_circuit",
+      "mcp__rift__create_panel_schedule",
+      "mcp__rift__set_mep_insulation",
+      "mcp__rift__create_mep_flex",
+      "mcp__rift__create_mep_placeholder",
+      "mcp__rift__convert_mep_placeholders",
+      "mcp__rift__set_mep_size",
+      "mcp__rift__create_mep_system",
+      "mcp__rift__edit_mep_system_type",
+      "mcp__rift__edit_mep_zone",
+      "mcp__rift__set_routing_preference",
+      "mcp__rift__edit_mep_network",
+      "mcp__rift__create_truss",
+      "mcp__rift__create_beam_system",
+      "mcp__rift__create_surface_reinforcement",
+      "mcp__rift__set_rebar_cover",
+      "mcp__rift__set_rebar_visibility",
+      "mcp__rift__create_structural_connection",
+      "mcp__rift__create_analytical_element",
+      "mcp__rift__create_structural_load",
+      "mcp__rift__edit_load_cases",
+      "mcp__rift__create_boundary_condition",
+      "mcp__rift__edit_structural_framing"
     ]
   }
 }

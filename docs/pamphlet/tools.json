@@ -3457,6 +3457,533 @@
         "rift"
       ],
       "description": "Scope boxes with their name and extents in mm (minimum, maximum and size of their bounding box), paged; optionally the views, levels and grids that use each one."
+    },
+    {
+      "name": "create_circuit",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_circuit",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create an electrical circuit (power, data, fire alarm...) from electrical fixtures, devices or equipment, optionally assigned to a panel, with its load name and rating. Lighting fixtures go on a power circuit."
+    },
+    {
+      "name": "edit_circuit",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_circuit",
+      "origin": [
+        "rift"
+      ],
+      "description": "Change an electrical circuit: add or remove elements, select or disconnect its panel, set its load name, rating and wire type, or draw its wires in a plan view. Removing every element (which would delete the circuit) is refused."
+    },
+    {
+      "name": "create_panel_schedule",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_panel_schedule",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create the panel schedule view of an electrical panel, from a panel schedule template or Revit's default one (get_panel_schedule reads it)."
+    },
+    {
+      "name": "get_electrical_settings",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_electrical_settings",
+      "origin": [
+        "rift"
+      ],
+      "description": "Electrical settings: voltage types, distribution systems, wire types, load classifications with their demand factor, and demand factor definitions with their rule and table."
+    },
+    {
+      "name": "set_mep_insulation",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_mep_insulation",
+      "origin": [
+        "rift"
+      ],
+      "description": "Add, change (type, thickness) or remove the insulation of ducts, pipes and their fittings, or the lining of ducts. Removing deletes the insulation or lining elements."
+    },
+    {
+      "name": "create_mep_flex",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_mep_flex",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a flex duct or a flex pipe through points, connected to the open connectors found at its two ends (an air terminal, a duct end)."
+    },
+    {
+      "name": "create_mep_placeholder",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_mep_placeholder",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a duct or pipe placeholder (a single-line layout segment) between two points."
+    },
+    {
+      "name": "convert_mep_placeholders",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:convert_mep_placeholders",
+      "origin": [
+        "rift"
+      ],
+      "description": "Convert duct or pipe placeholders into real ducts or pipes with fittings, from the routing preferences of their type. The placeholders are deleted and replaced."
+    },
+    {
+      "name": "set_mep_size",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_mep_size",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set the size (diameter, or width and height) of ducts, pipes, cable trays and conduits, and the slope of pipes (the end point is moved). Revit's sizing tool has no API: sizes are given, not computed."
+    },
+    {
+      "name": "create_mep_system",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_mep_system",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a duct or piping system of a system type from terminals, fixtures and equipment, with an optional base equipment and name."
+    },
+    {
+      "name": "edit_mep_system_type",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_mep_system_type",
+      "origin": [
+        "rift"
+      ],
+      "description": "Duplicate a duct or piping system type, or set its abbreviation, line colour, material and calculation level."
+    },
+    {
+      "name": "edit_mep_zone",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_mep_zone",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create an HVAC zone on a level, or add or remove MEP spaces in a zone (spaces are placed by create_room kind space)."
+    },
+    {
+      "name": "get_space_loads",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_space_loads",
+      "origin": [
+        "rift"
+      ],
+      "description": "MEP spaces and HVAC zones with their heating and cooling loads, airflows, occupancy, area and volume (SI units), paged."
+    },
+    {
+      "name": "get_routing_preferences",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_routing_preferences",
+      "origin": [
+        "rift"
+      ],
+      "description": "The routing preferences of a duct or pipe type: for each group (segments, elbows, junctions...) its rules, part and size range in mm."
+    },
+    {
+      "name": "set_routing_preference",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_routing_preference",
+      "origin": [
+        "rift"
+      ],
+      "description": "Add a rule (a segment or fitting type, with an optional size range) to a group of the routing preferences of a duct or pipe type, or remove one."
+    },
+    {
+      "name": "edit_mep_network",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_mep_network",
+      "origin": [
+        "rift"
+      ],
+      "description": "Network gestures Revit's API offers: connect an air terminal on a duct, break a duct or pipe at a point, tap a branch onto a main, cap the open ends of a segment, join placeholders at an elbow or a tee."
+    },
+    {
+      "name": "get_mep_sections",
+      "wave": "M8",
+      "toolset": "mep",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_mep_sections",
+      "origin": [
+        "rift"
+      ],
+      "description": "The calculation sections of a duct or piping system: flow, velocity, friction, pressure loss, length and elements, and the critical path, paged."
+    },
+    {
+      "name": "create_truss",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_truss",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a truss of a truss type along a line, on a level or a horizontal plane at the line's height."
+    },
+    {
+      "name": "create_beam_system",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_beam_system",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a beam system inside a closed boundary on a level, beams parallel to one edge or to a direction, with an optional beam type."
+    },
+    {
+      "name": "create_surface_reinforcement",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_surface_reinforcement",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create area reinforcement, path reinforcement, a fabric area or a fabric sheet in a concrete host (floor, wall, foundation)."
+    },
+    {
+      "name": "set_rebar_cover",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_rebar_cover",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set the common rebar cover of concrete hosts to a cover type, found by name or by distance (a cover type of that distance is created when none exists)."
+    },
+    {
+      "name": "set_rebar_visibility",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_rebar_visibility",
+      "origin": [
+        "rift"
+      ],
+      "description": "Show rebar unobscured in a view, and choose how a rebar set is presented (all bars, first and last, middle)."
+    },
+    {
+      "name": "get_rebar_details",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_rebar_details",
+      "origin": [
+        "rift"
+      ],
+      "description": "Rebar of a host or by id: covers of the host, constrained handles and their constraints, couplers at each end, unobscured state in a view, paged."
+    },
+    {
+      "name": "create_structural_connection",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_structural_connection",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a structural connection between framing, columns, plates or walls, of a connection type or generic."
+    },
+    {
+      "name": "create_analytical_element",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_analytical_element",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create an analytical member (a line) or an analytical panel (a closed boundary), optionally associated with a physical element."
+    },
+    {
+      "name": "get_analytical_model",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_analytical_model",
+      "origin": [
+        "rift"
+      ],
+      "description": "Analytical members and panels with their geometry in mm, structural role, end releases and the physical element they are associated with, paged."
+    },
+    {
+      "name": "create_structural_load",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_structural_load",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a point, line or area load on an analytical element (or free for a point), with force and moment in kN, kN/m or kN/m2, in a load case."
+    },
+    {
+      "name": "edit_load_cases",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_load_cases",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a load nature, a load case of a nature and category, or a load combination of factored cases."
+    },
+    {
+      "name": "get_structural_settings",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_structural_settings",
+      "origin": [
+        "rift"
+      ],
+      "description": "Load natures, load cases, load usages and boundary conditions of the document, and its load combinations with their factors, paged."
+    },
+    {
+      "name": "create_boundary_condition",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_boundary_condition",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a point, line or area boundary condition on an analytical element: fixed, released or spring for each translation and rotation."
+    },
+    {
+      "name": "edit_structural_framing",
+      "wave": "M8",
+      "toolset": "structure",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_structural_framing",
+      "origin": [
+        "rift"
+      ],
+      "description": "Change structural framing and columns: start/end extensions and level offsets, justification and usage, end releases of the analytical member, coping, joins at an end, attach or detach a column top or base."
     }
   ],
   "prompts": [
