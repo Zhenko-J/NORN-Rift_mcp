@@ -19,6 +19,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from ..errors import RiftError
+from ..fragment import load_fragments
 from .run_query import (
     JOB_MARGIN_S,
     MAX_TIMEOUT_S,
@@ -240,6 +241,22 @@ OPS: dict[str, tuple[str, list[tuple[str, Any, Any, str]], int]] = {
 }
 
 
+#: M8 (ADR-043): each fragment's add-in operations, and which of them name their document.
+for _f in load_fragments():
+    for _tool, _spec in _f.ops.items():
+        if _tool in OPS:
+            raise RiftError("BAD_REQUEST", f"fragment {_f.domain}: operation {_tool} exists")
+        OPS[_tool] = (_spec.op, _spec.args, _spec.timeout_s)
+#: Operations that change a document: ``expected_document`` is required.
+DOCUMENT_REQUIRED = LINK_TOOLS | frozenset(
+    t for f in load_fragments() for t, o in f.ops.items() if o.document == "required"
+)
+#: Operations that may name the document they read (refused unless it is the active one).
+DOCUMENT_OPTIONAL = frozenset(
+    t for f in load_fragments() for t, o in f.ops.items() if o.document == "optional"
+)
+
+
 async def call_op(client: Caller, tool: str, kwargs: dict[str, Any]) -> dict[str, Any]:
     op, _, _ = OPS[tool]
     kwargs = dict(kwargs)
@@ -259,13 +276,14 @@ async def call_op(client: Caller, tool: str, kwargs: dict[str, Any]) -> dict[str
                 "run_baked_tool may change the model: pass expected_document (the document's "
                 "path or title)",
             )
+    if tool in DOCUMENT_REQUIRED and not (document or "").strip():
+        # ADR-042 §4: a link changes the model outside any undo; the document is named (and so
+        # does every M8 operation that changes a document, ADR-043).
+        raise RiftError(
+            "EXPECTED_DOCUMENT_REQUIRED",
+            f"{tool} changes the model: pass expected_document (the document's path or title)",
+        )
     if op.startswith("link."):
-        # ADR-042 §4: a link changes the model outside any undo; the document is named.
-        if not (document or "").strip():
-            raise RiftError(
-                "EXPECTED_DOCUMENT_REQUIRED",
-                f"{tool} changes the model: pass expected_document (the document's path or title)",
-            )
         for key in ("path", "from_path"):
             if inputs.get(key) is not None:
                 inputs[key] = check_read_path(inputs[key], (".rvt",))
@@ -300,7 +318,7 @@ def signature(tool: str) -> inspect.Signature:
         )
         for name, kind, default, description in args
     ]
-    if tool in LINK_TOOLS:
+    if tool in DOCUMENT_REQUIRED:
         params.append(
             inspect.Parameter(
                 "expected_document",
@@ -311,7 +329,7 @@ def signature(tool: str) -> inspect.Signature:
                 ],
             )
         )
-    elif tool.startswith("export_") or tool == "run_baked_tool":
+    elif tool.startswith("export_") or tool == "run_baked_tool" or tool in DOCUMENT_OPTIONAL:
         params.append(
             inspect.Parameter(
                 "expected_document",

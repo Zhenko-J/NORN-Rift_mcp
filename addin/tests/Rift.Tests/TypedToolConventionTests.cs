@@ -17,8 +17,9 @@ namespace Rift.Tests;
 /// </summary>
 public sealed class TypedToolConventionTests
 {
+    /// <summary>The scripts of M7 and of every later wave (ADR-043: M8 fragments follow the same conventions).</summary>
     private static readonly HashSet<string> M7 = new(
-        TypedToolTests.ShippedTypedTools().Where(t => t.Wave == "M7").Select(t => t.Name), StringComparer.Ordinal);
+        TypedToolTests.ShippedTypedTools().Where(t => t.Wave is "M7" or "M8").Select(t => t.Name), StringComparer.Ordinal);
 
     public static IEnumerable<object[]> All() => TypedToolCatalog.Default.All.Select(t => new object[] { t.Name });
 

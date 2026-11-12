@@ -52,7 +52,8 @@ def test_the_m7_catalogue() -> None:
     assert len(M7) == 90
     assert sum(t.read_only for t in M7_TYPED) == 36
     assert sum(t.risk == "never_auto" for t in M7_TYPED) == 47
-    assert len(TOOLS) == 196
+    # M8 (ADR-043) adds its fragments' tools after the 196 of M7.
+    assert len([t for t in TOOLS if t.wave != "M8"]) == 196
     assert "pyrevit:place_family" not in EXCLUDED
     assert all(t.status == "implemented" for t in M7)
 
@@ -349,7 +350,8 @@ async def test_toolsets_narrow_the_typed_tools_and_keep_the_session_ones() -> No
     all_tools = {t.name for t in await _server(FakeAddin()).list_tools()}
     server = build_server(ClientPool(lambda _pid: _client(FakeAddin())), frozenset({"model"}))
     narrow = {t.name for t in await server.list_tools()}
-    assert len(all_tools) == 196
+    assert len(all_tools) == len([t for t in TOOLS if t.status == "implemented"])
+    assert len([t for t in TOOLS if t.status == "implemented" and t.wave != "M8"]) == 196
     assert {
         "create_wall",
         "transform_elements",

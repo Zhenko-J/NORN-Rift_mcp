@@ -23,6 +23,7 @@ from pydantic import Field
 
 from ..discovery import data_root
 from ..errors import RiftError
+from ..fragment import load_fragments
 from .run_query import JOB_MARGIN_S, MAX_TIMEOUT_S, PIPE_WAIT_S, Caller, expected_document
 from .typed_m7 import M7_ARGS
 
@@ -536,6 +537,19 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
 #: M7 (ADR-042): everything a user does in Revit, arguments in their own module.
 ARGS.update(M7_ARGS)
 
+#: M8 (ADR-043): each fragment brings the arguments of its typed tools; a name already taken is
+#: refused here, before the server starts.
+_FRAGMENT_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {}
+for _f in load_fragments():
+    for _name, _args in _f.args.items():
+        if _name in ARGS or _name in _FRAGMENT_ARGS:
+            raise RiftError("BAD_REQUEST", f"fragment {_f.domain}: {_name} already has arguments")
+        _FRAGMENT_ARGS[_name] = _args
+ARGS.update(_FRAGMENT_ARGS)
+
+#: Tools whose ``limit`` is a page (1-5000): M7's and every fragment's.
+PAGED = frozenset(M7_ARGS) | frozenset(_FRAGMENT_ARGS)
+
 WRITE_ARGS: list[tuple[str, Any, Any, str]] = [
     ("expected_document", str, REQUIRED, "path or title of the document to change"),
     (
@@ -551,7 +565,9 @@ WRITE_ARGS: list[tuple[str, Any, Any, str]] = [
 
 #: Typed writes that delete (``# rift-tool: write deletes``): in Heimdall the server asks the
 #: user's agreement before keeping them, alone or in a ``batch`` (ADR-037, :mod:`rift_mcp.mode`).
-DELETES = frozenset({"remove_parameter_binding", "unload_family"})
+DELETES = frozenset({"remove_parameter_binding", "unload_family"}) | frozenset(
+    n for f in load_fragments() for n in f.deletes
+)
 
 
 def write_args(name: str) -> list[tuple[str, Any, Any, str]]:
@@ -642,16 +658,18 @@ MAX_LIMIT = 5000
 BUDGET_MARGIN_S = 5
 #: ADR-042 §4: files Revit reads for a typed write, by tool: argument and allowed extensions.
 READ_PATHS: dict[str, tuple[str, tuple[str, ...]]] = {"import_cad": ("path", (".dwg", ".dxf"))}
+READ_PATHS.update({k: v for f in load_fragments() for k, v in f.read_paths.items()})
 
 
 def check_bounds(name: str, inputs: dict[str, Any], timeout_s: int) -> None:
     """Pagination and budgets are refused before anything is sent when out of range; the cap on
-    limit applies to the M7 tools (older tools keep theirs, read by the server's own exports)."""
+    limit applies to the M7 and M8 tools (older tools keep theirs, read by the server's own
+    exports)."""
     offset = inputs.get("offset")
     if offset is not None and int(offset) < 0:
         raise RiftError("BAD_REQUEST", "offset must be 0 or more")
     limit = inputs.get("limit")
-    if limit is not None and name in M7_ARGS and not 1 <= int(limit) <= MAX_LIMIT:
+    if limit is not None and name in PAGED and not 1 <= int(limit) <= MAX_LIMIT:
         raise RiftError("BAD_REQUEST", f"limit must be between 1 and {MAX_LIMIT}")
     budget = inputs.get("budget_s")
     if budget is not None and not 0 < float(budget) < timeout_s - BUDGET_MARGIN_S:

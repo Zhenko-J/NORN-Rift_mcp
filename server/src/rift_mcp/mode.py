@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from .errors import RiftError
+from .fragment import load_fragments
 
 HEIMDALL = "heimdall"
 LOKI = "loki"
@@ -55,6 +56,14 @@ DOCUMENT_AGREEMENT = frozenset(
 #: Operations without a dry run, kept at once (``document.save``, ``baked.reject`` and linking a
 #: model ask nothing; ADR-042 §4: reloading or unloading a link cannot be undone, so it asks).
 DOCUMENT_CHANGES = DOCUMENT_AGREEMENT | {"document.save", "baked.reject", "link.create"}
+
+# ADR-043: the M8 fragments add their deleting writes and their add-in operations that change a
+# document without a dry run (``Op.changes``: ``agreement`` asks in Heimdall, ``kept`` does not).
+DELETES = DELETES | frozenset(n for f in load_fragments() for n in f.deletes)
+DOCUMENT_AGREEMENT = DOCUMENT_AGREEMENT | frozenset(
+    o for f in load_fragments() for o in f.agreement_ops
+)
+DOCUMENT_CHANGES = DOCUMENT_CHANGES | frozenset(o for f in load_fragments() for o in f.change_ops)
 
 #: ADR-042 §3: keeping a change whose dry run added and modified more elements than this asks.
 AGREEMENT_THRESHOLD = 1000

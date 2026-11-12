@@ -15,6 +15,8 @@ from typing import Any
 
 import parso
 
+from .fragment import load_fragments
+
 GRAMMAR = parso.load_grammar(version="3.6")
 
 
@@ -238,6 +240,15 @@ def _walk(node: Any) -> Any:
 #: Rules about the import guard and the script policy: in the Loki mode the add-in refuses no
 #: import and no member (ADR-037 §4, ADR-042 §7).
 GUARD_RULES = frozenset({"E012", "W005", "E015", "E016", "E017"})
+
+# ADR-043: each M8 fragment may add rules (codes unique across RIFT) and lift some of them in Loki.
+_BASE_CODES = frozenset(code for code, *_ in RULES) | {"E001", "E002", "E003", "E004"}
+for _f in load_fragments():
+    for _rule in _f.lint_rules:
+        if _rule[0] in _BASE_CODES:
+            raise ValueError(f"fragment {_f.domain}: lint code {_rule[0]} is already RIFT's")
+RULES = RULES + tuple(r for f in load_fragments() for r in f.lint_rules)
+GUARD_RULES = GUARD_RULES | frozenset(c for f in load_fragments() for c in f.guard_rules)
 
 
 def lint(script: str, *, unrestricted: bool = False) -> LintReport:

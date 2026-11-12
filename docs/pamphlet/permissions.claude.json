@@ -78,7 +78,8 @@
       "mcp__rift__find_mep_disconnects",
       "mcp__rift__get_mep_connectors",
       "mcp__rift__get_panel_schedule",
-      "mcp__rift__list_mep_systems"
+      "mcp__rift__list_mep_systems",
+      "mcp__rift__list_scope_boxes"
     ],
     "ask": [
       "mcp__rift__run_query",

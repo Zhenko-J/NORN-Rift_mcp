@@ -155,6 +155,22 @@ public sealed class Host : IDisposable, IUiHost
             Rift.Scripting.CSharp.CSharpHostShape.Revit(new[] { typeof(Document).Assembly.Location, typeof(UIDocument).Assembly.Location })));
         Func<IScriptEngine> csharpEngine = () => csharp.Value;
         var runQuery = new RunQueryOp(engine, runHost, _journal, _log, csharpEngine, hostFor: request => RevitRunHost.For(request, () => _config, _log));
+        string[] exportForbidden = { s_root, Path.GetDirectoryName(typeof(Host).Assembly.Location) ?? s_root };
+        IToolHandler[] builtIn =
+        {
+            new AuditOp(PresetCatalog.Default, runQuery, _journal),
+            new HistoryOp(_journal, runHost),
+            new DocumentOp(_log, () => _config),
+            new LinkOp(_log, () => _config),
+            new Rift.Scripting.Baked.BakedOp(_baked, runQuery, engine),
+            new ExportOp(exportForbidden, _log),
+        };
+        // ADR-043: the add-in operations of M8 are found by their [DiscoveredToolHandler] attribute, after the built-in
+        // handlers and before the typed tools (whose empty prefix would take any name).
+        IReadOnlyList<IToolHandler> discovered = ToolHandlerDiscovery.Create(
+            typeof(Host).Assembly,
+            new RevitToolServices(_log, () => _config, runQuery, _journal, engine, runHost, exportForbidden),
+            builtIn.Select(h => h.Prefix));
         var router = new RequestRouter(
             new IOperationHandler[]
             {
@@ -164,16 +180,7 @@ public sealed class Host : IDisposable, IUiHost
                 new ContextOp(_version, () => _config, EngineState),
                 new CompileOp(engine, csharpEngine),
                 runQuery,
-                new ToolOp(new IToolHandler[]
-                {
-                    new AuditOp(PresetCatalog.Default, runQuery, _journal),
-                    new HistoryOp(_journal, runHost),
-                    new DocumentOp(_log, () => _config),
-                    new LinkOp(_log, () => _config),
-                    new Rift.Scripting.Baked.BakedOp(_baked, runQuery, engine),
-                    new ExportOp(new[] { s_root, Path.GetDirectoryName(typeof(Host).Assembly.Location) ?? s_root }, _log),
-                    new TypedToolOp(TypedToolCatalog.Default, runQuery),
-                }),
+                new ToolOp(builtIn.Concat(discovered).Append(new TypedToolOp(TypedToolCatalog.Default, runQuery))),
             },
             jobs, _dispatcher, () => new TargetInfo(pid, _secrets.Generation, null), _log,
             startTimeout: TimeSpan.FromSeconds(_config.StartTimeoutS), lease: _lease, pause: _pause, modes: _modes);

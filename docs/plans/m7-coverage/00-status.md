@@ -37,4 +37,4 @@ Signalé, pas changé : `mode.DELETES` compte cinq outils, dont trois sans en-t�
 ## Pour une session neuve
 - Les 154 outils rvt-mcp non couverts sont calculés mécaniquement : contreparties `rvt-mcp:` citées par les `ToolSpec`, `PromptSpec` et `EXCLUDED` du registre, soustraites de la liste `tools/list` du poste (inventaire du 2026-10-13, tenu hors dépôt).
 - Points hors outils à traiter dans la même vague : pagination par décalage, `survey` avec budget et couverture, détection de coexistence (ADR-019), `destructiveHint` sur les écritures qui écrasent.
-- Hors API Revit, à refuser avec un équivalent : escaliers paramétriques, options de conception, familles en place, masses, légende vide, duplication de feuille native (recomposée par création + duplication des vues).
+- Hors API Revit, à refuser avec un équivalent (corrigé par ADR-043 : les escaliers se créent par `StairsEditScope`, M8 les prend) : escaliers paramétriques, options de conception, familles en place, masses, légende vide, duplication de feuille native (recomposée par création + duplication des vues).

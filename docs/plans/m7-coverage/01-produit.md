@@ -26,6 +26,8 @@ L'utilisateur veut que RIFT fasse **tout ce que ces assistants font, et tout ce 
 
 Ce que RIFT refusera clairement, avec l'équivalent : escaliers paramétriques, options de conception, familles en place, masses, légende vide (l'API de Revit ne les crée pas), publier des coordonnées dans un fichier lié (écrit un fichier de l'utilisateur hors de toute annulation), un dialogue dans Revit, les profils d'agence et la télémétrie d'usage propres à BIMWright.
 
+> Corrigé le 2026-11-12 par ADR-043 : les escaliers paramétriques **se créent** par l'API (`StairsEditScope`) ; les laisser hors de M7 était un choix, levé en M8 (`docs/plans/m8-everything/`).
+
 ## Critères de réussite (mesurables, sur une copie jetable d'un gabarit)
 
 | # | Critère | Mesure |

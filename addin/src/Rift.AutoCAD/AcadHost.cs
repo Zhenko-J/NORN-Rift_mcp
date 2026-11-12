@@ -99,6 +99,13 @@ public sealed class AcadHost : IDisposable
             }) with { Profile = profile }));
         Func<IScriptEngine> csharpEngine = () => csharp.Value;
         var runQuery = new RunQueryOp(engine, runHost, _journal, _log, csharpEngine, _profile);
+        IToolHandler[] builtIn = { new AcadProbeOp(() => _config) };
+        // ADR-043: AutoCAD's add-in operations of M8 are found by their [DiscoveredToolHandler] attribute, after the
+        // built-in handlers and before the typed tools.
+        IReadOnlyList<IToolHandler> discovered = ToolHandlerDiscovery.Create(
+            typeof(AcadHost).Assembly,
+            new AcadToolServices(_log, () => _config, runQuery, _journal, engine, runHost),
+            builtIn.Select(h => h.Prefix));
         var router = new RequestRouter(
             new IOperationHandler[]
             {
@@ -107,13 +114,10 @@ public sealed class AcadHost : IDisposable
                 new AcadContextOp(_version, () => _config, EngineState),
                 new CompileOp(engine, csharpEngine),
                 runQuery,
-                new ToolOp(new IToolHandler[]
-                {
-                    new AcadProbeOp(() => _config),
+                new ToolOp(builtIn.Concat(discovered).Append(
                     // ADR-038: AutoCAD's own typed tools (acad_*), run through the query and modify paths of run_query.
                     new Rift.Scripting.Tools.TypedToolOp(
-                        Rift.Scripting.Tools.TypedToolCatalog.Load(typeof(Rift.Scripting.Tools.TypedToolCatalog).Assembly, _profile), runQuery),
-                }),
+                        Rift.Scripting.Tools.TypedToolCatalog.Load(typeof(Rift.Scripting.Tools.TypedToolCatalog).Assembly, _profile), runQuery))),
             },
             jobs, _dispatcher, () => new TargetInfo(pid, _secrets.Generation, null), _log,
             startTimeout: TimeSpan.FromSeconds(_config.StartTimeoutS), lease: _lease,

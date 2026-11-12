@@ -2,7 +2,7 @@
   "server": "rift",
   "version": "1.0.0",
   "protocol": "2.1",
-  "current_wave": "M7",
+  "current_wave": "M8",
   "waves": [
     {
       "id": "M1",
@@ -27,6 +27,10 @@
     {
       "id": "M7",
       "title": "everything a user does in Revit"
+    },
+    {
+      "id": "M8",
+      "title": "beyond parity: see, know the API, every Revit year, the remaining gestures"
     }
   ],
   "tools": [
@@ -3436,6 +3440,23 @@
         "rvt-mcp:revit_list_recent_models"
       ],
       "description": "Files in Revit's recent list; read on this machine, nothing is opened."
+    },
+    {
+      "name": "list_scope_boxes",
+      "wave": "M8",
+      "toolset": "organisation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_scope_boxes",
+      "origin": [
+        "rift"
+      ],
+      "description": "Scope boxes with their name and extents in mm (minimum, maximum and size of their bounding box), paged; optionally the views, levels and grids that use each one."
     }
   ],
   "prompts": [
@@ -3582,7 +3603,7 @@
     },
     {
       "origin": "rvt-mcp:revit_stairs",
-      "reason": "prompt for creating stairs: parametric stairs are out of the typed API (ADR-042); possible with run_modify"
+      "reason": "prompt for creating stairs: left out of M7 by choice (ADR-042, corrected by ADR-043: StairsEditScope creates them); possible with run_modify until the modelling fragment of M8 takes it over"
     }
   ]
 }

@@ -16,16 +16,42 @@ pyRevit MCP extension (MIT, tool names only), ``rvt-mcp:<tool>`` for bimwright/r
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from typing import Literal
+from dataclasses import replace
 
-Risk = Literal["auto", "ask", "never_auto"]
-Status = Literal["implemented", "designed"]
-Wave = Literal["M1", "M2", "M3", "M4", "M6", "M7"]
+from .fragment import Fragment, FragmentError, fragment_problems, load_fragments
+from .spec import PromptSpec, ResourceSpec, Risk, Status, ToolSpec, Wave
+
+__all__ = [
+    "CURRENT_WAVE",
+    "EXCLUDED",
+    "FIXED_READ_OPS",
+    "FRAGMENTS",
+    "OVERWRITING_WRITES",
+    "PROMPTS",
+    "RESOURCES",
+    "TOOLS",
+    "WAVES",
+    "WAVE_TITLES",
+    "Fragment",
+    "FragmentError",
+    "PromptSpec",
+    "RegistryError",
+    "ResourceSpec",
+    "Risk",
+    "Status",
+    "ToolSpec",
+    "Wave",
+    "get",
+    "get_prompt",
+    "get_resource",
+    "implemented",
+    "validate",
+    "validate_surfaces",
+]
 
 #: M5 (ribbon and in-Revit UI) added no tool, so it is not a tool wave.
-WAVES: tuple[Wave, ...] = ("M1", "M2", "M3", "M4", "M6", "M7")
-CURRENT_WAVE: Wave = "M7"
+WAVES: tuple[Wave, ...] = ("M1", "M2", "M3", "M4", "M6", "M7", "M8")
+CURRENT_WAVE: Wave = "M8"
 
 WAVE_TITLES: dict[str, str] = {
     "M1": "read-only end to end",
@@ -34,6 +60,7 @@ WAVE_TITLES: dict[str, str] = {
     "M4": "free code wave 2 and operations",
     "M6": "RIFT in AutoCAD",
     "M7": "everything a user does in Revit",
+    "M8": "beyond parity: see, know the API, every Revit year, the remaining gestures",
 }
 
 #: Remote operations that only read the model through fixed code (ADR-012). ``risk="auto"`` is
@@ -98,26 +125,10 @@ FIXED_READ_OPS: frozenset[str] = frozenset(
 )
 
 
-@dataclass(frozen=True)
-class ToolSpec:
-    name: str
-    wave: Wave
-    toolset: str
-    risk: Risk
-    description: str
-    remote_op: str
-    read_only: bool = False
-    destructive: bool = False
-    idempotent: bool = False
-    origin: tuple[str, ...] = ("rift",)
-    status: Status = "designed"
-    #: ADR-038: the hosts whose add-in serves this tool. ``acad_*`` tools are AutoCAD's only.
-    hosts: tuple[str, ...] = ("revit",)
-
-
 def _shipped(wave: Wave) -> Status:
-    """Typed tools ship with their wave: M3 (ADR-032) and M7 (ADR-042) are implemented."""
-    return "implemented" if wave in ("M3", "M7") else "designed"
+    """Typed tools ship with their wave: M3 (ADR-032), M7 (ADR-042) and M8 (ADR-043) are
+    implemented."""
+    return "implemented" if wave in ("M3", "M7", "M8") else "designed"
 
 
 def _read(name: str, wave: Wave, toolset: str, description: str, *origin: str) -> ToolSpec:
@@ -1875,6 +1886,28 @@ FIXED_READ_OPS = FIXED_READ_OPS | frozenset(
     t.remote_op for t in M7_TOOLS if t.risk == "auto" and t.remote_op.startswith("tool:")
 )
 
+#: ADR-043: the M8 fragments, one module per domain in ``rift_mcp/m8/`` (sorted by name). Each
+#: brings its own tools, prompts, exclusions and the side lists below; nothing of a fragment is
+#: written in this file.
+FRAGMENTS: tuple[Fragment, ...] = load_fragments()
+
+TOOLS = tuple(
+    replace(
+        t, origin=t.origin + tuple(o for f in FRAGMENTS for o in f.merged_origins.get(t.name, ()))
+    )
+    for t in TOOLS
+) + tuple(t for f in FRAGMENTS for t in f.tools)
+
+#: A fragment's ``auto`` tools are fixed reads (a typed read script, or a C# operation it
+#: declares read-only); ``validate`` still checks every other ADR-012 rule on them.
+FIXED_READ_OPS = FIXED_READ_OPS | frozenset(
+    t.remote_op
+    for f in FRAGMENTS
+    for t in f.tools
+    if t.risk == "auto" and t.remote_op.startswith("tool:")
+)
+OVERWRITING_WRITES = OVERWRITING_WRITES | frozenset(n for f in FRAGMENTS for n in f.overwriting)
+
 #: ADR-038: tools served by both hosts. Grows slice by slice in M6 as each tool is made to work in
 #: AutoCAD; every other tool is Revit's, except the ``acad_*`` tools, which are AutoCAD's.
 MULTI_HOST: frozenset[str] = frozenset(
@@ -1920,31 +1953,14 @@ def validate(tools: tuple[ToolSpec, ...] = TOOLS) -> None:
             problems.append(f"{t.name}: unknown hosts {t.hosts}")
         if t.name.startswith("acad_") != (t.hosts == ("autocad",)):
             problems.append(f"{t.name}: AutoCAD-only tools, and only they, are named acad_*")
+    # ADR-043: a fragment's own rules (one kind per tool, its arguments, lists and texts).
+    problems.extend(fragment_problems(FRAGMENTS))
+    problems.extend(f"{k}: lifted by a fragment but not excluded" for k in _UNKNOWN_LIFTS)
+    for t in tools:
+        if t.wave == "M8" and set(t.origin) & set(EXCLUDED):
+            problems.append(f"{t.name}: takes over an excluded counterpart (lift it first)")
     if problems:
         raise RegistryError("; ".join(problems))
-
-
-@dataclass(frozen=True)
-class PromptSpec:
-    """An MCP prompt: a guided procedure the client offers to the user (ADR-026 §2, ADR-030)."""
-
-    name: str
-    wave: Wave
-    description: str
-    origin: tuple[str, ...] = ("rift",)
-    status: Status = "designed"
-
-
-@dataclass(frozen=True)
-class ResourceSpec:
-    """An MCP resource: read-only context the client can attach (ADR-030)."""
-
-    name: str
-    uri: str
-    wave: Wave
-    description: str
-    origin: tuple[str, ...] = ("rift",)
-    status: Status = "designed"
 
 
 PROMPTS: tuple[PromptSpec, ...] = (
@@ -2064,10 +2080,20 @@ EXCLUDED: dict[str, str] = {
     "(ADR-031 §6)",
     "rvt-mcp:revit_analyze_usage_patterns": "telemetry of rvt-mcp's own tool use, not model "
     "data; get_change_records and export_logs",
-    "rvt-mcp:revit_stairs": "prompt for creating stairs: parametric stairs are out of the typed "
-    "API (ADR-042); possible with run_modify",
+    "rvt-mcp:revit_stairs": "prompt for creating stairs: left out of M7 by choice (ADR-042, "
+    "corrected by ADR-043: StairsEditScope creates them); possible with run_modify until the "
+    "modelling fragment of M8 takes it over",
     "rvt-mcp:revit_show_message": "modal dialog, excluded by ADR-027 §4",
 }
+
+#: ADR-043: a fragment adds its own exclusions and may lift one of the entries above when it
+#: takes the counterpart over (``Fragment.lifts``).
+_LIFTED = frozenset(k for f in FRAGMENTS for k in f.lifts)
+_UNKNOWN_LIFTS = sorted(_LIFTED - set(EXCLUDED))
+EXCLUDED = {k: v for k, v in EXCLUDED.items() if k not in _LIFTED} | {
+    k: v for f in FRAGMENTS for k, v in f.excluded.items()
+}
+PROMPTS = PROMPTS + tuple(p.spec for f in FRAGMENTS for p in f.prompts)
 
 
 def validate_surfaces(

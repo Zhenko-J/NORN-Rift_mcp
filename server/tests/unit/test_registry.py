@@ -29,7 +29,7 @@ def test_m1_to_m3_are_shipped_and_m4_in_part() -> None:
         "get_change_records",
         "cancel_job",
     ]
-    assert {t.wave for t in implemented()} == {"M1", "M2", "M3", "M4", "M6", "M7"}
+    assert {t.wave for t in implemented()} == {"M1", "M2", "M3", "M4", "M6", "M7", "M8"}
     designed = {t.name for t in TOOLS if t.status == "designed"}
     # ADR-042: the M7 operations outside the script guards ship with tranche 6 of m7-coverage.
     assert designed <= {
@@ -159,7 +159,9 @@ def test_the_writes_that_delete_are_marked_on_both_sides() -> None:
     from rift_mcp.tools import typed
 
     by_name = {t.name: t for t in registry.TOOLS}
-    assert typed.DELETES == {"remove_parameter_binding", "unload_family"}
+    # ADR-043: M8 fragments add theirs (Fragment.deletes); the two of P2 stay.
+    fragments = {n for f in registry.FRAGMENTS for n in f.deletes}
+    assert typed.DELETES - fragments == {"remove_parameter_binding", "unload_family"}
     assert typed.DELETES <= mode.DELETES
     for name in mode.DELETES:
         spec = by_name[name]
@@ -179,7 +181,8 @@ def test_writes_that_overwrite_are_annotated_destructive() -> None:
     """F-A1: the typed writes that overwrite existing state carry destructiveHint (11, then 6 of
     the P2 coverage lot, then 21 of M7, ADR-042)."""
     by_name = {t.name: t for t in registry.TOOLS}
-    assert len(registry.OVERWRITING_WRITES) == 38
+    fragments = {n for f in registry.FRAGMENTS for n in f.overwriting}
+    assert len(registry.OVERWRITING_WRITES - fragments) == 38
     for name in registry.OVERWRITING_WRITES:
         spec = by_name[name]
         assert spec.destructive, name
@@ -200,7 +203,7 @@ def test_autocad_tools() -> None:
     }
     for t in acad:
         assert t.hosts == ("autocad",), t.name
-        assert t.wave == "M6", t.name
+        assert t.wave in ("M6", "M8"), t.name  # M8: the autocad fragment (ADR-043)
     for t in TOOLS:
         if not t.name.startswith("acad_"):
             assert "revit" in t.hosts, t.name

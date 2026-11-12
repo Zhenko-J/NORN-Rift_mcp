@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .errors import RiftError
+from .fragment import Fragment, SelftestContext, SkipCheck, load_fragments
 from .mode import HEIMDALL, ModeState
 from .tools import audit as _audit
 from .tools import run_modify as _run_modify
@@ -113,8 +114,28 @@ async def _run(report: Report, name: str, fn: Callable[[], Awaitable[str]]) -> N
         )
 
 
-class _Skip(Exception):
-    pass
+#: A check that does not apply here; fragments raise :class:`rift_mcp.fragment.SkipCheck`.
+_Skip = SkipCheck
+
+
+def fragment_checks() -> tuple[Fragment, ...]:
+    """The fragments whose checks the selftest runs (ADR-043): all of them."""
+    return load_fragments()
+
+
+async def run_fragment_checks(report: Report, ctx: SelftestContext, fragment: Fragment) -> None:
+    """One fragment's checks, named ``<domain>.<check>``; a check that writes runs only with
+    ``--write`` on a SANDBOX copy (dry runs), like the selftest's own."""
+    for check in fragment.selftest:
+
+        async def run(check=check) -> str:  # noqa: ANN001 - bound in the loop
+            if check.writes and not ctx.write:
+                raise _Skip("pass --write to exercise the write path (dry runs only)")
+            if check.writes and not ctx.sandbox:
+                raise _Skip("writes are tested on a SANDBOX copy only")
+            return await check.run(ctx)
+
+        await _run(report, f"{fragment.domain}.{check.name}", run)
 
 
 async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -> Report:
@@ -389,4 +410,16 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
         return f"committed: undo entry 'Agent: create_material', history {out['history_id']}"
 
     await _run(report, "kept_change", kept_change)
+
+    # ADR-043: the checks the M8 fragments declare, in fragment order.
+    ctx = SelftestContext(
+        client=client,
+        title=title,
+        stamp=stamp,
+        sandbox=doc_class == "sandbox",
+        write=write,
+        keep=keep,
+    )
+    for fragment in fragment_checks():
+        await run_fragment_checks(report, ctx, fragment)
     return report
