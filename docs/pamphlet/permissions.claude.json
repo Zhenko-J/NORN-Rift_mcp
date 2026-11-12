@@ -79,7 +79,11 @@
       "mcp__rift__get_mep_connectors",
       "mcp__rift__get_panel_schedule",
       "mcp__rift__list_mep_systems",
-      "mcp__rift__list_scope_boxes"
+      "mcp__rift__list_scope_boxes",
+      "mcp__rift__get_datum_extents",
+      "mcp__rift__list_annotations",
+      "mcp__rift__list_color_fill_schemes",
+      "mcp__rift__get_view_settings"
     ],
     "ask": [
       "mcp__rift__run_query",
@@ -199,7 +203,28 @@
       "mcp__rift__create_mep_fitting",
       "mcp__rift__create_mep_segment",
       "mcp__rift__set_mep_system",
-      "mcp__rift__list_recent_documents"
+      "mcp__rift__list_recent_documents",
+      "mcp__rift__reshape_elements",
+      "mcp__rift__align_elements",
+      "mcp__rift__array_elements",
+      "mcp__rift__match_element_properties",
+      "mcp__rift__copy_elements_between",
+      "mcp__rift__create_spot_dimension",
+      "mcp__rift__create_revision_cloud",
+      "mcp__rift__place_line_based_detail",
+      "mcp__rift__edit_text_notes",
+      "mcp__rift__edit_dimensions",
+      "mcp__rift__edit_tags",
+      "mcp__rift__set_datum_extents",
+      "mcp__rift__create_keynote_legend",
+      "mcp__rift__set_plan_view_range",
+      "mcp__rift__set_3d_view",
+      "mcp__rift__duplicate_views",
+      "mcp__rift__set_view_crop_shape",
+      "mcp__rift__edit_color_fill",
+      "mcp__rift__set_temporary_view_mode",
+      "mcp__rift__set_viewport_properties",
+      "mcp__rift__set_sheet_titleblock"
     ]
   }
 }
