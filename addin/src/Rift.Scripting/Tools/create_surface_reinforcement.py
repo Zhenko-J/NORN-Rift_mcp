@@ -89,8 +89,37 @@ with tx("create_surface_reinforcement"):
                 made = FabricArea.Create(doc, host, major, rtype.Id, bar.Id)
             parts = made.GetFabricSheetElementIds()
         else:
-            # to check in Revit: a single sheet created by FabricSheet.Create(doc, host, type) lies inside the host
+            # Checked in Revit 2026: FabricSheet.Create alone gives a sheet without geometry and the commit is then
+            # rolled back by Revit; the sheet must be placed with PlaceInHost, after a regeneration (before it Revit
+            # answers 'transform defines the placement out of the host'). The sheet extends from the origin along
+            # the major direction: the origin is boundary_mm[0] when given, else a corner of the host.
             made = FabricSheet.Create(doc, host, rtype.Id)
+            sheet_id = made.Id
+            doc.Regenerate()
+            made = doc.GetElement(sheet_id)
+            box = host.get_BoundingBox(None)
+            if made is None or box is None:
+                raise ValueError("Revit did not keep the sheet it created")
+            inset = 100.0 / MM
+            place = Transform.Identity
+            if isinstance(host, Wall):
+                along = host.Location.Curve.GetEndPoint(1).Subtract(host.Location.Curve.GetEndPoint(0)).Normalize()
+                place.BasisX, place.BasisZ = along, host.Orientation
+                place.BasisY = host.Orientation.CrossProduct(along)
+                start = host.Location.Curve.GetEndPoint(0)
+                place.Origin = XYZ(start.X, start.Y, box.Min.Z + inset).Add(along.Multiply(inset))
+            else:
+                flat = XYZ(major.X, major.Y, 0.0)
+                flat = flat.Normalize() if flat.GetLength() > 1e-9 else XYZ.BasisX
+                place.BasisX, place.BasisY, place.BasisZ = flat, XYZ.BasisZ.CrossProduct(flat), XYZ.BasisZ
+                middle = (box.Min.Z + box.Max.Z) / 2.0
+                place.Origin = (XYZ(points[0].X, points[0].Y, middle) if points
+                                else XYZ(box.Min.X + inset, box.Min.Y + inset, middle))
+            try:
+                made.PlaceInHost(host, place)
+            except Exception as e:
+                raise ValueError("the sheet could not be placed at %s: %s (give boundary_mm: its first point is the"
+                                 " corner the sheet starts from, inside the host)" % (pt_mm(place.Origin), getattr(e, "Message", e)))
             parts = []
     except Exception as e:
         raise ValueError("Revit could not create the %s reinforcement in host %d: %s" % (kind, iid(host.Id), getattr(e, "Message", e)))

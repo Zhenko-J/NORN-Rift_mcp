@@ -360,8 +360,9 @@ FRAGMENT = Fragment(
             "print_sheets",
             "documents",
             "Print views and sheets (a list, or a view/sheet set) to a named printer, with a print "
-            "setting and copies, or to a file the user named through a PDF printer. Produces paper "
-            "that cannot be called back: no dry run; in Heimdall the user agrees first.",
+            "setting and copies, or to a file with a printer that prints to a file (a virtual PDF "
+            "printer that asks for the file name in a dialog is refused: export_pdf). Produces "
+            "paper that cannot be called back: no dry run; in Heimdall the user agrees first.",
             "printing.submit",
             risk="never_auto",
             destructive=True,
@@ -840,7 +841,8 @@ FRAGMENT = Fragment(
         "document opens detached with only those worksets open.",
         "get_file_info on a central model of an older version: version, central path, worksets, "
         "without opening it.",
-        "print_sheets to a PDF printer with to_file (no paper): the file is written; the print "
-        "settings become one undo entry 'Agent: print_sheets'. Never on a real printer in tests.",
+        "print_sheets to a virtual PDF printer (to_file or not) is refused with a pointer to "
+        "export_pdf, nothing is printed and the session printer is back as it was; an "
+        "unreachable printer answers an error. Never on a real printer in tests.",
     ),
 )

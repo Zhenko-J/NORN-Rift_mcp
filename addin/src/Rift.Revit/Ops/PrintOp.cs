@@ -19,8 +19,8 @@ namespace Rift.Revit.Ops;
 
 /// <summary>
 /// ADR-043, domain <c>settings_schedules_worksharing_documents</c>, <c>op: tool</c> name <c>printing.submit</c>: prints views
-/// and sheets with Revit's <c>PrintManager</c> to a named printer (paper, or a PDF printer writing to a file the user
-/// named). Printing produces paper or a file outside the model and cannot be called back: it needs a working mode, is
+/// and sheets with Revit's <c>PrintManager</c> to a named printer (paper, or a printer that prints to a file the user
+/// named; a virtual PDF printer is refused, see below). Printing produces paper or a file outside the model and cannot be called back: it needs a working mode, is
 /// refused while another agent add-in is loaded, and Heimdall asks the user first. The printer, range and print setting
 /// are chosen in one transaction <c>Agent: print_sheets</c>; Revit's printer is session-wide, so the session's printer
 /// and print settings are put back as they were after the print, on success and on failure.
@@ -112,6 +112,19 @@ internal sealed class PrintOp : IToolHandler
                 {
                     pm.PrintToFile = toFile is not null;
                 }
+                // Checked in Revit 2026 with "Microsoft Print to PDF": Revit sees it as a virtual PDF printer, keeps
+                // PrintToFile off whatever is set and ignores PrintToFileName; the driver then asks the user for the
+                // file name in a Windows dialog nobody expects (and the job fails when it is not answered). Such a
+                // print is refused before anything is submitted; export_pdf writes a PDF to a named file.
+                bool virtualPrinter = pm.IsVirtual != VirtualPrinterType.None;
+                if ((toFile is not null && !pm.PrintToFile) || (toFile is null && virtualPrinter))
+                {
+                    throw new OperationException(ErrorCodes.BadRequest,
+                        "the printer '" + Sanitizer.Sanitize(usedPrinter, 120) + "' " + (virtualPrinter ? "is a virtual printer that" : "")
+                        + " does not take the file name from Revit: it would ask the user for it in a Windows dialog. Nothing was printed."
+                        + " For a PDF use export_pdf (it writes to the folder and name you give); print_sheets is for paper"
+                        + " or for a printer that prints to a file.", refused: true);
+                }
                 if (toFile is not null)
                 {
                     if (views.Count > 1)
@@ -164,6 +177,16 @@ internal sealed class PrintOp : IToolHandler
             throw new OperationException(ErrorCodes.BadRequest,
                 name + " failed while " + Sanitizer.Sanitize(step, 160) + ": " + Sanitizer.Sanitize(ex.Message, 300)
                 + " (printer '" + Sanitizer.Sanitize(usedPrinter, 120) + "')." + restored, refused: true);
+        }
+        if (!submitted)
+        {
+            // SubmitPrint answered false: nothing went to the printer. That is a failure, not a receipt.
+            string back = restoreFailed.Count == 0
+                ? " The printer and print settings are back as they were."
+                : " Could not put back: " + string.Join("; ", restoreFailed) + ".";
+            throw new OperationException(ErrorCodes.BadRequest,
+                name + ": Revit did not start the print on '" + Sanitizer.Sanitize(usedPrinter, 120)
+                + "' (printer unreachable, or it needs an answer in a dialog). Nothing was printed." + back, refused: true);
         }
         _services.Log.Write("print submitted by the assistant (" + views.Count + " views, to file=" + (toFile is not null) + ")");
         JsonObject described = SettingsDocumentGuards.Describe(doc, submitted ? "submitted to the printer" : "the printer refused the job");

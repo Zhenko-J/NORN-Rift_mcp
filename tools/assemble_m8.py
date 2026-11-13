@@ -56,7 +56,7 @@ sur la copie avant et après la vague. Un point joué se coche ici avec la date 
       ne referme que ce qu'il a ouvert ;
    6. worksharing (`enable_worksharing`, `worksharing_operation`) seulement sur une paire
       central/local jetable, jamais sur un modèle partagé réel ;
-   7. `print_sheets` seulement vers une imprimante PDF ;
+   7. `print_sheets` jamais vers une vraie imprimante (une imprimante PDF virtuelle est refusée) ;
    8. `get_activity` : une modification faite à la main apparaît, une modification de RIFT
       n'apparaît pas ; `watch_activity: false` coupe l'enregistrement.
 7. Puis le reste, domaine par domaine, dans l'ordre de ce fichier.

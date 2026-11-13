@@ -5955,7 +5955,7 @@
       "origin": [
         "rift"
       ],
-      "description": "Print views and sheets (a list, or a view/sheet set) to a named printer, with a print setting and copies, or to a file the user named through a PDF printer. Produces paper that cannot be called back: no dry run; in Heimdall the user agrees first."
+      "description": "Print views and sheets (a list, or a view/sheet set) to a named printer, with a print setting and copies, or to a file with a printer that prints to a file (a virtual PDF printer that asks for the file name in a dialog is refused: export_pdf). Produces paper that cannot be called back: no dry run; in Heimdall the user agrees first."
     }
   ],
   "prompts": [

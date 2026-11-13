@@ -32,7 +32,7 @@ sur la copie avant et après la vague. Un point joué se coche ici avec la date 
       ne referme que ce qu'il a ouvert ;
    6. worksharing (`enable_worksharing`, `worksharing_operation`) seulement sur une paire
       central/local jetable, jamais sur un modèle partagé réel ;
-   7. `print_sheets` seulement vers une imprimante PDF ;
+   7. `print_sheets` jamais vers une vraie imprimante (une imprimante PDF virtuelle est refusée) ;
    8. `get_activity` : une modification faite à la main apparaît, une modification de RIFT
       n'apparaît pas ; `watch_activity: false` coupe l'enregistrement.
 7. Puis le reste, domaine par domaine, dans l'ordre de ce fichier.
@@ -507,7 +507,7 @@ Rien n'a été joué dans Revit (Revit appartient à l'utilisateur pendant le ch
 6. `transfer_standards` entre deux projets ouverts : essai à blanc (liste copy/skip/rename), puis conservation ; gabarits de vue, filtres, types de texte, vue de dessin avec son contenu. Vérifier : le document source n'est pas modifié (rien à enregistrer) ; `rename` laisse au document de destination son propre élément sous son nom ; les styles de ligne passent-ils par `CopyElements` de leur `GraphicsStyle` (sinon le noter) ; les légendes se copient-elles entre documents.
 7. Travail partagé (couple SANDBOX) : `enable_worksharing` demande l'accord, crée deux sous-projets ; `save_document_as as_central` écrit le central ; `edit_worksets` (création, renommage, visibilité par défaut, masqué dans une vue ; l'annulation de Revit les retire) ; `set_active_workset` (barre d'état) ; `worksharing_operation` borrow (propriétaire vu par `get_worksharing_info`), relinquish, sync avec commentaire et compactage, reload_latest. Refus `AGENT_CONFLICT` quand une autre extension d'agent est chargée.
 8. Documents : `new_document` avec un gabarit et sans (métrique) — fichier écrit, refermé, rouvert et affiché ; refus sur un fichier existant. `save_document_as` (compactage, `max_backups 1`), écrasement seulement avec `overwrite` et l'accord. `open_document_with_options` détaché en gardant les sous-projets, audit, `worksets these`. `get_file_info` sur un fichier d'une version antérieure sans l'ouvrir.
-9. `print_sheets` vers une imprimante PDF avec `to_file` : fichier écrit ; l'impression part bien alors que la transaction `Agent: print_sheets` est validée après `SubmitPrint` (à confirmer : sinon, valider avant l'envoi).
+9. `print_sheets` vers une imprimante PDF virtuelle (avec ou sans `to_file`) : refus clair qui renvoie vers `export_pdf`, rien n'est imprimé, l'imprimante de la session est remise (joué dans Revit 2026 : une telle imprimante ignore le nom de fichier et ouvre une fenêtre Windows) ; imprimante injoignable : erreur, pas un reçu.
 
 Points déclarés par le fragment `settings_schedules_worksharing_documents` :
 
@@ -532,7 +532,7 @@ Points déclarés par le fragment `settings_schedules_worksharing_documents` :
 - [ ] save_document_as with compact and max_backups 1, and over an existing file only with overwrite after agreement.
 - [ ] open_document_with_options: detach preserve_worksets, audit, worksets these; the document opens detached with only those worksets open.
 - [ ] get_file_info on a central model of an older version: version, central path, worksets, without opening it.
-- [ ] print_sheets to a PDF printer with to_file (no paper): the file is written; the print settings become one undo entry 'Agent: print_sheets'. Never on a real printer in tests.
+- [ ] print_sheets to a virtual PDF printer (to_file or not) is refused with a pointer to export_pdf, nothing is printed and the session printer is back as it was; an unreachable printer answers an error. Never on a real printer in tests.
 
 ## years — RIFT pour Revit 2025, 2026 et 2027
 
