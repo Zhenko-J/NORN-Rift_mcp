@@ -3459,6 +3459,431 @@
       "description": "Scope boxes with their name and extents in mm (minimum, maximum and size of their bounding box), paged; optionally the views, levels and grids that use each one."
     },
     {
+      "name": "reshape_elements",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:reshape_elements",
+      "origin": [
+        "rift"
+      ],
+      "description": "Trim or extend linear elements to a corner or a boundary, split them at points, make offset copies, or scale them (walls, lines, beams, ducts, pipes; images for scale)."
+    },
+    {
+      "name": "align_elements",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:align_elements",
+      "origin": [
+        "rift"
+      ],
+      "description": "Align elements in plan to a grid, reference plane, wall or line, optionally locked."
+    },
+    {
+      "name": "array_elements",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:array_elements",
+      "origin": [
+        "rift"
+      ],
+      "description": "Array elements linearly or radially, as an associated array group or as copies."
+    },
+    {
+      "name": "match_element_properties",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:match_element_properties",
+      "origin": [
+        "rift"
+      ],
+      "description": "Give elements the type of a source element and the values of named instance parameters (Match Type Properties)."
+    },
+    {
+      "name": "copy_elements_between",
+      "wave": "M8",
+      "toolset": "model",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:copy_elements_between",
+      "origin": [
+        "rift"
+      ],
+      "description": "Copy view-specific elements to other views, or model elements to other levels (paste aligned)."
+    },
+    {
+      "name": "create_spot_dimension",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_spot_dimension",
+      "origin": [
+        "rift"
+      ],
+      "description": "Place spot elevations or spot coordinates on an element's faces in a view."
+    },
+    {
+      "name": "create_revision_cloud",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_revision_cloud",
+      "origin": [
+        "rift"
+      ],
+      "description": "Draw a revision cloud tied to a revision in a view or on a sheet, from a polygon or around elements."
+    },
+    {
+      "name": "place_line_based_detail",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:place_line_based_detail",
+      "origin": [
+        "rift"
+      ],
+      "description": "Place line-based detail families (break lines, detail components) along segments in a view."
+    },
+    {
+      "name": "edit_text_notes",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_text_notes",
+      "origin": [
+        "rift"
+      ],
+      "description": "Find and replace across text notes with a report, set text, add or remove leaders, change type or alignment."
+    },
+    {
+      "name": "edit_dimensions",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_dimensions",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set dimension text overrides (prefix, suffix, above, below, replace with text), type, leader, text position."
+    },
+    {
+      "name": "edit_tags",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_tags",
+      "origin": [
+        "rift"
+      ],
+      "description": "Move tag heads, turn leaders on or off, set the leader end, type or orientation."
+    },
+    {
+      "name": "set_datum_extents",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_datum_extents",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set 2D/3D extents and bubbles of grids, levels and reference planes in a view, and propagate them to parallel views."
+    },
+    {
+      "name": "get_datum_extents",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_datum_extents",
+      "origin": [
+        "rift"
+      ],
+      "description": "Extents and bubbles of the grids, levels and reference planes seen in a view."
+    },
+    {
+      "name": "list_annotations",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_annotations",
+      "origin": [
+        "rift"
+      ],
+      "description": "Text notes, dimensions, spot dimensions and tags of a view with text, overrides, leader and position."
+    },
+    {
+      "name": "create_keynote_legend",
+      "wave": "M8",
+      "toolset": "annotation",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_keynote_legend",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a keynote legend (placed with place_view_on_sheet)."
+    },
+    {
+      "name": "set_plan_view_range",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_plan_view_range",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set the view range (cut, top, bottom, depth) and the underlay of plan views."
+    },
+    {
+      "name": "set_3d_view",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_3d_view",
+      "origin": [
+        "rift"
+      ],
+      "description": "Turn a 3D view (named direction or camera), set its section box around elements or a box, lock or unlock it."
+    },
+    {
+      "name": "duplicate_views",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:duplicate_views",
+      "origin": [
+        "rift"
+      ],
+      "description": "Duplicate views, legends or drafting views, with detailing or as dependents, named from a pattern."
+    },
+    {
+      "name": "set_view_crop_shape",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_view_crop_shape",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set a non-rectangular crop, the annotation crop and its offsets, or the scope box of a view."
+    },
+    {
+      "name": "list_color_fill_schemes",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:list_color_fill_schemes",
+      "origin": [
+        "rift"
+      ],
+      "description": "Colour fill schemes with their parameter and entries (value, colour, pattern), optionally the views showing them."
+    },
+    {
+      "name": "edit_color_fill",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_color_fill",
+      "origin": [
+        "rift"
+      ],
+      "description": "Show a colour fill scheme in views, edit or add its entries, or place a colour fill legend."
+    },
+    {
+      "name": "set_temporary_view_mode",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_temporary_view_mode",
+      "origin": [
+        "rift"
+      ],
+      "description": "Apply or end temporary view properties, reveal hidden elements, or make a temporary hide/isolate permanent."
+    },
+    {
+      "name": "set_viewport_properties",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_viewport_properties",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set viewport type, title position and line length, rotation and detail number on a sheet."
+    },
+    {
+      "name": "set_sheet_titleblock",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_sheet_titleblock",
+      "origin": [
+        "rift"
+      ],
+      "description": "Change or place the title block of sheets and assign their guide grid."
+    },
+    {
+      "name": "get_view_settings",
+      "wave": "M8",
+      "toolset": "views and sheets",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_view_settings",
+      "origin": [
+        "rift"
+      ],
+      "description": "View range, underlay, crop shape, annotation crop, scope box, 3D camera and section box, dependents, temporary modes and colour schemes of views."
+    },
+    {
       "name": "describe_api",
       "wave": "M8",
       "toolset": "code",
