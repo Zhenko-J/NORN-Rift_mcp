@@ -41,6 +41,22 @@ def index_of(c):
     return None
 
 
+def ref_of(c):
+    """(owner id, connector id, index) of a connector, read while it is valid; None for None."""
+    if c is None:
+        return None
+    return (iid(c.Owner.Id), c.Id, index_of(c))
+
+
+def connector_by(ref):
+    """The connector of ref found again on its owner (a Connector object does not survive a regeneration)."""
+    owner = doc.GetElement(to_id(ref[0]))
+    for c in connectors_of(owner) if owner is not None else []:
+        if safe(lambda: c.Id) == ref[1]:
+            return c
+    return None
+
+
 def first_of(cls, what):
     items = sorted(collect(cls), key=lambda t: iid(t.Id))
     if not items:
@@ -193,6 +209,7 @@ lvl = level(arg("level"), z_mm=start.Z * MM)
 host_id = iid(start_conn.Owner.Id) if start_conn is not None else -1
 end_conn = open_at(end, domain, host_id) if want_connect else None
 other_start = open_at(start, domain, -1) if want_connect and start_conn is None else None
+start_ref, end_ref = ref_of(start_conn or other_start), ref_of(end_conn)
 
 with tx("create_mep_segment"):
     try:
@@ -217,20 +234,33 @@ with tx("create_mep_segment"):
                 raise ValueError("Revit refused %.1f mm for %s: not a size of type '%s'%s"
                                  % (v, bip, name_of(seg_type), hint))
     doc.Regenerate()
-    ends = [c for c in connectors_of(seg) if safe(lambda: c.ConnectorType) == ConnectorType.End]
+    # M8 fix (M7 acceptance, "The referenced object is not valid" when another duct exists): Connector objects read
+    # before the creation and the regeneration may no longer be valid, and the old code dereferenced them again in its
+    # except branch. Each connector is now found again from its owner's id and its connector id after the
+    # regeneration (and after each connection), and only the ids kept beforehand are used in messages.
     connected = []
-    for label, point, other in (("start", start, start_conn or other_start), ("end", end, end_conn)):
+    targets = [("start", start, start_ref), ("end", end, end_ref)]
+    if targets[0][2] is not None and targets[1][2] is not None and targets[0][2][0] == targets[1][2][0]:
+        warnings.append("both ends meet open connectors of element %d (an overlapping segment?): the end is left"
+                        " unconnected" % targets[1][2][0])
+        targets[1] = ("end", end, None)
+    for label, point, ref in targets:
+        if ref is None:
+            continue
+        ends = [c for c in connectors_of(doc.GetElement(seg.Id)) if safe(lambda: c.ConnectorType) == ConnectorType.End]
+        other = connector_by(ref)
         if other is None or not ends:
+            warnings.append("the open connector of element %d at the %s is no longer available" % (ref[0], label))
             continue
         mine = min(ends, key=lambda c: c.Origin.DistanceTo(point))
         try:
             mine.ConnectTo(other)
-            connected.append({"end": label, "element_id": iid(other.Owner.Id), "index": index_of(other)})
+            connected.append({"end": label, "element_id": ref[0], "index": ref[2]})
         except Exception as e:
             if label == "start" and start_conn is not None:
                 raise ValueError("Revit refused to connect the new %s to connector %d of element %d: %s"
                                  % (kind, idx, host_id, e))
-            warnings.append("could not connect the %s end to element %d: %s" % (label, iid(other.Owner.Id), e))
+            warnings.append("could not connect the %s end to element %d: %s" % (label, ref[0], e))
     size = {}
     for bip, key in zip(SIZE_BIPS[kind], ("diameter_mm", "width_mm", "height_mm")):
         p = seg.get_Parameter(getattr(BuiltInParameter, bip)) if bip is not None else None
