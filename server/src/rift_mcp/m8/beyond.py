@@ -188,6 +188,18 @@ FRAGMENT = Fragment(
             "discard_changes.",
             "fleet.close",
         ),
+        operation(
+            "get_activity",
+            "history",
+            "What the user did in Revit since a cursor: changes (added, modified, deleted counts "
+            "by category, element ids, Revit's undo names), undo and redo, documents opened, "
+            "closing, saved or synchronised, views activated, selections. RIFT's own work is "
+            "never listed. Ids, categories and counts only, kept in memory (bounded); off when "
+            "config.json says watch_activity false. Pass back the answer's cursor next time.",
+            "activity.read",
+            risk="auto",
+            read_only=True,
+        ),
         served(
             "check_rules",
             "lint",
@@ -238,6 +250,14 @@ FRAGMENT = Fragment(
                 ),
             ],
             timeout_s=600,
+        ),
+        "get_activity": Op(
+            "activity.read",
+            [
+                ("since", int, 0, "cursor of the previous answer (0: everything still kept)"),
+                ("limit", int, 200, "at most this many entries (1-500)"),
+            ],
+            timeout_s=30,
         ),
     },
     served={

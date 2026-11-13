@@ -270,7 +270,7 @@ OP_PATHS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
     "docfile.info": (("path", "read", _MODELS),),
     "printing.submit": (("to_file", "write", (".pdf", ".prn", ".plt", ".xps", ".oxps")),),
     "fleet.open": (("path", "read", _MODELS),),
-    "acaddoc.open": (("path", "read", (".dwg", ".dxf", ".dwt")),),
+    "acaddoc.open": (("path", "read", (".dwg", ".dxf")),),
     "acaddoc.save": (("save_as", "write", (".dwg",)),),
     "acadxref.edit": (("path", "read", (".dwg",)),),
 }

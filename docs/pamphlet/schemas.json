@@ -21589,6 +21589,54 @@
       }
     },
     {
+      "name": "get_activity",
+      "risk": "auto",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "description": "What the user did in Revit since a cursor: changes (added, modified, deleted counts by category, element ids, Revit's undo names), undo and redo, documents opened, closing, saved or synchronised, views activated, selections. RIFT's own work is never listed. Ids, categories and counts only, kept in memory (bounded); off when config.json says watch_activity false. Pass back the answer's cursor next time.",
+      "inputSchema": {
+        "properties": {
+          "since": {
+            "default": 0,
+            "description": "cursor of the previous answer (0: everything still kept)",
+            "title": "Since",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "at most this many entries (1-500)",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "timeout_s": {
+            "default": 30,
+            "description": "deadline, s",
+            "maximum": 3600,
+            "minimum": 1,
+            "title": "Timeout S",
+            "type": "integer"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pid"
+          }
+        },
+        "title": "get_activityArguments",
+        "type": "object"
+      }
+    },
+    {
       "name": "check_rules",
       "risk": "ask",
       "annotations": {

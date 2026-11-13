@@ -3901,6 +3901,23 @@
       "description": "Close a document that open_background_document opened, without saving; refused for any other document, one shown in Revit, or one with unsaved changes unless discard_changes."
     },
     {
+      "name": "get_activity",
+      "wave": "M8",
+      "toolset": "history",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:activity.read",
+      "origin": [
+        "rift"
+      ],
+      "description": "What the user did in Revit since a cursor: changes (added, modified, deleted counts by category, element ids, Revit's undo names), undo and redo, documents opened, closing, saved or synchronised, views activated, selections. RIFT's own work is never listed. Ids, categories and counts only, kept in memory (bounded); off when config.json says watch_activity false. Pass back the answer's cursor next time."
+    },
+    {
       "name": "check_rules",
       "wave": "M8",
       "toolset": "lint",

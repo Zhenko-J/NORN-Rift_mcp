@@ -31,6 +31,35 @@ main, éditer la source du domaine puis relancer l'assembleur.
 Règles communes : une copie SANDBOX d'un projet ou d'un gabarit ouverte dans Revit 2026 ; mode
 Heimdall ; chaque écriture d'abord à blanc (reçu lu), puis gardée ; `rift-mcp selftest --write`
 sur la copie avant et après la vague. Un point joué se coche ici avec la date et le résultat.
+
+## Par où commencer (une fois Revit fermé)
+
+1. Installer l'add-in de la bonne année : `pwsh -File setup.ps1 -CheckOnly`, puis
+   `pwsh -File setup.ps1 -Year 2026` (Revit et AutoCAD fermés) ; relancer Revit, « Always Load ».
+2. `rift-mcp doctor` : une instance Revit vivante, la bonne version, aucun enregistrement ignoré.
+3. `rift-mcp selftest` sur n'importe quel document (lectures seules), puis ouvrir une copie
+   SANDBOX et `rift-mcp selftest --write`.
+4. `rift-mcp selftest --tools` sur la copie SANDBOX : chaque outil typé joué une fois, écritures à
+   blanc ; lire les `failed`, puis les `skipped` faute d'élément (ajouter l'élément à la copie et
+   rejouer avec `--only`).
+5. `prototypes/model_recette.py` (M7) : les 3 étapes encore à passer.
+6. Les points M8 dont un mauvais comportement rendrait l'outil dangereux ou inutile, dans cet
+   ordre :
+   1. un escalier à blanc (`create_stairs`) ne laisse rien dans le modèle ;
+   2. `capture_view` avec une région : le cadrage se fait dans une transaction annulée, la vue de
+      l'utilisateur est inchangée ;
+   3. `cancel_job` pendant l'attente d'un `run_modify` long : le travail s'arrête, rien n'est
+      gardé ;
+   4. AutoCAD : un `acad_*` gardé s'annule d'un seul `U` ; un essai à blanc ne laisse aucune entrée
+      d'annulation ;
+   5. `for_each_document` laisse ouverts et intacts les documents que l'utilisateur avait ouverts,
+      ne referme que ce qu'il a ouvert ;
+   6. worksharing (`enable_worksharing`, `worksharing_operation`) seulement sur une paire
+      central/local jetable, jamais sur un modèle partagé réel ;
+   7. `print_sheets` seulement vers une imprimante PDF ;
+   8. `get_activity` : une modification faite à la main apparaît, une modification de RIFT
+      n'apparaît pas ; `watch_activity: false` coupe l'enregistrement.
+7. Puis le reste, domaine par domaine, dans l'ordre de ce fichier.
 """
 
 

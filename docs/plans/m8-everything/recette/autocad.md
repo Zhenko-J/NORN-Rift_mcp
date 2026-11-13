@@ -28,3 +28,10 @@ Rien n'a été joué dans AutoCAD ni dans Revit (ils appartiennent à l'utilisat
 16. `acad_edit_xrefs reload` puis `detach` d'une référence externe ; `attach` d'un DWG au point `[0,0]` : la référence est insérée dans l'espace objet. Heimdall demande l'accord avant chacune.
 17. `acad_save_drawing save_as` vers un nouveau `.dwg` ; `acad_close_drawing save: false` sur un second dessin, puis sur le dessin actif (accord demandé en Heimdall).
 18. `acad_open_drawing` d'un `.dwg` : il devient actif ; un `.dwt` est refusé.
+
+Ajouté à l'intégration (routage et nom du dessin) :
+
+19. Revit et AutoCAD ouverts, aucun `pid` : `acad_save_drawing` va à AutoCAD, `save_document` à Revit ; avec le `pid` de l'autre hôte, `WRONG_HOST` sans rien envoyer.
+20. `run_modify`, `get_change_records`, `record_change`, `list_jobs` et `cancel_job` avec le `pid` d'AutoCAD : servis par AutoCAD.
+21. `expected_document: "plan.dwg"` (le nom du fichier seul) sur `run_modify` et sur une écriture `acad_*` : accepté pour le dessin actif `plan.dwg`, `DOCUMENT_MISMATCH` pour `autre.dwg` ; le chemin complet marche aussi.
+22. `get_context` dans AutoCAD : `policy.milestone` vaut `M8`, `run_modes` `[query, modify]`.

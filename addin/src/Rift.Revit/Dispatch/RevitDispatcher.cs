@@ -40,6 +40,10 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IJobRunner
 
     public static UIApplication Current => s_current ?? throw new InvalidOperationException("not on the Revit API thread");
 
+    /// <summary>True while RIFT's work runs on this (the API) thread: a Revit event raised now is RIFT's doing, not the
+    /// user's (<c>get_activity</c>, M8).</summary>
+    public static bool InsideExecute => s_current is not null;
+
     public int Generation => _generation;
 
     /// <summary>Why the last job did not start (filled by the busy probe at M1 tranche 3); null in tranche 1.</summary>

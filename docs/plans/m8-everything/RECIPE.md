@@ -52,7 +52,7 @@ pwsh -File tools/check_private_terms.ps1 <the files you created or regenerated>
 
 Regenerate after the build: the C# tests read `docs/pamphlet/tools.json` to know which scripts must exist. `dotnet test addin/tests/Rift.Tests` builds the host assemblies it reads (any configuration); 0 failure is expected. `ScriptApiYearsTests` checks every embedded script against the Revit API of 2025, 2026 and 2027: a name one year lacks is handled at run time (guarded import, `getattr`) and declared on a `# rift-years: <Name> <why>` line (see `create_rebar.py`). Only after changing a Revit API package version: `dotnet run --project tools/revit_api_years -- --check`.
 
-Shared helpers now in `Tools/_common.py` (use them, do not copy them): `WarningsRemover` (failures preprocessor for an edit scope's commit). Lint codes taken: `W021` (modelling), `W040` (know); `test_m8_integration.py` fails on a duplicate lint code or tool name across fragments. Give your typed tools minimal arguments in `Fragment.selftest_args` for `rift-mcp selftest --tools`.
+Shared helpers now in `Tools/_common.py` (use them, do not copy them): `WarningsRemover` (failures preprocessor for an edit scope's commit), `safe`, `elements_of`, `connectors_of`, `is_open_end`, `ws_int`. Lint codes taken: `W021` (modelling), `W040` (know), `E060`, `W061` (settings_schedules_worksharing_documents), `E070`–`E074` (autocad); `test_m8_integration.py` fails on a duplicate lint code or tool name across fragments. Give your typed tools minimal arguments in `Fragment.selftest_args` for `rift-mcp selftest --tools`.
 
 ## 4. Never
 

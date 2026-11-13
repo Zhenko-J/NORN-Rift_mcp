@@ -704,3 +704,27 @@ async def test_the_selftest_checks_read_only() -> None:
     await selftest.run_fragment_checks(report, ctx, beyond.FRAGMENT)
     status = {c.name: c.status for c in report.checks}
     assert status == {"beyond.snapshot_elements_page": "ok", "beyond.rules_on_views": "ok"}
+
+
+# -- get_activity (integration, phase 2) -------------------------------------------------------
+
+
+def test_get_activity_is_a_fixed_read_of_the_addin() -> None:
+    spec = get("get_activity")
+    assert (spec.risk, spec.read_only, spec.remote_op) == ("auto", True, "tool:activity.read")
+    assert "never listed" in spec.description and "watch_activity" in spec.description
+
+
+async def test_get_activity_sends_the_cursor_and_names_no_document() -> None:
+    from rift_mcp.tools import operations
+
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    answer = {"enabled": True, "entries": [], "cursor": 12, "more": False, "lost": False}
+    addin.answer("tool", {"status": "ok", "result": answer})
+    out = await operations.call_op(_client(addin), "get_activity", {"since": 12, "limit": 50})
+    sent = addin.calls[1]
+    assert sent["args"]["name"] == "activity.read"
+    assert sent["args"]["inputs"] == {"since": 12, "limit": 50}
+    assert sent.get("expected_document") is None
+    assert out["result"]["cursor"] == 12

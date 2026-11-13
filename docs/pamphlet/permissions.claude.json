@@ -85,6 +85,7 @@
       "mcp__rift__acad_get_selection",
       "mcp__rift__acad_get_extents",
       "mcp__rift__snapshot_elements",
+      "mcp__rift__get_activity",
       "mcp__rift__list_scope_boxes",
       "mcp__rift__get_datum_extents",
       "mcp__rift__list_annotations",

@@ -33,3 +33,10 @@ Rien n'a été joué dans Revit (Revit appartient à l'utilisateur pendant le ch
 2. Pièces : `Area greater 0` signale une pièce non fermée (surface 0) ; `Number has_value` une pièce sans numéro.
 3. Copie partagée : `Workset not_equals "<nom>"` compare le nom affiché du sous-projet.
 4. `save_rules_to` puis `rules_file` : même résultat.
+
+### 5. Activité de l'utilisateur (`get_activity`, ajouté à l'intégration)
+1. `get_activity` (curseur 0) : `enabled: true`, `recording_since` à l'heure du démarrage de Revit.
+2. À la main dans Revit : déplacer un mur, annuler, rétablir, changer de vue, sélectionner deux portes, enregistrer. `get_activity` avec le curseur précédent : une entrée `change` (catégorie Murs, 1 modifié, l'id du mur, le nom d'annulation de Revit), `undo`, `redo`, `view_activated` (type de vue, jamais son nom), une seule `selection` (2, Portes), `saved`. Aucune valeur de paramètre ni texte du modèle.
+3. Un `create_wall` à blanc puis gardé par RIFT, et un `for_each_document` en lecture : rien de tout cela n'apparaît (ni changement, ni ouverture de document en arrière-plan).
+4. 600 sélections successives sur deux documents en alternance : 500 entrées au plus, `lost: true` pour un curseur trop ancien.
+5. `"watch_activity": false` dans `config.json`, Revit relancé : `enabled: false`, aucune entrée.

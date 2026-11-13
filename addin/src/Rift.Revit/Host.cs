@@ -120,6 +120,16 @@ public sealed class Host : IDisposable, IUiHost
             _log.Write("dialog events unavailable: " + ex);
         }
 
+        try
+        {
+            // M8 integration: get_activity, what the user did since the assistant's last look (config watch_activity).
+            Ops.ActivityEvents.Arm(app, () => _config, _log);
+        }
+        catch (Exception ex)
+        {
+            _log.Write("activity events unavailable: " + ex);
+        }
+
         var busy = new BusyProbe(app.MainWindowHandle);
         _dispatcher = new RevitDispatcher(generation, _log) { BusyProbe = busy.Reason };
         _dispatcher.Create();
