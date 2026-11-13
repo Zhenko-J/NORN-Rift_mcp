@@ -9,7 +9,14 @@ using Rift.Core.Json;
 namespace Rift.Scripting.Runs;
 
 /// <summary>One element touched by a run, shown as a sample of the receipt (ADR-020: name sanitised, nothing else).</summary>
-public sealed record ChangeSample(long Id, string Category, string? Name, string Kind);
+public sealed record ChangeSample(long Id, string Category, string? Name, string Kind)
+{
+    /// <summary>AutoCAD (ADR-044): the object's handle in hexadecimal, the way a tool names it back; null in Revit.</summary>
+    public string? Handle { get; init; }
+
+    /// <summary>AutoCAD (ADR-044): the entity's layer; null in Revit and for non-graphical objects.</summary>
+    public string? Layer { get; init; }
+}
 
 /// <summary>Counts of one category in a receipt.</summary>
 public sealed record CategoryChanges(int Added, int Modified, int Deleted);
@@ -34,38 +41,63 @@ public sealed record ChangeReceipt(
 
     public int Total => Added + Modified + Deleted;
 
+    /// <summary>
+    /// AutoCAD (ADR-044): the same counts by layer, beside <see cref="ByCategory"/> (by object class there); null in Revit,
+    /// where the JSON has no <c>by_layer</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, CategoryChanges>? ByLayer { get; init; }
+
     public JsonObject ToJson()
     {
-        var byCategory = new JsonObject();
-        foreach (KeyValuePair<string, CategoryChanges> kv in ByCategory.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        var samples = new JsonArray();
+        foreach (ChangeSample s in Samples.Take(MaxSamples))
         {
-            byCategory[Sanitizer.Sanitize(kv.Key, 120)] = new JsonObject
+            var sample = new JsonObject
+            {
+                ["id"] = s.Id,
+                ["category"] = Sanitizer.Sanitize(s.Category, 120),
+                ["name"] = s.Name is null ? null : Sanitizer.Sanitize(s.Name, 260),
+                ["kind"] = s.Kind,
+            };
+            if (s.Handle is not null)
+            {
+                sample["handle"] = Sanitizer.Sanitize(s.Handle, 32);
+            }
+            if (s.Layer is not null)
+            {
+                sample["layer"] = Sanitizer.Sanitize(s.Layer, 260);
+            }
+            samples.Add(sample);
+        }
+        var json = new JsonObject
+        {
+            ["added"] = Added,
+            ["modified"] = Modified,
+            ["deleted"] = Deleted,
+            ["transactions"] = Transactions,
+            ["by_category"] = Counts(ByCategory),
+            ["samples"] = samples,
+        };
+        if (ByLayer is not null)
+        {
+            json["by_layer"] = Counts(ByLayer);
+        }
+        return json;
+    }
+
+    private static JsonObject Counts(IReadOnlyDictionary<string, CategoryChanges> counts)
+    {
+        var by = new JsonObject();
+        foreach (KeyValuePair<string, CategoryChanges> kv in counts.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            by[Sanitizer.Sanitize(kv.Key, 120)] = new JsonObject
             {
                 ["added"] = kv.Value.Added,
                 ["modified"] = kv.Value.Modified,
                 ["deleted"] = kv.Value.Deleted,
             };
         }
-        var samples = new JsonArray();
-        foreach (ChangeSample s in Samples.Take(MaxSamples))
-        {
-            samples.Add(new JsonObject
-            {
-                ["id"] = s.Id,
-                ["category"] = Sanitizer.Sanitize(s.Category, 120),
-                ["name"] = s.Name is null ? null : Sanitizer.Sanitize(s.Name, 260),
-                ["kind"] = s.Kind,
-            });
-        }
-        return new JsonObject
-        {
-            ["added"] = Added,
-            ["modified"] = Modified,
-            ["deleted"] = Deleted,
-            ["transactions"] = Transactions,
-            ["by_category"] = byCategory,
-            ["samples"] = samples,
-        };
+        return by;
     }
 
     /// <summary>Builds a receipt from raw sets (ids by kind and category), the way the Revit guard collects them.</summary>

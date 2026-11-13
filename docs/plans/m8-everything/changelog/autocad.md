@@ -1,0 +1,43 @@
+- **M8 — guarded writes in AutoCAD** (2026-11-12, ADR-044; fragment `server/src/rift_mcp/m8/autocad.py`): AutoCAD gets the modify path of Revit. A write runs under a new write guard (`AcadWriteGuard`): the drawing locked, one top-level transaction through which the script writes, the receipt read from the objects of the open transactions (added, modified, erased, counted by object class in `by_category` and by layer in `by_layer`, samples with `handle` and `layer`), committed when kept — in AutoCAD's command context, so one undo entry, with one line on the command line naming the change — and aborted for a dry run, a refusal, a failure, a timeout or a cancellation. Dry runs, reads and drawing operations now run in the application context: they no longer leave empty `EXECUTEFUNCTION` undo entries. The AutoCAD prelude reads through the guard's own transaction wrapper (`rift_tx`), so that no wrapper of an ended transaction reaches AutoCAD's finalizer. The AutoCAD script policy also refuses external-reference calls, open-close transactions and `WblockCloneObjects` (lint E070–E074 say so before sending). Fifteen typed tools: reads `acad_get_entities`, `acad_find_text`, `acad_list_styles` (text and dimension styles, linetypes, page setups), `acad_get_selection`, `acad_get_extents`; writes `acad_edit_layers`, `acad_create_entities` (line, polyline, circle, arc, text, mtext, hatch, dimension), `acad_transform_entities` (move, copy, rotate, scale, mirror), `acad_set_entity_properties`, `acad_insert_block`, `acad_set_block_attributes` (title blocks), `acad_edit_layouts` (create, rename, viewport), `acad_replace_text`, and the deleting `acad_erase_entities` and `acad_purge` (Heimdall asks). Five operations outside undo: `acad_edit_xrefs` (Heimdall asks), `acad_open_drawing`, `acad_save_drawing`, `acad_close_drawing` (Heimdall asks), `acad_export_pdf` (PDF or DWF per layout, page setups untouched). History (`history.list|record`) is served by AutoCAD too. Not yet exercised in AutoCAD (`docs/plans/m8-everything/recette/autocad.md`).
+
+<!--
+## Pour l'intégrateur
+
+### Décisions prises seules (domaine autocad)
+- Audit exclu : l'API .NET d'AutoCAD n'a pas d'audit de dessin (seulement `DBObject.Audit(AuditInfo)`, sans moyen de créer l'`AuditInfo`) ; la commande AUDIT exigerait `SendStringToExecute`, refusé. `acad_capture_view` exclu : aucun mécanisme d'image AutoCAD partagé ; à proposer quand `see` aura un rendu réutilisable.
+- Les opérations AutoCAD ont leurs propres préfixes (`acaddoc.`, `acadxref.`, `acadplot.`) plutôt que `document.` : tant que `operations.make_tool` ignore `hosts`, un appel `acad_save_drawing` irait à Revit ; avec `document.save` il aurait enregistré le modèle Revit actif. Avec ces noms Revit refuse.
+- L'entrée d'annulation reste nommée `EXECUTEFUNCTION` par AutoCAD (ADR-039, mesure) : le titre est dans le reçu, l'historique, le journal et une ligne de la ligne de commande.
+- Les dessins non actifs sont seulement surveillés pendant une écriture (comme la lecture) : une écriture validée ailleurs condamne la course mais reste (pas de transaction pour l'annuler) ; les scripts n'ont pas accès aux autres dessins (`DocumentManager` refusé).
+
+### Fichiers partagés touchés par cette branche, et pourquoi
+- `addin/src/Rift.Scripting/Runs/ChangeReceipt.cs` : ajouts seulement — `ChangeSample.Handle`/`Layer` et `ChangeReceipt.ByLayer` (init), émis seulement s'ils ne sont pas nuls : le JSON Revit est inchangé.
+- `addin/src/Rift.Scripting/HostProfile.cs` (partie AutoCAD) : `AcadOutsideUndoMembers` (xrefs, open-close transaction, `WblockCloneObjects`), `OpenCloseTransaction` refusé en C#.
+- `addin/src/Rift.AutoCAD/AcadHost.cs` : `run` et `tool` enveloppés par `AcadContextGate` (contexte de commande seulement pour une écriture qui n'est pas un essai à blanc).
+- `addin/src/Rift.AutoCAD/Ops/AcadRunHost.cs`, `Guard/AcadReadGuard.cs` : garde d'écriture, `rift_tx`.
+- `addin/src/Rift.Scripting/Tools/AutoCad/_common.py` : prélude AutoCAD (`tx()` par `rift_tx`, aides d'écriture) — propre à ce domaine.
+- `addin/tests/Rift.Tests/AcadToolTests.cs` : la liste figée des six lectures de M6 devient « contient » ; les lectures restent contrôlées comme avant, les écritures par de nouveaux contrôles.
+
+### À faire dans les fichiers partagés (non fait ici)
+1. `server/src/rift_mcp/tools/operations.py`, `make_tool` : passer les hôtes de l'outil, sinon les opérations `acad_*` vont à Revit (refusées là, grâce aux préfixes propres) :
+   `async def run(**kwargs): return await guarded(kwargs.get("pid"), lambda c: call_op(c, tool, kwargs), get(tool).hosts)` (avec `from ..registry import get` dans la fonction).
+2. `server/src/rift_mcp/registry.py`, `MULTI_HOST` += `run_modify`, `record_change`, `get_change_records`, `cancel_job` ; `server.py` : passer `rm.hosts`, `rc.hosts`, `gr.hosts`, `cj.hosts` à `guarded(...)` pour ces quatre outils. L'add-in AutoCAD sert déjà `run` en mode modify, `history.*` et `job`. Ajuster `test_registry.py::test_autocad_tools` (`run_modify` devient multi-hôte). L'outil `batch` reste Revit seulement (le `TypedToolOp` AutoCAD le sert, le serveur ne l'envoie pas).
+3. ADR-044 à ajouter à `docs/DECISIONS.md` :
+
+## ADR-044 — Guarded writes inside AutoCAD
+
+Status: proposed 2026-11-12 (M8, domain autocad). Completes ADR-039 §3.
+
+**Decision.**
+1. **Write guard.** A modify run in AutoCAD (`run_modify`, the typed `acad_*` writes) locks the target drawing and opens one top-level transaction on it; scripts and typed tools write through it (the prelude's `tx()` returns the guard's owning wrapper, `rift_tx`). Other open drawings are watched only. Disarming stops watching, aborts what the script left open above the guard, then commits the guard's transaction when the run is kept or aborts it otherwise, always through the owning wrapper. A change seen by the target's object events while the guard's transaction is open was committed outside it and condemns the run (`outside_transaction`).
+2. **Receipt.** Read from `TransactionManager.GetAllObjects` before the decision: new (not erased), modified, erased; counted by DXF class (`by_category`) and by layer (`by_layer`), up to 20 samples with `handle` and `layer`.
+3. **Contexts.** A job enters AutoCAD's command context only when it may write and is not an explicit dry run: a kept change is one undo entry (`EXECUTEFUNCTION`, ADR-039), a dry run, a read, plotting, opening, saving, closing and external-reference operations leave no undo entry. A kept change prints one line on the command line with its title and counts.
+4. **Outside undo.** External references (attach, overlay, detach, reload, unload, repath) are an operation with the user's agreement in Heimdall; saving is kept at once; closing (the active drawing included) asks in Heimdall; plotting writes files into a folder the user chose, with background plotting off for its duration and the layouts' page setups untouched (only the plotter is replaced, on a copy). Their add-in names are AutoCAD's own (`acaddoc.*`, `acadxref.*`, `acadplot.*`).
+5. **Script policy.** In Heimdall the AutoCAD profile also refuses the xref calls, open-close transactions and `WblockCloneObjects`; lint E070–E074 name them before sending (lifted in Loki, like the policy).
+6. **Excluded.** Drawing audit (no API without sending the AUDIT command) and an image of a view (no shared rendering yet).
+
+**Consequences.** AutoCAD changes carry the same promise as Revit's: named, dry run by default, one undo entry, receipt, history, refused without a working mode, agreement before deleting or closing. The guard is weaker than Revit's in two places, to be stated in SECURITY.md: other drawings are only watched (a write there is reported, not undone), and saving or sending commands is refused by name, not vetoed. To be accepted in AutoCAD 2026: `docs/plans/m8-everything/recette/autocad.md`.
+
+3b. `tools/run_query.py::expected_document` lit `plan.dwg` comme un chemin ; dans AutoCAD le titre d'un dessin est son nom de fichier, donc `RunQueryOp.CheckExpectedDocument` répond `DOCUMENT_MISMATCH` pour `expected_document: "plan.dwg"` (il faut le chemin complet, que `get_context` donne). Les opérations `acaddoc.*` de cette branche acceptent les deux ; pour le reste, soit dire « passez le chemin complet » dans INSTRUCTIONS, soit traiter un « chemin » non absolu comme un titre dans `CheckExpectedDocument`.
+4. `server.py` INSTRUCTIONS, phrase proposée : « In AutoCAD, changes go through the acad_ tools (or run_modify): dry run first, one undo entry when kept, receipts by class and layer; objects are named by handle, points are in drawing units. »
+5. `SECURITY.md` : les deux limites de la conséquence d'ADR-044.
+-->

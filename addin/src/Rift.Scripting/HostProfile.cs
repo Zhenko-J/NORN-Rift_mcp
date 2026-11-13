@@ -113,6 +113,18 @@ public sealed partial class HostProfile
     };
 
     /// <summary>
+    /// ADR-044: what the transaction of an AutoCAD run cannot take back. External references are attached, detached,
+    /// reloaded, unloaded and bound outside it (the <c>acad_edit_xrefs</c> operation does it, on the user's agreement in
+    /// Heimdall); an object opened through an open-close transaction is written when that transaction ends, whatever the
+    /// guard decides; <c>WblockCloneObjects</c> writes into another database.
+    /// </summary>
+    public static readonly IReadOnlySet<string> AcadOutsideUndoMembers = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "AttachXref", "OverlayXref", "DetachXref", "ReloadXrefs", "UnloadXrefs", "BindXrefs", "XBindXrefs", "ResolveXrefs",
+        "StartOpenCloseTransaction", "OpenCloseTransaction", "WblockCloneObjects",
+    };
+
+    /// <summary>
     /// The event names of the AutoCAD 2026 API known at build time (<c>Application</c>, <c>DocumentCollection</c>,
     /// <c>Document</c>, <c>Database</c>, <c>Editor</c>); the add-in adds the ones it finds by reflection on those types
     /// (<see cref="WithEvents"/>). The per-object events of <c>DBObject</c> (<c>Modified</c>, <c>Erased</c>…) are left out:
@@ -133,8 +145,8 @@ public sealed partial class HostProfile
     /// <summary>AutoCAD 2026 (ADR-038, ADR-039).</summary>
     public static HostProfile AutoCad { get; } = new(
         "autocad", "AutoCAD", "Autodesk.AutoCAD",
-        new HashSet<string>(AcadCommandMembers.Concat(AcadDocumentMembers).Concat(AcadPlotMembers).Concat(AcadDialogMembers).Concat(AcadOtherMembers),
-            StringComparer.Ordinal),
+        new HashSet<string>(AcadCommandMembers.Concat(AcadDocumentMembers).Concat(AcadPlotMembers).Concat(AcadDialogMembers).Concat(AcadOtherMembers)
+            .Concat(AcadOutsideUndoMembers), StringComparer.Ordinal),
         AcadEvents,
         new HashSet<string>(CSharpPolicy.AllowedNamespaces.Where(n => !n.StartsWith("Autodesk.", StringComparison.Ordinal)), StringComparer.Ordinal)
         {
@@ -151,6 +163,8 @@ public sealed partial class HostProfile
             "Autodesk.AutoCAD.ApplicationServices.DocumentCollectionExtension",
             "Autodesk.AutoCAD.ApplicationServices.DocumentExtension",
             "Autodesk.AutoCAD.Runtime.Overrule",
+            // ADR-044: written when it ends, outside the run's transaction.
+            "Autodesk.AutoCAD.DatabaseServices.OpenCloseTransaction",
         },
         new[] { "Autodesk.AutoCAD.DatabaseServices.Transaction", "Autodesk.AutoCAD.DatabaseServices.OpenCloseTransaction" },
         AcadCall(), new Dictionary<string, string>(StringComparer.Ordinal)
@@ -226,6 +240,12 @@ public sealed partial class HostProfile
         if (name == "SetSystemVariable")
         {
             return "system variables are not rolled back with the run: scripts may not set them";
+        }
+        if (AcadOutsideUndoMembers.Contains(name))
+        {
+            return name.Contains("Xref", StringComparison.Ordinal)
+                ? "external references change outside the run's transaction: use acad_edit_xrefs"
+                : "this writes outside the run's transaction, which could not take it back: open objects through the run's transaction";
         }
         if (AcadOtherMembers.Contains(name))
         {

@@ -34,7 +34,8 @@ public sealed class AcadToolTests : IDisposable
     [Fact]
     public void AutoCad_catalogue_holds_the_acad_tools_and_Revit_none_of_them()
     {
-        Assert.Equal(s_tranche3, s_acad.Names);
+        // M8 (ADR-044) adds AutoCAD writes and reads: the six reads of M6 are still there.
+        Assert.Subset(new HashSet<string>(s_acad.Names), new HashSet<string>(s_tranche3));
         Assert.All(s_acad.Names, n => Assert.StartsWith("acad_", n, StringComparison.Ordinal));
         Assert.DoesNotContain(TypedToolCatalog.Default.Names, n => n.StartsWith("acad_", StringComparison.Ordinal));
         Assert.DoesNotContain(s_acad.Names, n => TypedToolCatalog.Default.Find(n) is not null);
@@ -43,7 +44,7 @@ public sealed class AcadToolTests : IDisposable
         Assert.Equal(TypedToolCatalog.Default.Prelude, TypedToolCatalog.PreludeLines);
     }
 
-    public static IEnumerable<object[]> Tools() => s_acad.All.Select(t => new object[] { t.Name });
+    public static IEnumerable<object[]> Tools() => s_acad.All.Where(t => !t.Writes).Select(t => new object[] { t.Name });
 
     [Theory]
     [MemberData(nameof(Tools))]
@@ -58,7 +59,7 @@ public sealed class AcadToolTests : IDisposable
         }
         string body = tool.Source.Split("# ---- tool body", 2)[1];
         Assert.Contains("result =", body, StringComparison.Ordinal);
-        Assert.False(tool.Writes, name + " is a read in tranche 3");
+        Assert.False(tool.Writes, name + " is a read");
         // A read never opens its own transaction, never commits, never opens anything for write, never touches the drawing's life cycle.
         Assert.DoesNotContain("StartTransaction", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Commit", body, StringComparison.Ordinal);

@@ -113,11 +113,13 @@ public sealed class AcadHost : IDisposable
                 new JobOp(jobs),
                 new AcadContextOp(_version, () => _config, EngineState),
                 new CompileOp(engine, csharpEngine),
-                runQuery,
-                new ToolOp(builtIn.Concat(discovered).Append(
+                // ADR-044: a run or a tool enters AutoCAD's command context (one undo entry) only when it may write and is
+                // not a dry run; dry runs, reads and drawing operations stay in the application context.
+                new AcadContextGate(runQuery),
+                new AcadContextGate(new ToolOp(builtIn.Concat(discovered).Append(
                     // ADR-038: AutoCAD's own typed tools (acad_*), run through the query and modify paths of run_query.
                     new Rift.Scripting.Tools.TypedToolOp(
-                        Rift.Scripting.Tools.TypedToolCatalog.Load(typeof(Rift.Scripting.Tools.TypedToolCatalog).Assembly, _profile), runQuery))),
+                        Rift.Scripting.Tools.TypedToolCatalog.Load(typeof(Rift.Scripting.Tools.TypedToolCatalog).Assembly, _profile), runQuery)))),
             },
             jobs, _dispatcher, () => new TargetInfo(pid, _secrets.Generation, null), _log,
             startTimeout: TimeSpan.FromSeconds(_config.StartTimeoutS), lease: _lease,

@@ -31,6 +31,8 @@ internal sealed class AcadRunHost : IRunHost
 {
     private readonly Document _doc;
     private readonly FileLog _log;
+    private readonly Dictionary<string, object?> _extras;
+    private IAcadGuard? _guard;
 
     public AcadRunHost(Document doc, Func<RiftConfig> config, FileLog log)
     {
@@ -44,7 +46,7 @@ internal sealed class AcadRunHost : IRunHost
             DocumentClassifier.Name(DocumentClassifier.Classify(path, settings)), null, settings.CoexistWithOtherAgents);
         Func<string, ObjectId> byHandle = hex =>
             db.GetObjectId(false, new Handle(long.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture)), 0);
-        Extras = new Dictionary<string, object?>
+        _extras = new Dictionary<string, object?>
         {
             ["doc"] = doc,
             ["db"] = db,
@@ -62,11 +64,34 @@ internal sealed class AcadRunHost : IRunHost
 
     public RunTarget Target { get; }
 
-    public IReadOnlyDictionary<string, object?> Extras { get; }
+    /// <summary>
+    /// The script variables, read once the guard is armed (RunQueryOp builds the context after <c>Arm</c>): ADR-044 adds
+    /// <c>rift_tx</c>, the owning wrapper of the guard's transaction, which the AutoCAD prelude's <c>tx()</c> returns instead
+    /// of asking <c>TopTransaction</c> for a new wrapper on every call (wrappers of an ended transaction must never reach
+    /// AutoCAD's finalizer, ADR-039 evidence).
+    /// </summary>
+    public IReadOnlyDictionary<string, object?> Extras =>
+        new Dictionary<string, object?>(_extras, StringComparer.Ordinal) { ["rift_tx"] = _guard?.Transaction };
 
     public ForeignConverter? Converter => AcadJson.TryConvert;
 
-    public IRunGuard CreateGuard() => new AcadReadGuard(_doc, _log);
+    public IRunGuard CreateGuard()
+    {
+        var guard = new AcadReadGuard(_doc, _log);
+        _guard = guard;
+        return guard;
+    }
+
+    /// <summary>ADR-044: the write guard of <c>mode: modify</c> (run_modify and the typed acad_ writes) on the active drawing.</summary>
+    public IWriteGuard CreateWriteGuard()
+    {
+        var guard = new AcadWriteGuard(_doc, _log);
+        _guard = guard;
+        return guard;
+    }
+
+    /// <summary>AutoCAD has no document a run may own (ADR-041 is Revit's): the permits are not used.</summary>
+    public IWriteGuard CreateWriteGuard(WritePermits permits, bool dryRun) => CreateWriteGuard();
 
     /// <summary>The active drawing, or <c>NO_DOCUMENT</c> before anything runs.</summary>
     public static IRunHost Current(Func<RiftConfig> config, FileLog log) =>
