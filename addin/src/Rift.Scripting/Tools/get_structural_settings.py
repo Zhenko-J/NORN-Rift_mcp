@@ -4,13 +4,6 @@
 from Autodesk.Revit.DB.Structure import LoadNature, LoadCase, LoadUsage, LoadCombination, BoundaryConditions
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 natures = sorted([{"id": iid(n.Id), "name": name_of(n)} for n in collect(LoadNature)], key=lambda r: r["id"])
 cases = []
 for c in collect(LoadCase):

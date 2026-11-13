@@ -8,30 +8,9 @@ DOMAINS = {"DomainHvac": "mechanical", "DomainPiping": "piping", "DomainElectric
 COUNTS = {"elbow": 2, "union": 2, "transition": 2, "tee": 3, "cross": 4}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
-def connectors_of(el):
-    cm = safe(lambda: el.ConnectorManager)
-    if cm is None:
-        mm = safe(lambda: el.MEPModel)
-        cm = safe(lambda: mm.ConnectorManager) if mm is not None else None
-    if cm is None:
-        return []
-    return [c for c in cm.Connectors]
-
-
 def domain_of(c):
     d = safe(lambda: str(c.Domain))
     return DOMAINS.get(d, d)
-
-
-def is_open_end(c):
-    return safe(lambda: c.ConnectorType) == ConnectorType.End and not safe(lambda: c.IsConnected, True)
 
 
 def curve_of(el):

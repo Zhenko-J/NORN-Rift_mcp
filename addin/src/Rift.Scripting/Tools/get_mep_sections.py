@@ -7,13 +7,6 @@ from Autodesk.Revit.DB.Mechanical import MechanicalSystem
 from Autodesk.Revit.DB.Plumbing import PipingSystem
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def si(v, unit, digits=2):
     if v is None:
         return None

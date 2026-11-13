@@ -12,27 +12,6 @@ KINDS = {"duct": (DuctType, MechanicalSystemType, "DomainHvac"), "pipe": (PipeTy
 TOLERANCE_MM = 1.0
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
-def connectors_of(el):
-    cm = safe(lambda: el.ConnectorManager)
-    if cm is None:
-        mm = safe(lambda: el.MEPModel)
-        cm = safe(lambda: mm.ConnectorManager) if mm is not None else None
-    if cm is None:
-        return []
-    return [c for c in cm.Connectors]
-
-
-def is_open_end(c):
-    return safe(lambda: c.ConnectorType) == ConnectorType.End and not safe(lambda: c.IsConnected, True)
-
-
 def index_of(c):
     owner = safe(lambda: c.Owner)
     for i, x in enumerate(connectors_of(owner) if owner is not None else []):

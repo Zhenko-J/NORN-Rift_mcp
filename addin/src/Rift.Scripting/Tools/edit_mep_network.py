@@ -9,21 +9,6 @@ from Autodesk.Revit.DB.Plumbing import Pipe, PlumbingUtils
 OPERATIONS = ("connect_terminal", "break", "tap", "cap", "placeholder_elbow", "placeholder_tee")
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
-def connectors_of(el):
-    cm = safe(lambda: el.ConnectorManager)
-    if cm is None:
-        mm = safe(lambda: el.MEPModel)
-        cm = safe(lambda: mm.ConnectorManager) if mm is not None else None
-    return [c for c in cm.Connectors] if cm is not None else []
-
-
 def open_ends(el):
     return sum(1 for c in connectors_of(el) if safe(lambda: c.ConnectorType) == ConnectorType.End
                and not safe(lambda: c.IsConnected, True))

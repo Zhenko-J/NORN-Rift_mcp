@@ -8,13 +8,6 @@ from Autodesk.Revit.DB.Plumbing import PipingSystemType
 LEVELS = {"all": "All", "flow": "Flow", "volume": "Volume", "performance": "Performance", "none": "None"}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def state(t):
     m = safe(lambda: doc.GetElement(t.MaterialId))
     return {"id": iid(t.Id), "name": name_of(t), "classification": safe(lambda: str(t.SystemClassification)),

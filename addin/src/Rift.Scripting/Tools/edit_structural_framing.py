@@ -14,13 +14,6 @@ USAGES = {"girder": "Girder", "joist": "Joist", "purlin": "Purlin", "horizontal_
 RELEASES = {"fixed": "Fixed", "pinned": "Pinned", "bending_moment": "BendingMoment"}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def is_cat(el, bic):
     return el.Category is not None and iid(el.Category.Id) == iid(ElementId(bic))
 

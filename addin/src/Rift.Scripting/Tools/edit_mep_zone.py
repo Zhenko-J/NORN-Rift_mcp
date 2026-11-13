@@ -8,13 +8,6 @@ from Autodesk.Revit.DB.Mechanical import Space, SpaceSet, Zone
 new_zone = getattr(doc.Create, "NewZone", None)
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def state(z):
     spaces = sorted(iid(s.Id) for s in (safe(lambda: list(z.Spaces), []) or []))
     lv = safe(lambda: doc.GetElement(z.LevelId))

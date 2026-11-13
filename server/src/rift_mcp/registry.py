@@ -1914,9 +1914,21 @@ FIXED_READ_OPS = FIXED_READ_OPS | frozenset(
 OVERWRITING_WRITES = OVERWRITING_WRITES | frozenset(n for f in FRAGMENTS for n in f.overwriting)
 
 #: ADR-038: tools served by both hosts. Grows slice by slice in M6 as each tool is made to work in
-#: AutoCAD; every other tool is Revit's, except the ``acad_*`` tools, which are AutoCAD's.
+#: AutoCAD; every other tool is Revit's, except the ``acad_*`` tools, which are AutoCAD's. M8
+#: (ADR-044): the modify path, the history and the job table are served by AutoCAD too.
 MULTI_HOST: frozenset[str] = frozenset(
-    {"get_context", "list_targets", "switch_target", "choose_mode", "run_query"}
+    {
+        "get_context",
+        "list_targets",
+        "switch_target",
+        "choose_mode",
+        "run_query",
+        "run_modify",
+        "record_change",
+        "get_change_records",
+        "cancel_job",
+        "list_jobs",
+    }
 )
 
 TOOLS = tuple(

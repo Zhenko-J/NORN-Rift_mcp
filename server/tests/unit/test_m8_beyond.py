@@ -138,9 +138,8 @@ def test_prompts_format_and_name_only_tools_that_exist() -> None:
         for word in set(_TOOL_NAME.findall(text)) - words:
             if word in names or word in _CONDITIONAL:
                 continue
-            assert not word.startswith(
-                ("create_", "list_", "get_", "export_", "set_", "find_")
-            ), f"{p.spec.name} names {word}, which is not a tool"
+            tool_like = ("create_", "list_", "get_", "export_", "set_", "find_")
+            assert not word.startswith(tool_like), f"{p.spec.name} names {word}, not a tool"
 
 
 # -- snapshots ---------------------------------------------------------------------------------
@@ -596,7 +595,7 @@ async def test_heimdall_dry_runs_every_file_then_asks_once_then_keeps_and_saves(
         c["args"] for c in addin.calls if c["op"] == "tool" and c["args"]["name"] == "document.save"
     ]
     assert [s["inputs"] for s in saves] == [{"document": f} for f in files]
-    assert not [t for t in client.modes._tokens if t.startswith("run-")]
+    assert not [t for t in client.modes.pending_approvals() if t.startswith("run-")]
 
 
 async def test_heimdall_asks_once_even_for_a_tool_that_deletes(tmp_path: Path) -> None:

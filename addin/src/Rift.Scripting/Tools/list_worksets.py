@@ -7,11 +7,6 @@ if kind not in ("user", "all"):
 include_counts = bool(arg("include_counts", False))
 
 
-def ws_int(wid):
-    # A WorksetId is not an ElementId: its integer accessor is still IntegerValue in Revit 2026.
-    return int(getattr(wid, "IntegerValue"))
-
-
 rows = []
 active = None
 if doc.IsWorkshared:

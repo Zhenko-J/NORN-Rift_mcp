@@ -5,13 +5,6 @@ from Autodesk.Revit.DB.Electrical import (ElectricalSetting, DistributionSysType
                                           ElectricalLoadClassification, ElectricalDemandFactorDefinition)
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def volts(v):
     return safe(lambda: round(UnitUtils.ConvertFromInternalUnits(v, UnitTypeId.Volts), 1))
 

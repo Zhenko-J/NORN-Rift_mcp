@@ -14,23 +14,6 @@ TERMINALS = ["OST_DuctTerminal", "OST_PlumbingFixtures", "OST_Sprinklers", "OST_
              "OST_CommunicationDevices", "OST_NurseCallDevices", "OST_SecurityDevices", "OST_TelephoneDevices"]
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
-def connectors_of(el):
-    cm = safe(lambda: el.ConnectorManager)
-    if cm is None:
-        mm = safe(lambda: el.MEPModel)
-        cm = safe(lambda: mm.ConnectorManager) if mm is not None else None
-    if cm is None:
-        return []
-    return [c for c in cm.Connectors]
-
-
 def members_of(s):
     """Member elements of a system (ElectricalSystem.Elements for circuits; MEPSystem.Elements otherwise)."""
     es = safe(lambda: s.Elements)

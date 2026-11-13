@@ -5,18 +5,6 @@
 CAP = 200
 
 
-def elements_of(values):
-    if not values:
-        raise ValueError("element_ids is required")
-    out, seen = [], set()
-    for v in values:
-        el = element(v)
-        if iid(el.Id) not in seen:
-            seen.add(iid(el.Id))
-            out.append(el)
-    return out
-
-
 def snapshot(el):
     d = {"id": iid(el.Id), "type_id": iid(el.GetTypeId()) if el.GetTypeId() is not None else None}
     t = doc.GetElement(el.GetTypeId()) if el.GetTypeId() is not None and iid(el.GetTypeId()) > 0 else None

@@ -12,11 +12,6 @@ if not doc.IsWorkshared:
     raise ValueError("the document is not workshared: enable_worksharing first (the user agrees, it cannot be undone)")
 
 
-def ws_int(wid):
-    # A WorksetId is not an ElementId: its integer accessor is still IntegerValue in Revit 2026.
-    return int(getattr(wid, "IntegerValue"))
-
-
 user = list(FilteredWorksetCollector(doc).OfKind(WorksetKind.UserWorkset))
 
 

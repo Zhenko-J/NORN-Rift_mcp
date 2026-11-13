@@ -7,13 +7,6 @@ KINDS = {"power": "PowerCircuit", "data": "Data", "telephone": "Telephone", "sec
          "fire_alarm": "FireAlarm", "nurse_call": "NurseCall", "controls": "Controls", "communication": "Communication"}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def conv(v, unit, digits=1):
     if v is None:
         return None

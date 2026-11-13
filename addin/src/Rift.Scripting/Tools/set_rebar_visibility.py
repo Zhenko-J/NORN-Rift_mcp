@@ -7,13 +7,6 @@ from Autodesk.Revit.DB.Structure import Rebar, RebarPresentationMode
 MODES = {"all": "All", "first_last": "FirstLast", "middle": "Middle"}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 v = require_document_view(arg("view"))
 unobscured = arg("unobscured")
 presentation = arg("presentation")

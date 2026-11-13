@@ -449,7 +449,71 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     ],
 }
 
+
+# Integration (phase 2): minimal arguments for ``rift-mcp selftest --tools`` (dry runs on a SANDBOX
+# copy; ``$<name>`` is found by the probe of ``selftest_tools.py``). Tools left out need what the
+# probe cannot supply without guessing at the model's content (listed in 00-status.md).
+_STX, _STY = 400_000.0, 400_000.0
+_ST_SQUARE = [[_STX, _STY], [_STX + 3000, _STY], [_STX + 3000, _STY + 3000], [_STX, _STY + 3000]]
+_ST_NAME = "RIFT selftest {stamp}"
+_ST_DEPENDS = ("SCRIPT_ERROR", "BAD_REQUEST")
+
+_SELFTEST_ARGS: dict[str, dict[str, Any]] = {
+    "reshape_elements": {"operation": "offset", "element_ids": ["$wall"], "distance_mm": 1000.0},
+    "align_elements": {
+        "element_ids": ["$wall2"],
+        "reference": "$wall",
+        # The model's first two walls may not be parallel: then the tool says so.
+        "_expect": _ST_DEPENDS,
+    },
+    "array_elements": {
+        "element_ids": ["$wall"],
+        "kind": "linear",
+        "count": 2,
+        "by_mm": [0.0, 5000.0, 0.0],
+    },
+    "match_element_properties": {"source": "$wall", "element_ids": ["$wall2"]},
+    "copy_elements_between": {"element_ids": ["$wall"], "to_levels": ["$level2"]},
+    "create_spot_dimension": {
+        "_skip": "needs a point on an element's face: it depends on the model's geometry"
+    },
+    "create_revision_cloud": {
+        "view": "$plan",
+        "revision": "$revision",
+        "boundary_mm": _ST_SQUARE,
+        # The model's first revision may be issued: then the tool refuses it.
+        "_expect": _ST_DEPENDS,
+    },
+    "place_line_based_detail": {
+        "view": "$plan",
+        "type": "$line_detail_type",
+        "segments_mm": [[[_STX, _STY], [_STX + 1000, _STY]]],
+    },
+    "edit_text_notes": {"text_ids": ["$text_note"], "align": "left"},
+    "edit_dimensions": {"dimension_ids": ["$dimension"], "suffix": "RIFT"},
+    "edit_tags": {"tag_ids": ["$tag"], "move_by_mm": [100.0, 0.0, 0.0]},
+    "set_datum_extents": {"datum_ids": ["$grid"], "view": "$plan", "bubbles": "both"},
+    "create_keynote_legend": {"name": _ST_NAME},
+    "set_plan_view_range": {"views": ["$plan"], "cut": {"offset_mm": 1200.0}},
+    "set_3d_view": {"view": "$view3d", "orientation": "iso_sw"},
+    "duplicate_views": {"views": ["$plan"], "name_pattern": _ST_NAME + " {n}"},
+    "set_view_crop_shape": {"view": "$plan", "reset_shape": True},
+    "edit_color_fill": {
+        "operation": "set_scheme",
+        "views": ["$plan"],
+        "category": "Rooms",
+        "scheme": "none",
+    },
+    "set_temporary_view_mode": {
+        "_skip": "changes the temporary mode of the user's view, not the model; not played"
+    },
+    "set_viewport_properties": {"sheet": "$sheet", "label_line_length_mm": 50.0},
+    "set_sheet_titleblock": {"sheets": ["$sheet"], "titleblock_type": "$titleblock_type"},
+}
+
+
 FRAGMENT = Fragment(
+    selftest_args=_SELFTEST_ARGS,
     domain="editing_annotation_views",
     title="editing, annotation and view gestures: trim, split, align, array, spots, clouds, "
     "datum extents, view range, 3D camera and section box, crop shapes, colour fills",

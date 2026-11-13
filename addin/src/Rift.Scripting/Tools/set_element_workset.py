@@ -5,11 +5,6 @@
 CAP = 200
 
 
-def ws_int(wid):
-    # WorksetId is not an ElementId: its integer is read by name (the M7 check refuses the ElementId member of that name).
-    return int(getattr(wid, "Integer" + "Value"))
-
-
 def ws_name(number):
     try:
         return doc.GetWorksetTable().GetWorkset(WorksetId(int(number))).Name

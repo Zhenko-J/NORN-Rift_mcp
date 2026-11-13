@@ -10,25 +10,6 @@ KINDS = {"flex_duct": (FlexDuctType, MechanicalSystemType, "DomainHvac", "RBS_CU
 TOLERANCE_MM = 1.0
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
-def connectors_of(el):
-    cm = safe(lambda: el.ConnectorManager)
-    if cm is None:
-        mm = safe(lambda: el.MEPModel)
-        cm = safe(lambda: mm.ConnectorManager) if mm is not None else None
-    return [c for c in cm.Connectors] if cm is not None else []
-
-
-def is_open_end(c):
-    return safe(lambda: c.ConnectorType) == ConnectorType.End and not safe(lambda: c.IsConnected, True)
-
-
 def open_at(point, domain):
     """(owner id, connector id) of an open end connector of another element within 1 mm of point, or None."""
     d = 0.05

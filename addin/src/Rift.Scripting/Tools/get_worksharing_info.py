@@ -8,11 +8,6 @@ if not isinstance(refs, list):
     raise ValueError("elements is a list of element ids")
 
 
-def ws_int(wid):
-    # A WorksetId is not an ElementId: its integer accessor is still IntegerValue in Revit 2026.
-    return int(getattr(wid, "IntegerValue"))
-
-
 info = {"title": doc.Title, "workshared": bool(doc.IsWorkshared), "detached": bool(doc.IsDetached),
         "family_document": bool(doc.IsFamilyDocument)}
 rows = []

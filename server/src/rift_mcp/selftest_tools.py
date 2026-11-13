@@ -234,6 +234,9 @@ def plan_of(kind):
 def other_basic(t):
     return t.Kind == WallKind.Basic and wall_type is not None and t.Id != wall_type.Id
 
+def curve_detail(s):
+    return s.Family.FamilyPlacementType == FamilyPlacementType.CurveBasedDetail
+
 plan = plan_of(ViewType.FloorPlan)
 area_plan = plan_of(ViewType.AreaPlan)
 schedule = nth(of_class(ViewSchedule), 0, usable_schedule)
@@ -300,6 +303,26 @@ result = {
     "duct2": iid(nth(instances(BuiltInCategory.OST_DuctCurves), 1)),
     "panel": iid(nth(instances(BuiltInCategory.OST_ElectricalEquipment))),
     "load": iid(load),
+    "grid": iid(nth(of_class(Grid))),
+    "text_note": iid(nth(of_class(TextNote))),
+    "text_type": iid(nth(of_class(TextNoteType))),
+    "dimension": iid(nth(of_class(Dimension))),
+    "tag": iid(nth(of_class(IndependentTag))),
+    "view3d": iid(nth(of_class(View3D), 0, lambda v: not v.IsTemplate)),
+    "titleblock_type": iid(nth(types(BuiltInCategory.OST_TitleBlocks))),
+    "line_detail_type": iid(nth(of_class(FamilySymbol), 0, curve_detail)),
+    "pipe": iid(nth(instances(BuiltInCategory.OST_PipeCurves))),
+    "duct_type": iid(nth(types(BuiltInCategory.OST_DuctCurves))),
+    "duct_placeholder": iid(nth(instances(BuiltInCategory.OST_PlaceHolderDucts))),
+    "duct_system": iid(nth(instances(BuiltInCategory.OST_DuctSystem))),
+    "duct_system_type": iid(nth(types(BuiltInCategory.OST_DuctSystem))),
+    "air_terminal": iid(nth(instances(BuiltInCategory.OST_DuctTerminal))),
+    "electrical_fixture": iid(nth(instances(BuiltInCategory.OST_ElectricalFixtures))),
+    "circuit": iid(nth(instances(BuiltInCategory.OST_ElectricalCircuit))),
+    "beam": iid(nth(instances(BuiltInCategory.OST_StructuralFraming))),
+    "truss_type": iid(nth(types(BuiltInCategory.OST_Truss))),
+    "rebar": iid(nth(instances(BuiltInCategory.OST_Rebar))),
+    "analytical_member": iid(nth(instances(BuiltInCategory.OST_AnalyticalMember))),
 }
 """
 

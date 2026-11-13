@@ -192,12 +192,15 @@ async def test_worksharing_operation_sends_its_options() -> None:
     }
 
 
-async def test_reading_a_file_header_names_no_document() -> None:
+async def test_reading_a_file_header_names_no_document(tmp_path: Path) -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)
     addin.answer("tool", {"status": "ok", "result": {"saved_in": "2024"}})
+    # Integration: the server checks the path first (it must exist).
+    model = tmp_path / "a.rvt"
+    model.write_bytes(b"")
     out = await operations.call_op(
-        _client(addin), "get_file_info", {"path": "C:\\models\\a.rvt", "worksets": True}
+        _client(addin), "get_file_info", {"path": str(model), "worksets": True}
     )
     assert out["result"] == {"saved_in": "2024"}
     assert addin.calls[1]["args"]["name"] == "docfile.info"

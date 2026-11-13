@@ -28,7 +28,7 @@ from .run_query import (
     expected_document,
     readable,
 )
-from .typed import check_read_path
+from .typed import _absolute, check_read_path
 
 REQUIRED = inspect.Parameter.empty
 Refs = list[int | str]
@@ -257,6 +257,63 @@ DOCUMENT_OPTIONAL = frozenset(
 )
 
 
+_MODELS = (".rvt", ".rte", ".rfa")
+
+#: M8 integration: file paths of add-in operations checked by the server before anything is sent
+#: (the add-in checks them again): add-in operation → (input key, "read" or "write", extensions).
+#: A read must name an existing file; a write an absolute path whose folder exists, outside
+#: RIFT's own data folder.
+OP_PATHS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
+    "docfile.new": (("template", "read", (".rte",)), ("save_to", "write", (".rvt", ".rte"))),
+    "docfile.saveas": (("path", "write", _MODELS),),
+    "docfile.open": (("path", "read", _MODELS),),
+    "docfile.info": (("path", "read", _MODELS),),
+    "printing.submit": (("to_file", "write", (".pdf", ".prn", ".plt", ".xps", ".oxps")),),
+    "fleet.open": (("path", "read", _MODELS),),
+    "acaddoc.open": (("path", "read", (".dwg", ".dxf", ".dwt")),),
+    "acaddoc.save": (("save_as", "write", (".dwg",)),),
+    "acadxref.edit": (("path", "read", (".dwg",)),),
+}
+
+
+def check_write_path(path: Any, extensions: tuple[str, ...]) -> str:
+    """A file Revit or AutoCAD will write on the assistant's request: absolute, local or UNC, no
+    device prefix, no URL, no '..', an allowed extension, an existing folder, and not inside RIFT's
+    own data folder (its keys, journals and history)."""
+    from ..discovery import data_root
+
+    p = str(path or "").strip().strip('"')
+    lowered = p.lower()
+    if lowered.startswith(("\\\\?\\", "\\\\.\\")) or "://" in p or lowered.startswith("file:"):
+        raise RiftError("BAD_REQUEST", "the path must be a plain local or network file path")
+    if not _absolute(p) or ".." in p.replace("/", "\\").split("\\"):
+        raise RiftError("BAD_REQUEST", "the path must be absolute, without '..'")
+    if not lowered.endswith(extensions):
+        raise RiftError("BAD_REQUEST", "the file must be " + ", ".join(extensions))
+    target = Path(p)
+    if not target.parent.is_dir():
+        raise RiftError("BAD_REQUEST", f"no such folder: {target.parent}")
+    try:
+        root = data_root().resolve()
+        if target.resolve().is_relative_to(root):
+            raise RiftError("BAD_REQUEST", "RIFT's own data folder is not a place to write to")
+    except OSError:
+        pass
+    return p
+
+
+def check_op_paths(op: str, inputs: dict[str, Any]) -> None:
+    """Refuses before sending an operation whose file paths are malformed, missing or forbidden."""
+    for key, kind, extensions in OP_PATHS.get(op, ()):
+        value = inputs.get(key)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        if kind == "read":
+            inputs[key] = check_read_path(value, extensions)
+        else:
+            inputs[key] = check_write_path(value, extensions)
+
+
 async def call_op(client: Caller, tool: str, kwargs: dict[str, Any]) -> dict[str, Any]:
     op, _, _ = OPS[tool]
     kwargs = dict(kwargs)
@@ -290,6 +347,7 @@ async def call_op(client: Caller, tool: str, kwargs: dict[str, Any]) -> dict[str
     folder = inputs.get("folder")
     if folder is not None and not Path(folder).is_absolute():
         raise RiftError("BAD_REQUEST", "folder must be an absolute folder path")
+    check_op_paths(op, inputs)
     args["inputs"] = inputs
     try:
         response = await client.call(
@@ -356,14 +414,19 @@ def signature(tool: str) -> inspect.Signature:
     return inspect.Signature(params, return_annotation=dict[str, Any])
 
 
-Guarded = Callable[
-    [int | None, Callable[[Any], Awaitable[dict[str, Any]]]], Awaitable[dict[str, Any]]
-]
+Guarded = Callable[..., Awaitable[dict[str, Any]]]
 
 
 def make_tool(tool: str, guarded: Guarded) -> Callable[..., Awaitable[dict[str, Any]]]:
+    """An MCP tool function for an add-in operation; the call goes only to an instance of the
+    tool's hosts (ADR-038, ADR-044): an ``acad_*`` operation never reaches Revit, and a Revit
+    operation never reaches AutoCAD."""
+    from ..registry import get
+
+    hosts = get(tool).hosts
+
     async def run(**kwargs: Any) -> dict[str, Any]:
-        return await guarded(kwargs.get("pid"), lambda c: call_op(c, tool, kwargs))
+        return await guarded(kwargs.get("pid"), lambda c: call_op(c, tool, kwargs), hosts)
 
     run.__name__ = tool
     run.__signature__ = signature(tool)  # type: ignore[attr-defined]

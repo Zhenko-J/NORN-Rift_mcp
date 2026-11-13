@@ -389,6 +389,26 @@ public sealed class RunQueryOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(0, _host.Guard.Armed);
         ResponseEnvelope ok = Run(Router(), "result = 1\n", expected: new JsonObject { ["path"] = @"c:\WORK\fake_sandbox.rvt" });
         Assert.Equal("ok", ok.Status);
+        // M8 (ADR-044): a bare file name names the document by its file name.
+        ResponseEnvelope byName = Run(Router(), "result = 1\n", expected: new JsonObject { ["path"] = "FAKE_SANDBOX.rvt" });
+        Assert.Equal("ok", byName.Status);
+        ResponseEnvelope otherFolder = Run(Router(), "result = 1\n", expected: new JsonObject { ["path"] = @"d:\other\fake_sandbox.rvt" });
+        Assert.Equal(ErrorCodes.DocumentMismatch, otherFolder.Error!.Code);
+    }
+
+    [Theory]
+    [InlineData("plan.dwg", @"C:\drawings\plan.dwg", "plan.dwg", true)]   // AutoCAD: the title is the file name
+    [InlineData("PLAN.DWG", @"C:\drawings\plan.dwg", "plan.dwg", true)]
+    [InlineData("plan.dwg", null, "plan.dwg", true)]                     // a drawing never saved: its title
+    [InlineData(@"C:\drawings\plan.dwg", @"C:\drawings\plan.dwg", "plan.dwg", true)]
+    [InlineData(@"C:\other\plan.dwg", @"C:\drawings\plan.dwg", "plan.dwg", false)] // a folder must be the document's
+    [InlineData("other.dwg", @"C:\drawings\plan.dwg", "plan.dwg", false)]
+    [InlineData("Tower.rvt", @"C:\models\Tower.rvt", "Tower", true)]      // Revit: the title has no extension
+    [InlineData("Tower.rvt", null, "Tower", false)]
+    public void An_expected_document_given_as_a_file_name_matches_by_name(string expected, string? path, string title, bool matches)
+    {
+        var target = new RunTarget(new object(), new object(), null, new object(), title, path, null);
+        Assert.Equal(matches, RunQueryOp.PathMatches(expected, target));
     }
 
     [Fact]

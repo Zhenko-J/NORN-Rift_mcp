@@ -8,18 +8,6 @@ CAP = 200
 BY = ("center", "near_edge", "far_edge", "wall_face")
 
 
-def elements_of(values):
-    if not values:
-        raise ValueError("element_ids is required")
-    out, seen = [], set()
-    for v in values:
-        el = element(v)
-        if iid(el.Id) not in seen:
-            seen.add(iid(el.Id))
-            out.append(el)
-    return out
-
-
 def line_of(el):
     """A straight line of a reference element, in plan."""
     if isinstance(el, Grid):

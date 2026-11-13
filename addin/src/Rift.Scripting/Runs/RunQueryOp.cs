@@ -754,12 +754,32 @@ public sealed class RunQueryOp : IOperationHandler
         {
             throw new OperationException(ErrorCodes.NoDocument, "no active document", refused: true);
         }
-        bool pathOk = path is null || string.Equals(path, target.Path, StringComparison.OrdinalIgnoreCase);
+        bool pathOk = path is null || PathMatches(path, target);
         bool titleOk = title is null || string.Equals(title, target.Title, StringComparison.Ordinal);
         if (!pathOk || !titleOk)
         {
             throw new OperationException(ErrorCodes.DocumentMismatch, "the active document is not the expected one", refused: true);
         }
+    }
+
+    /// <summary>
+    /// The server sends a value with a file extension as a path (<c>plan.dwg</c>, <c>Tower.rvt</c>). A full path must be
+    /// the document's; a bare file name (no folder) names the document by its file name, or by its title (AutoCAD's title
+    /// of a drawing is its file name, ADR-044).
+    /// </summary>
+    public static bool PathMatches(string path, RunTarget target)
+    {
+        if (string.Equals(path, target.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (path.Contains('\\', StringComparison.Ordinal) || path.Contains('/', StringComparison.Ordinal))
+        {
+            return false;
+        }
+        string? fileName = string.IsNullOrEmpty(target.Path) ? null : System.IO.Path.GetFileName(target.Path);
+        return string.Equals(path, fileName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(path, target.Title, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? DocumentFolder(string? path)

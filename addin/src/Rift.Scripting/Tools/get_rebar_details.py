@@ -5,13 +5,6 @@
 from Autodesk.Revit.DB.Structure import Rebar, RebarHostData
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 if arg("host") is None and not arg("rebar_ids"):
     raise ValueError("pass host or rebar_ids")
 v = view(arg("view")) if arg("view") else None

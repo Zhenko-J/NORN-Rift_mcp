@@ -5,13 +5,6 @@
 from Autodesk.Revit.DB.Structure import AnalyticalMember, AnalyticalPanel, AnalyticalToPhysicalAssociationManager
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 kind = arg("kind", required=True)
 if kind not in ("member", "panel"):
     raise ValueError("kind must be member or panel")

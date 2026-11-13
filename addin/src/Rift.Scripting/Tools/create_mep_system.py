@@ -9,13 +9,6 @@ KINDS = {"mechanical": (MechanicalSystem, MechanicalSystemType, "DomainHvac"),
          "piping": (PipingSystem, PipingSystemType, "DomainPiping")}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def connectors_of(el):
     mm = safe(lambda: el.MEPModel)
     cm = safe(lambda: mm.ConnectorManager) if mm is not None else safe(lambda: el.ConnectorManager)

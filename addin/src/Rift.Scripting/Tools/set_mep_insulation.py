@@ -9,13 +9,6 @@ DUCT_CATS = ("OST_DuctCurves", "OST_DuctFitting", "OST_DuctAccessory", "OST_Flex
 PIPE_CATS = ("OST_PipeCurves", "OST_PipeFitting", "OST_PipeAccessory", "OST_FlexPipeCurves")
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def domain_of(el):
     c = safe(lambda: el.Category)
     if c is None:

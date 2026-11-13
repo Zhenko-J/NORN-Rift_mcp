@@ -78,7 +78,53 @@ async def _worksharing_state(ctx: SelftestContext) -> str:
     return "workshared" if page["workshared"] else "not workshared"
 
 
+# Integration (phase 2): minimal arguments for ``rift-mcp selftest --tools`` (dry runs on a SANDBOX
+# copy; ``$<name>`` is found by the probe of ``selftest_tools.py``). Tools left out need what the
+# probe cannot supply without guessing at the model's content (listed in 00-status.md).
+_STX, _STY = 400_000.0, 400_000.0
+_ST_SQUARE = [[_STX, _STY], [_STX + 3000, _STY], [_STX + 3000, _STY + 3000], [_STX, _STY + 3000]]
+_ST_NAME = "RIFT selftest {stamp}"
+_ST_DEPENDS = ("SCRIPT_ERROR", "BAD_REQUEST")
+
+_SELFTEST_ARGS: dict[str, dict[str, Any]] = {
+    "get_project_standards": {"kind": "line_styles"},
+    "create_special_schedule": {"kind": "sheet_list", "name": _ST_NAME},
+    "edit_key_schedule": {
+        "_skip": "needs a key schedule and rows that match its key parameters (model content)"
+    },
+    "add_schedule_calculated_field": {
+        "schedule": "$schedule",
+        "kind": "combined",
+        "heading": _ST_NAME,
+        "parts": [{"parameter": "$schedule_field"}],
+        "_expect": _ST_DEPENDS,
+    },
+    "set_schedule_appearance": {"schedule": "$schedule", "show_title": True},
+    "remove_schedule_field": {"schedule": "$schedule", "fields": ["$schedule_field"]},
+    "duplicate_schedule": {"schedule": "$schedule", "new_name": _ST_NAME},
+    "split_schedule": {"schedule": "$schedule", "segments": 2},
+    "set_line_style": {"name": _ST_NAME, "weight": 3},
+    "create_line_pattern": {
+        "name": _ST_NAME,
+        "segments": [{"kind": "dash", "length_mm": 5.0}, {"kind": "space", "length_mm": 2.0}],
+    },
+    "create_fill_pattern": {"name": _ST_NAME, "spacing_mm": 3.0},
+    "set_object_style": {"items": [{"category": "Walls", "projection_weight": 2}]},
+    "set_project_units": {"decimal_symbol": "dot"},
+    "set_annotation_type": {"kind": "text", "type": "$text_type", "new_name": _ST_NAME},
+    "set_project_location": {"place_name": _ST_NAME},
+    "set_starting_view": {"view": "$plan"},
+    "set_phase_filter": {"name": _ST_NAME, "new": "by_category"},
+    "set_global_parameter": {"name": _ST_NAME, "spec": "Length", "value": 1000.0},
+    "transfer_standards": {
+        "_skip": "needs a second document open in Revit to copy from; selftest uses one"
+    },
+    "edit_worksets": {"operation": "rename", "workset": "$workset", "new_name": _ST_NAME},
+}
+
+
 FRAGMENT = Fragment(
+    selftest_args=_SELFTEST_ARGS,
     domain="settings_schedules_worksharing_documents",
     title="schedules, project settings and standards, worksharing, document files",
     tools=(

@@ -4,13 +4,6 @@
 from Autodesk.Revit.DB.Mechanical import Space, Zone
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def si(v, unit, digits=1):
     if v is None:
         return None

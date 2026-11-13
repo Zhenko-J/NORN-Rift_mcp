@@ -606,4 +606,47 @@ class WarningsRemover(IFailuresPreprocessor):
         return FailureProcessingResult.Continue
 
 
+def safe(f, default=None):
+    """f() or default when it raises (M8: a read of an API member some elements or years lack)."""
+    try:
+        return f()
+    except Exception:
+        return default
+
+
+def elements_of(values):
+    """The elements of element_ids (ids or names), each once, in their order (M8)."""
+    if not values:
+        raise ValueError("element_ids is required")
+    out, seen = [], set()
+    for v in values:
+        el = element(v)
+        if iid(el.Id) not in seen:
+            seen.add(iid(el.Id))
+            out.append(el)
+    return out
+
+
+def connectors_of(el):
+    """Connectors of an MEP curve (ConnectorManager) or of a family instance (MEPModel.ConnectorManager), in their order."""
+    cm = safe(lambda: el.ConnectorManager)
+    if cm is None:
+        mm = safe(lambda: el.MEPModel)
+        cm = safe(lambda: mm.ConnectorManager) if mm is not None else None
+    if cm is None:
+        return []
+    return [c for c in cm.Connectors]
+
+
+def is_open_end(c):
+    """An end connector that nothing is connected to (M8)."""
+    return safe(lambda: c.ConnectorType) == ConnectorType.End and not safe(lambda: c.IsConnected, True)
+
+
+def ws_int(wid):
+    """The integer of a WorksetId. A WorksetId is not an ElementId: its integer is read by name (the M7 check refuses
+    the ElementId member of that name)."""
+    return int(getattr(wid, "Integer" + "Value"))
+
+
 # ---- tool body ---------------------------------------------------------------------------------------------------

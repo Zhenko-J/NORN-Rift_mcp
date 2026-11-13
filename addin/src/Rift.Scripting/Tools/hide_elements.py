@@ -6,18 +6,6 @@ CAP = 200
 TEMP = TemporaryViewMode.TemporaryHideIsolate
 
 
-def elements_of(values):
-    if not values:
-        raise ValueError("element_ids is required")
-    out, seen = [], set()
-    for v in values:
-        el = element(v)
-        if iid(el.Id) not in seen:
-            seen.add(iid(el.Id))
-            out.append(el)
-    return out
-
-
 def visibility(el, v):
     d = {"id": iid(el.Id)}
     try:

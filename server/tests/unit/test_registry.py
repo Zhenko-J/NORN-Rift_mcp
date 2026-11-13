@@ -214,4 +214,8 @@ def test_autocad_tools() -> None:
         spec = get(name)
         assert (spec.risk, spec.read_only, spec.status) == ("auto", True, "implemented")
     assert get("run_query").hosts == ("revit", "autocad")
-    assert get("run_modify").hosts == ("revit",)
+    # M8 (ADR-044): the modify path, its history and the job table are AutoCAD's too.
+    for name in ("run_modify", "record_change", "get_change_records", "cancel_job", "list_jobs"):
+        assert get(name).hosts == ("revit", "autocad"), name
+    assert get("batch").hosts == ("revit",)
+    assert get("delete_elements").hosts == ("revit",)

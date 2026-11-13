@@ -11,23 +11,6 @@ DOMAINS = {"DomainHvac": "mechanical", "DomainPiping": "piping", "DomainElectric
 SYSTEM_DOMAIN = {"MechanicalSystem": "mechanical", "PipingSystem": "piping", "ElectricalSystem": "electrical"}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
-def connectors_of(el):
-    cm = safe(lambda: el.ConnectorManager)
-    if cm is None:
-        mm = safe(lambda: el.MEPModel)
-        cm = safe(lambda: mm.ConnectorManager) if mm is not None else None
-    if cm is None:
-        return []
-    return [c for c in cm.Connectors]
-
-
 def domain_of(c):
     d = safe(lambda: str(c.Domain))
     return DOMAINS.get(d, d)

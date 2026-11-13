@@ -5,13 +5,6 @@
 from Autodesk.Revit.DB.Structure import RebarCoverType, RebarHostData
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def cover_of(data):
     ct = safe(lambda: data.GetCommonCoverType())
     return {"name": name_of(ct), "cover_mm": round(ct.CoverDistance * MM, 1)} if ct is not None else None

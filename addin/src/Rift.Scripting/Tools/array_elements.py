@@ -7,18 +7,6 @@ MAX_MEMBERS = 200
 MAX_CREATED = 2000
 
 
-def elements_of(values):
-    if not values:
-        raise ValueError("element_ids is required")
-    out, seen = [], set()
-    for v in values:
-        el = element(v)
-        if iid(el.Id) not in seen:
-            seen.add(iid(el.Id))
-            out.append(el)
-    return out
-
-
 els = elements_of(arg("element_ids", required=True))
 kind = str(arg("kind", required=True))
 if kind not in ("linear", "radial"):

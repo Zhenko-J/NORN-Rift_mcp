@@ -13,7 +13,7 @@ asks the user first.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from ..fragment import (
     PAGE,
@@ -75,7 +75,109 @@ async def _structural_settings(ctx: SelftestContext) -> str:
     return f"{len(res['load_cases'])} load case(s), {res['total']} combination(s)"
 
 
+# Integration (phase 2): minimal arguments for ``rift-mcp selftest --tools`` (dry runs on a SANDBOX
+# copy; ``$<name>`` is found by the probe of ``selftest_tools.py``). Tools left out need what the
+# probe cannot supply without guessing at the model's content (listed in 00-status.md).
+_STX, _STY = 400_000.0, 400_000.0
+_ST_SQUARE = [[_STX, _STY], [_STX + 3000, _STY], [_STX + 3000, _STY + 3000], [_STX, _STY + 3000]]
+_ST_NAME = "RIFT selftest {stamp}"
+_ST_DEPENDS = ("SCRIPT_ERROR", "BAD_REQUEST")
+
+_SELFTEST_ARGS: dict[str, dict[str, Any]] = {
+    "create_circuit": {"element_ids": ["$electrical_fixture"]},
+    "edit_circuit": {"circuit": "$circuit", "operation": "set", "load_name": _ST_NAME},
+    "create_panel_schedule": {"panel": "$panel"},
+    "set_mep_insulation": {"element_ids": ["$duct"], "operation": "add", "thickness_mm": 25.0},
+    "create_mep_flex": {
+        "kind": "flex_duct",
+        "points_mm": [
+            [_STX, _STY, 3000.0],
+            [_STX + 1000, _STY, 3000.0],
+            [_STX + 2000, _STY + 500, 3000.0],
+        ],
+        "level": "$level",
+    },
+    "create_mep_placeholder": {
+        "kind": "duct",
+        "from_mm": [_STX, _STY, 3000.0],
+        "to_mm": [_STX + 3000, _STY, 3000.0],
+        "level": "$level",
+    },
+    "convert_mep_placeholders": {"element_ids": ["$duct_placeholder"]},
+    "set_mep_size": {"element_ids": ["$pipe"], "diameter_mm": 50.0},
+    "create_mep_system": {
+        "kind": "mechanical",
+        "system_type": "$duct_system_type",
+        "element_ids": ["$air_terminal"],
+        # The terminal may already belong to a system of another type: then the tool says so.
+        "_expect": _ST_DEPENDS,
+    },
+    "edit_mep_system_type": {
+        "system_type": "$duct_system_type",
+        "operation": "duplicate",
+        "new_name": _ST_NAME,
+    },
+    "edit_mep_zone": {
+        "operation": "create",
+        "level": "$level",
+        "name": _ST_NAME,
+        # Revit 2027 has no Document.NewZone: the tool refuses create there.
+        "_expect": _ST_DEPENDS,
+    },
+    "get_routing_preferences": {"type": "$duct_type"},
+    "set_routing_preference": {
+        "type": "$duct_type",
+        "operation": "remove",
+        "group": "elbows",
+        "index": 0,
+        # A duct type may have no elbow rule: then the tool says so.
+        "_expect": _ST_DEPENDS,
+    },
+    "edit_mep_network": {
+        "operation": "cap",
+        "element_ids": ["$duct"],
+        # The duct may have no open end: then the tool says so.
+        "_expect": _ST_DEPENDS,
+    },
+    "get_mep_sections": {"system": "$duct_system"},
+    "create_truss": {
+        "type": "$truss_type",
+        "from_mm": [_STX, _STY, 3000.0],
+        "to_mm": [_STX + 6000, _STY, 3000.0],
+        "level": "$level",
+    },
+    "create_beam_system": {"boundary_mm": _ST_SQUARE, "level": "$level"},
+    "create_surface_reinforcement": {
+        "kind": "area",
+        "host": "$floor",
+        # The first floor may not be a structural concrete floor: then the tool says so.
+        "_expect": _ST_DEPENDS,
+    },
+    "set_rebar_cover": {"hosts": ["$floor"], "cover_mm": 30.0, "_expect": _ST_DEPENDS},
+    "set_rebar_visibility": {"rebar_ids": ["$rebar"], "view": "$view3d", "unobscured": True},
+    "create_structural_connection": {"element_ids": ["$beam"], "_expect": _ST_DEPENDS},
+    "create_analytical_element": {
+        "kind": "member",
+        "from_mm": [_STX, _STY, 3000.0],
+        "to_mm": [_STX + 3000, _STY, 3000.0],
+    },
+    "create_structural_load": {
+        "kind": "point",
+        "at_mm": [_STX, _STY, 3000.0],
+        "force_kn": [0.0, 0.0, -1.0],
+    },
+    "edit_load_cases": {"operation": "create_nature", "name": _ST_NAME},
+    "create_boundary_condition": {"kind": "point", "host": "$analytical_member"},
+    "edit_structural_framing": {
+        "element_ids": ["$beam"],
+        "operation": "set",
+        "start_extension_mm": 0.0,
+    },
+}
+
+
 FRAGMENT = Fragment(
+    selftest_args=_SELFTEST_ARGS,
     domain="mep_structure",
     title="MEP circuits, insulation, sizing, systems and zones; trusses, surface reinforcement, "
     "the analytical model and loads",

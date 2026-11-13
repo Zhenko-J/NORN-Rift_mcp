@@ -22,7 +22,7 @@ import hashlib
 import json
 import secrets
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -212,6 +212,66 @@ class ModeState:
             "next": "call the same tool again with the same arguments",
         }
 
+    # -- one change across several files (ADR-043, domain beyond) -------------------------------
+
+    async def agree_to_files(
+        self,
+        key: str,
+        change: str,
+        files: Mapping[str, Mapping[str, Any] | None],
+        details: Mapping[str, Any] | None = None,
+    ) -> None:
+        """One agreement for one change kept in several files (``for_each_document``). Nothing
+        is asked outside Heimdall. ``key`` fingerprints the whole run; ``files`` maps each file to
+        its dry-run receipt (or None). The question names the change, the files and the summed
+        receipt; ``CONFIRM_IN_CHAT`` carries the token and, in its details, every file with its
+        receipt (``details`` adds to or replaces them). Raises ``USER_DECLINED`` on a no."""
+        if self.mode != HEIMDALL:
+            return
+        paths = list(files)
+        total: dict[str, int] = {}
+        for receipt in files.values():
+            for k in ("added", "modified", "deleted"):
+                value = (receipt or {}).get(k)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    total[k] = total.get(k, 0) + value
+        shown = ", ".join(paths[:10]) + (f" and {len(paths) - 10} more" if len(paths) > 10 else "")
+        extra: dict[str, Any] = {
+            "files": [{"path": p, "receipt": r} for p, r in files.items()],
+            **(details or {}),
+        }
+        if total:
+            self._receipts[key] = total
+        try:
+            await self._agreement(
+                key, change, {"title": f"{len(paths)} file(s): {shown}"}, extra=extra
+            )
+        finally:
+            self._receipts.pop(key, None)
+
+    def preapprove(self, fingerprints: Sequence[str]) -> list[str]:
+        """After the user's one yes to a run over several files: the agreements these exact
+        changes would ask are approved, once each, for at most the confirmation delay. Returns
+        the tokens; :meth:`withdraw` removes the unused ones when the run ends."""
+        if self.mode != HEIMDALL:
+            return []
+        made = []
+        for fp in fingerprints:
+            token = "run-" + secrets.token_hex(6)
+            self._tokens[token] = _Pending(fp, self.clock() + CONFIRM_TTL_S, approved=True)
+            made.append(token)
+        return made
+
+    def withdraw(self, tokens: Sequence[str]) -> None:
+        """Removes approvals a run did not use, so that none outlives it."""
+        for token in tokens:
+            self._tokens.pop(token, None)
+
+    def pending_approvals(self) -> list[str]:
+        """Tokens still waiting (asked in the chat, or approved and not used yet)."""
+        self._purge()
+        return list(self._tokens)
+
     async def _agreement(
         self,
         fp: str,
@@ -220,6 +280,7 @@ class ModeState:
         overwritten: list[str] | None = None,
         large: int | None = None,
         inputs: Any = None,
+        extra: dict[str, Any] | None = None,
     ) -> None:
         for token, pending in list(self._tokens.items()):
             if pending.fingerprint == fp and pending.approved:
@@ -267,7 +328,7 @@ class ModeState:
             f"Heimdall asks the user before this change: {question} Ask the user in the chat, and "
             f"only if they agree call confirm_change with token {token}, then call this tool again "
             "with the same arguments",
-            {"token": token, "tool": name, "dry_run_changes": receipt},
+            {"tool": name, "dry_run_changes": receipt, **(extra or {}), "token": token},
         )
 
     async def _ask(self, question: str) -> bool | None:

@@ -390,18 +390,12 @@ async def for_each_document(
                 out = report(dry, "dry_run", stopped)
                 out["note"] = "a dry run failed: nothing was kept or saved"
                 return out
-            total = {"added": 0, "modified": 0, "deleted": 0}
-            for e in dry:
-                for k in total:
-                    total[k] += int((e.get("receipt") or {}).get(k) or 0)
             await agreement.agree_once(
                 client,
                 payload=payload,
                 question=f"for_each_document ({tool}, kept and saved in each file)",
-                files=paths,
-                receipt=total,
+                files={e["path"]: e.get("receipt") for e in dry},
                 details={
-                    "files": [{"path": e["path"], "receipt": e.get("receipt")} for e in dry],
                     "tool": tool,
                     "arguments": args,
                     "save_to": save_to,
@@ -424,8 +418,7 @@ async def for_each_document(
                 client,
                 payload=payload,
                 question="for_each_document (upgrade, saved over existing files)",
-                files=paths,
-                receipt={},
+                files=dict.fromkeys(paths),
                 details={
                     "files": [{"path": p, "save_as": targets[p]} for p in paths],
                     "undo": UNDO_NOTE,

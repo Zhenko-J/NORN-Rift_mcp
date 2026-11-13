@@ -13,18 +13,6 @@ MAX_SPLITS = 50
 OPS = ("trim_corner", "extend_to", "split", "offset", "scale")
 
 
-def elements_of(values):
-    if not values:
-        raise ValueError("element_ids is required")
-    out, seen = [], set()
-    for v in values:
-        el = element(v)
-        if iid(el.Id) not in seen:
-            seen.add(iid(el.Id))
-            out.append(el)
-    return out
-
-
 def curve_of(el):
     """The curve that drives a linear element, or None."""
     if isinstance(el, CurveElement):

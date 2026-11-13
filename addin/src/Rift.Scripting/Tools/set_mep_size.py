@@ -13,13 +13,6 @@ BIPS = {"duct": ("RBS_CURVE_DIAMETER_PARAM", "RBS_CURVE_WIDTH_PARAM", "RBS_CURVE
         "conduit": ("RBS_CONDUIT_DIAMETER_PARAM", None, None)}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def kind_of(el):
     for cls, k in ((Duct, "duct"), (Pipe, "pipe"), (CableTray, "cable_tray"), (Conduit, "conduit")):
         if isinstance(el, cls):

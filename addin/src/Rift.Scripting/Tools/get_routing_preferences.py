@@ -7,13 +7,6 @@ from Autodesk.Revit.DB.Plumbing import PipeType
 GROUPS = ("Segments", "Elbows", "Junctions", "Crosses", "Transitions", "Unions", "MechanicalJoints", "Caps")
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def size_mm(v):
     if v is None or v < 0 or v > 1e6:
         return None

@@ -8,13 +8,6 @@ from Autodesk.Revit.DB.Electrical import ElectricalSystem, WireType, WiringType
 OPERATIONS = ("add", "remove", "select_panel", "disconnect_panel", "set", "wires")
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def conv(v, unit, digits=1):
     if v is None:
         return None

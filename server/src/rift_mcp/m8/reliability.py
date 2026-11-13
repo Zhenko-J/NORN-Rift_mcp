@@ -56,11 +56,13 @@ FRAGMENT = Fragment(
         served(
             "list_jobs",
             "jobs",
-            "The jobs Revit is running or has queued for this session, and the calls of this "
-            "server still waiting on them: job id, tool, state, age in seconds, progress. Pass a "
-            "job_id to cancel_job to stop one (a run_modify is then rolled back).",
+            "The jobs Revit (or AutoCAD) is running or has queued for this session, and the "
+            "calls of this server still waiting on them: job id, tool, state, age in seconds, "
+            "progress. Pass a job_id to cancel_job to stop one (a run_modify is then rolled back).",
             risk="auto",
             read_only=True,
+            # ADR-044: AutoCAD's add-in serves the same job table.
+            hosts=("revit", "autocad"),
         ),
     ),
     served={

@@ -4,13 +4,6 @@
 from Autodesk.Revit.DB.Electrical import ElectricalSystem, PanelScheduleView
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def conv(v, unit, digits=1):
     """An internal electrical value in SI (volts, VA, W, A); Revit stores them in feet-based internal units."""
     if v is None:

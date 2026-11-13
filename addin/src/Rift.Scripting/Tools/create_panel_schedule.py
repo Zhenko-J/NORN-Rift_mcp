@@ -4,13 +4,6 @@
 from Autodesk.Revit.DB.Electrical import PanelScheduleTemplate, PanelScheduleView
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 panels = FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_ElectricalEquipment).WhereElementIsNotElementType()
 panel = find_one(panels, arg("panel", required=True), "electrical panel")
 template = find_one(collect(PanelScheduleTemplate), arg("template"), "panel schedule template") if arg("template") else None

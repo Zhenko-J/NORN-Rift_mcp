@@ -9,13 +9,6 @@ GROUPS = {"segments": "Segments", "elbows": "Elbows", "junctions": "Junctions", 
           "transitions": "Transitions", "unions": "Unions", "mechanical_joints": "MechanicalJoints", "caps": "Caps"}
 
 
-def safe(f, default=None):
-    try:
-        return f()
-    except Exception:
-        return default
-
-
 def rules_of(rpm, gt):
     out = []
     for i in range(rpm.GetNumberOfRules(gt)):

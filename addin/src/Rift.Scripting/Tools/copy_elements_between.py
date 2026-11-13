@@ -8,18 +8,6 @@ MAX_COPIES = 2000
 LEVEL_PARAMS = ("WALL_BASE_CONSTRAINT", "LEVEL_PARAM", "FAMILY_LEVEL_PARAM", "SCHEDULE_LEVEL_PARAM", "ROOF_BASE_LEVEL_PARAM")
 
 
-def elements_of(values):
-    if not values:
-        raise ValueError("element_ids is required")
-    out, seen = [], set()
-    for v in values:
-        el = element(v)
-        if iid(el.Id) not in seen:
-            seen.add(iid(el.Id))
-            out.append(el)
-    return out
-
-
 def level_param(el):
     for name in LEVEL_PARAMS:
         bip = getattr(BuiltInParameter, name, None)
