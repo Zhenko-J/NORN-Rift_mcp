@@ -233,7 +233,7 @@ internal sealed class ReadGuard : IRunGuard
 
     private void OnViewExporting(object? sender, ViewExportingEventArgs e) => Export(e);
 
-    /// <summary>ADR-045: an export is cancelled, except in a run that allows it (Loki), where it is only noted.</summary>
+    /// <summary>ADR-045: an export is let through and noted, except in a run that does not allow it (a dry run).</summary>
     private void Export(RevitAPIPreEventArgs e)
     {
         if (!AllowExports)

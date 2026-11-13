@@ -281,12 +281,12 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(0, host.AskDialog!.Asked);
     }
 
-    /// <summary>ADR-045: a Loki run that is kept lets the script's exports through; a dry run and Heimdall do not.</summary>
+    /// <summary>ADR-045: a run that is kept lets the script's exports through, in both modes; a dry run does not.</summary>
     [Theory]
     [InlineData(WorkMode.Loki, false, true)]
     [InlineData(WorkMode.Loki, true, false)]
     [InlineData(WorkMode.Heimdall, true, false)]
-    public void Exports_are_let_through_only_in_a_kept_loki_run(string mode, bool dryRun, bool allowed)
+    public void Exports_are_let_through_only_in_a_kept_run(string mode, bool dryRun, bool allowed)
     {
         var host = new Host("sandbox", @"C:\w\PLAN_SANDBOX.rvt");
         Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = dryRun }, mode: mode);

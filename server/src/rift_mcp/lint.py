@@ -158,9 +158,15 @@ RULES: tuple[tuple[str, str, re.Pattern[str], str], ...] = (
     (
         "E018",
         "error",
-        re.compile(r"\bdoc\.(Export|Import|Link)\s*\("),
-        "exports, imports and links are blocked during a run (the guard cancels them): use the "
-        "export_* tools, import_cad or link_model",
+        re.compile(r"\bdoc\.(Import|Link)\s*\("),
+        "imports and links from a script are not guarded: use import_cad or link_model",
+    ),
+    (
+        "W011",
+        "warning",
+        re.compile(r"\bdoc\.Export\s*\("),
+        "an export from a script writes its file where the script says, without the path "
+        "checks of the export_* tools, and not at all in a dry run of run_modify (ADR-045)",
     ),
     (
         "W007",

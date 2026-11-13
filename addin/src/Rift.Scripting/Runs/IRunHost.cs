@@ -13,7 +13,7 @@ public interface IRunGuard
 {
     /// <summary>
     /// ADR-045: true lets the script's exports (Document.Export, image export) through instead of cancelling them. Set
-    /// before <c>Arm</c>, only for a Loki run (and never for a dry run of a modify run). Default: false.
+    /// before <c>Arm</c>. Default: false.
     /// </summary>
     bool AllowExports { get => false; set { } }
 
@@ -37,7 +37,7 @@ public interface IWriteGuard
 {
     /// <summary>
     /// ADR-045: true lets the script's exports (Document.Export, image export) through instead of cancelling them. Set
-    /// before <c>Arm</c>, only for a Loki run (and never for a dry run of a modify run). Default: false.
+    /// before <c>Arm</c>, never for a dry run. Default: false.
     /// </summary>
     bool AllowExports { get => false; set { } }
 
