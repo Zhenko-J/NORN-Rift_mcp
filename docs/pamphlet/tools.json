@@ -4970,6 +4970,499 @@
         "rift"
       ],
       "description": "Press one button of the modal dialog that blocks Revit, read first with get_dialog (dialog_key). Only the user decides which button: Heimdall asks them first; a prompt to save also needs confirm_button with their exact choice. Nothing is ever typed: a dialog that asks for input or a file picker is only cancelled."
+    },
+    {
+      "name": "get_project_standards",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_project_standards",
+      "origin": [
+        "rift"
+      ],
+      "description": "The project's standards, one kind at a time, paged: line styles, line patterns, fill patterns (grids in mm), object styles, the line weight numbers in use, project units, text, dimension and arrowhead types, phase filters, global parameters, browser organisation, project location (true north, named sites, site) or starting view. Revit's API exposes neither the Line Weights table nor the snaps (UI settings)."
+    },
+    {
+      "name": "get_worksharing_info",
+      "wave": "M8",
+      "toolset": "worksharing",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:get_worksharing_info",
+      "origin": [
+        "rift"
+      ],
+      "description": "Worksharing state of the document (central path, active workset, whether it has every change from central) and, for the elements given, creator, owner, last editor, checkout status, whether they are current with central, and their workset. Borrows nothing."
+    },
+    {
+      "name": "create_special_schedule",
+      "wave": "M8",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_special_schedule",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a key schedule, material takeoff, sheet list, view list, note block, keynote legend, or the revision schedule of a title block family (in that family document), with fields. create_schedule makes a schedule of a category."
+    },
+    {
+      "name": "edit_key_schedule",
+      "wave": "M8",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_key_schedule",
+      "origin": [
+        "rift"
+      ],
+      "description": "Fill and use a key schedule: add key rows with values, change rows, or give elements a key (or clear it)."
+    },
+    {
+      "name": "add_schedule_calculated_field",
+      "wave": "M8",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:add_schedule_calculated_field",
+      "origin": [
+        "rift"
+      ],
+      "description": "Add a calculated column to a schedule: a percentage of a field (by a grouping field), or a combined parameter. Revit's API cannot write a schedule formula: kind formula is refused with what to do instead."
+    },
+    {
+      "name": "set_schedule_appearance",
+      "wave": "M8",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_schedule_appearance",
+      "origin": [
+        "rift"
+      ],
+      "description": "Grand totals (title, count), title, headers, grid lines, filter by sheet, linked files, striped rows, text types, grouped column headers and column styles of a schedule. Conditional formatting is not in Revit's API (refused, with what to do instead)."
+    },
+    {
+      "name": "remove_schedule_field",
+      "wave": "M8",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:remove_schedule_field",
+      "origin": [
+        "rift"
+      ],
+      "description": "Remove fields (columns) from a schedule, with the sorting and filters that use them; the parameters stay on the elements. In Heimdall the user agrees before it is kept."
+    },
+    {
+      "name": "duplicate_schedule",
+      "wave": "M8",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:duplicate_schedule",
+      "origin": [
+        "rift"
+      ],
+      "description": "Duplicate a schedule with its fields, sorting, filters and formatting."
+    },
+    {
+      "name": "split_schedule",
+      "wave": "M8",
+      "toolset": "schedules",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:split_schedule",
+      "origin": [
+        "rift"
+      ],
+      "description": "Split a schedule into segments (a count or heights in mm) and place segments on sheets (place_view_on_sheet places a whole schedule)."
+    },
+    {
+      "name": "set_line_style",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_line_style",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a line style (a subcategory of Lines) or set its weight, colour and pattern."
+    },
+    {
+      "name": "create_line_pattern",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_line_pattern",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a line pattern from dash, dot and space segments in mm, or redefine one (overwrite)."
+    },
+    {
+      "name": "create_fill_pattern",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:create_fill_pattern",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a drafting or model fill pattern: parallel lines, a crosshatch, or grids given as data like the lines of a .pat definition (never read from a file); or redefine one."
+    },
+    {
+      "name": "set_object_style",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_object_style",
+      "origin": [
+        "rift"
+      ],
+      "description": "Object Styles: projection and cut line weights, colour, line patterns and material of categories and subcategories; create subcategories."
+    },
+    {
+      "name": "set_project_units",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_project_units",
+      "origin": [
+        "rift"
+      ],
+      "description": "Project Units: the unit, rounding, symbol, zeros, spaces and digit grouping of each spec, and the decimal symbol."
+    },
+    {
+      "name": "set_annotation_type",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_annotation_type",
+      "origin": [
+        "rift"
+      ],
+      "description": "Text, dimension and arrowhead types beyond duplication: font, size, width factor, bold/italic/underline, colour, line weight, background, leader arrowhead or tick mark, prefix/suffix and units format of a dimension type, arrowhead size and fill; new_name duplicates first."
+    },
+    {
+      "name": "set_project_location",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_project_location",
+      "origin": [
+        "rift"
+      ],
+      "description": "Angle from project north to true north, the active named site (created when missing, or renamed), and the site's place, latitude, longitude and time zone."
+    },
+    {
+      "name": "set_starting_view",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_starting_view",
+      "origin": [
+        "rift"
+      ],
+      "description": "The view Revit opens the project on (or Last Viewed)."
+    },
+    {
+      "name": "set_phase_filter",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_phase_filter",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a phase filter or set what it shows for new, existing, demolished and temporary elements. Revit's API cannot create a phase nor set the phase graphic overrides."
+    },
+    {
+      "name": "set_global_parameter",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:set_global_parameter",
+      "origin": [
+        "rift"
+      ],
+      "description": "Global parameters: create one, set its value (lengths in mm) or formula, reporting, label dimensions with it, associate or dissociate element parameters."
+    },
+    {
+      "name": "transfer_standards",
+      "wave": "M8",
+      "toolset": "settings",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:transfer_standards",
+      "origin": [
+        "rift"
+      ],
+      "description": "Transfer of project standards from another open document into this one (view templates, filters, styles, patterns, annotation and filled region types, materials, family types, schedules, legends, drafting views with content), with a policy for names that exist (skip, use_destination, rename). The source is only read; the dry run lists what would be copied."
+    },
+    {
+      "name": "edit_worksets",
+      "wave": "M8",
+      "toolset": "worksharing",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:edit_worksets",
+      "origin": [
+        "rift"
+      ],
+      "description": "User worksets: create, rename, set visible by default, or set their visibility in views and templates (undone with the run)."
+    },
+    {
+      "name": "enable_worksharing",
+      "wave": "M8",
+      "toolset": "worksharing",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:workshare.enable",
+      "origin": [
+        "rift"
+      ],
+      "description": "Turn worksharing on (two worksets: levels and grids, and the rest). IRREVERSIBLE: Revit cannot turn it off; only a detached copy without worksets goes back. No dry run; in Heimdall the user agrees first. Then save_document_as as_central."
+    },
+    {
+      "name": "worksharing_operation",
+      "wave": "M8",
+      "toolset": "worksharing",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:workshare.central",
+      "origin": [
+        "rift"
+      ],
+      "description": "Exchanges with the central model, outside Revit's undo: reload_latest, borrow (elements or worksets), relinquish, or sync with options (comment, compact, what to relinquish, save the local file). No dry run; in Heimdall the user agrees first."
+    },
+    {
+      "name": "set_active_workset",
+      "wave": "M8",
+      "toolset": "worksharing",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:workshare.active",
+      "origin": [
+        "rift"
+      ],
+      "description": "Set the active workset (where new elements go). Not on Revit's undo stack; kept at once."
+    },
+    {
+      "name": "new_document",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:docfile.new",
+      "origin": [
+        "rift"
+      ],
+      "description": "Create a new project (or project template, .rte) from a template file or with no template (metric or imperial), save it to the path the user named (never over a file) and open it. create_family makes families."
+    },
+    {
+      "name": "save_document_as",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:docfile.saveas",
+      "origin": [
+        "rift"
+      ],
+      "description": "Save an open document under a new path with options: compact, number of backups, as the central model of a workshared document; replaces a file only with overwrite. In Heimdall the user agrees first (the document then lives at the new path)."
+    },
+    {
+      "name": "open_document_with_options",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:docfile.open",
+      "origin": [
+        "rift"
+      ],
+      "description": "Open a .rvt, .rte or .rfa with options open_document does not take: detach from central (keeping or discarding worksets), audit, which worksets to open (all, none, last viewed, or named ones), in the background or shown."
+    },
+    {
+      "name": "get_file_info",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:docfile.info",
+      "origin": [
+        "rift"
+      ],
+      "description": "Read a Revit file's header without opening it: version saved in, worksharing (central, local, central path, whether every local change reached central), last saved by, size, and its user worksets."
+    },
+    {
+      "name": "print_sheets",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:printing.submit",
+      "origin": [
+        "rift"
+      ],
+      "description": "Print views and sheets (a list, or a view/sheet set) to a named printer, with a print setting and copies, or to a file the user named through a PDF printer. Produces paper that cannot be called back: no dry run; in Heimdall the user agrees first."
     }
   ],
   "prompts": [

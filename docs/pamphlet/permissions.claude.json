@@ -101,7 +101,9 @@
       "mcp__rift__get_slab_shape",
       "mcp__rift__list_stacked_walls",
       "mcp__rift__list_jobs",
-      "mcp__rift__get_dialog"
+      "mcp__rift__get_dialog",
+      "mcp__rift__get_project_standards",
+      "mcp__rift__get_worksharing_info"
     ],
     "ask": [
       "mcp__rift__run_query",
@@ -288,7 +290,34 @@
       "mcp__rift__create_assembly",
       "mcp__rift__create_assembly_views",
       "mcp__rift__capture_view",
-      "mcp__rift__answer_dialog"
+      "mcp__rift__answer_dialog",
+      "mcp__rift__create_special_schedule",
+      "mcp__rift__edit_key_schedule",
+      "mcp__rift__add_schedule_calculated_field",
+      "mcp__rift__set_schedule_appearance",
+      "mcp__rift__remove_schedule_field",
+      "mcp__rift__duplicate_schedule",
+      "mcp__rift__split_schedule",
+      "mcp__rift__set_line_style",
+      "mcp__rift__create_line_pattern",
+      "mcp__rift__create_fill_pattern",
+      "mcp__rift__set_object_style",
+      "mcp__rift__set_project_units",
+      "mcp__rift__set_annotation_type",
+      "mcp__rift__set_project_location",
+      "mcp__rift__set_starting_view",
+      "mcp__rift__set_phase_filter",
+      "mcp__rift__set_global_parameter",
+      "mcp__rift__transfer_standards",
+      "mcp__rift__edit_worksets",
+      "mcp__rift__enable_worksharing",
+      "mcp__rift__worksharing_operation",
+      "mcp__rift__set_active_workset",
+      "mcp__rift__new_document",
+      "mcp__rift__save_document_as",
+      "mcp__rift__open_document_with_options",
+      "mcp__rift__get_file_info",
+      "mcp__rift__print_sheets"
     ]
   }
 }
