@@ -3782,6 +3782,142 @@
       "description": "AutoCAD: plot layouts to PDF or DWF files, one per layout, in a folder the user chose, with each layout's page setup; the drawing does not change."
     },
     {
+      "name": "snapshot_elements",
+      "wave": "M8",
+      "toolset": "history",
+      "risk": "auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "tool:snapshot_elements",
+      "origin": [
+        "rift"
+      ],
+      "description": "One page of the elements (or element types) of a scope described for a snapshot: unique id, category, type, level, location and bounding box in mm, and parameters (all, or the names asked) with raw and displayed values; paged in id order."
+    },
+    {
+      "name": "snapshot_model",
+      "wave": "M8",
+      "toolset": "history",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "server.snapshot_model",
+      "origin": [
+        "rift"
+      ],
+      "description": "Record the state of the model (or of a scope: categories, a view, a level, elements, the selection) as a JSON file in a folder the user chose: elements and types by UniqueId with parameters, location and bounding box in mm, views, sheets, schedule definitions, project parameters, warnings. Bounded (max_elements, budget_s); reads the model only."
+    },
+    {
+      "name": "compare_snapshots",
+      "wave": "M8",
+      "toolset": "history",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "server.compare_snapshots",
+      "origin": [
+        "rift"
+      ],
+      "description": "What changed between two snapshots, or between a snapshot and the live model: elements and types added, removed and changed (fields, parameters, distance moved) grouped by category, one page at a time, plus views, sheets, schedules, project parameters and warnings. Reads only (save_to writes the full comparison)."
+    },
+    {
+      "name": "revert_to_snapshot",
+      "wave": "M8",
+      "toolset": "history",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "server.revert_to_snapshot",
+      "origin": [
+        "rift"
+      ],
+      "description": "Put the model back to a snapshot as far as the API allows: parameter values of elements and types present in both states, and with delete_added the elements added since (Heimdall asks). One batch: dry run by default, one undo entry. Removed elements and moves are reported, not restored."
+    },
+    {
+      "name": "for_each_document",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "never_auto",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "remote_op": "server.for_each_document",
+      "origin": [
+        "rift"
+      ],
+      "description": "Run one typed tool (or snapshot_model, check_rules) over several files the user named: each is opened in the background, read or changed, saved only when asked, and closed again; files already open stay open. Writes are dry-run in each file first and Heimdall asks once for the whole list; mode upgrade opens and saves files of an older Revit year."
+    },
+    {
+      "name": "open_background_document",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:fleet.open",
+      "origin": [
+        "rift"
+      ],
+      "description": "Open a .rvt, .rte or .rfa in the background for a run over several files (not shown; a workshared file only detached); returns a handle. A file already open is reported, never opened twice."
+    },
+    {
+      "name": "close_background_document",
+      "wave": "M8",
+      "toolset": "documents",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "tool:fleet.close",
+      "origin": [
+        "rift"
+      ],
+      "description": "Close a document that open_background_document opened, without saving; refused for any other document, one shown in Revit, or one with unsaved changes unless discard_changes."
+    },
+    {
+      "name": "check_rules",
+      "wave": "M8",
+      "toolset": "lint",
+      "risk": "ask",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "remote_op": "server.check_rules",
+      "origin": [
+        "rift"
+      ],
+      "description": "Check declarative rules (JSON data, a closed set of operators, no code) against the model: every door has a fire rating, rooms are numbered and enclosed, views on sheets follow a pattern, nothing on a workset... Violations paged with element ids; a rule set can be saved to or loaded from a file the user chose."
+    },
+    {
       "name": "list_scope_boxes",
       "wave": "M8",
       "toolset": "organisation",
@@ -5904,6 +6040,51 @@
         "rvt-mcp:revit_workflow_view_cleanup"
       ],
       "description": "Find unused views, empty schedules and naming outliers; delete only what the user agreed to."
+    },
+    {
+      "name": "model_diff",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "What changed in the model since a moment, a file or a change: snapshots, then compare_snapshots, summarised by category."
+    },
+    {
+      "name": "rules_check",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Check the model against rules the user states: write them as a rule set, run check_rules, report violations, save the rule set for next time."
+    },
+    {
+      "name": "model_from_brief",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Model from a written brief step by step: levels, grids, walls, floors, rooms, views, sheets, with a check of each step before the next."
+    },
+    {
+      "name": "issue_package",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Prepare an issue: pre-issue checks, revision, sheet set, then PDF and DWG export, with what changed since the last issue."
+    },
+    {
+      "name": "template_migration",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Move standards from one document to another (view templates, filters, parameters, types) with a comparison before and after."
     },
     {
       "name": "stairs",
