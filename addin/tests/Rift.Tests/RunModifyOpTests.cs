@@ -70,6 +70,8 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
 
     public sealed class FakeWriteGuard : IWriteGuard
     {
+        public bool AllowExports { get; set; }
+
         public List<(long, string, string?)> Added { get; } = new();
 
         public List<(long, string, string?)> Modified { get; } = new();
@@ -277,6 +279,18 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(mode, r.Result["work_mode"]!.GetValue<string>());
         Assert.Equal("modify", r.Result["mode"]!.GetValue<string>());
         Assert.Equal(0, host.AskDialog!.Asked);
+    }
+
+    /// <summary>ADR-045: a Loki run that is kept lets the script's exports through; a dry run and Heimdall do not.</summary>
+    [Theory]
+    [InlineData(WorkMode.Loki, false, true)]
+    [InlineData(WorkMode.Loki, true, false)]
+    [InlineData(WorkMode.Heimdall, true, false)]
+    public void Exports_are_let_through_only_in_a_kept_loki_run(string mode, bool dryRun, bool allowed)
+    {
+        var host = new Host("sandbox", @"C:\w\PLAN_SANDBOX.rvt");
+        Modify(Router(host).Router, ThreeChanges, new JsonObject { ["dry_run"] = dryRun }, mode: mode);
+        Assert.Equal(allowed, host.Guard.AllowExports);
     }
 
     // ── (c) (d) dry run by default, then a kept run ──────────────────────────────────────────

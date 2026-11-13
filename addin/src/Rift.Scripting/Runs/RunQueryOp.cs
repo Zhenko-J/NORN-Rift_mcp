@@ -176,6 +176,8 @@ public sealed class RunQueryOp : IOperationHandler
         engine.SetModuleVariable(Tools.FamilyPrelude.ModuleName, "_ctx", Tools.FamilyPrelude.Context(WritePermits.None, dryRun: true));
 
         IRunGuard guard = host.CreateGuard();
+        // ADR-045: a Loki script may export (PDF, DWG, IFC, images); Heimdall keeps exports for the export tools.
+        guard.AllowExports = trust == ScriptTrust.Unrestricted;
         RunResult? run = null;
         GuardReport report;
         bool timeoutUnavailable = false;
@@ -266,6 +268,8 @@ public sealed class RunQueryOp : IOperationHandler
         engine.SetModuleVariable(Tools.FamilyPrelude.ModuleName, "_ctx", Tools.FamilyPrelude.Context(writes, dryRun));
 
         IWriteGuard guard = host.CreateWriteGuard(writes, dryRun);
+        // ADR-045: a Loki script may export when the run is kept; a dry run still writes no file.
+        guard.AllowExports = trust == ScriptTrust.Unrestricted && !dryRun;
         RunResult? run = null;
         GuardReport report;
         bool timeoutUnavailable = false;

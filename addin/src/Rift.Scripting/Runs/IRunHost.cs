@@ -11,6 +11,12 @@ namespace Rift.Scripting.Runs;
 /// </summary>
 public interface IRunGuard
 {
+    /// <summary>
+    /// ADR-045: true lets the script's exports (Document.Export, image export) through instead of cancelling them. Set
+    /// before <c>Arm</c>, only for a Loki run (and never for a dry run of a modify run). Default: false.
+    /// </summary>
+    bool AllowExports { get => false; set { } }
+
     /// <summary>Opens the groups and subscribes the events. Throws when the guard cannot be armed: the script is then not run.</summary>
     void Arm();
 
@@ -29,6 +35,12 @@ public interface IRunGuard
 /// </summary>
 public interface IWriteGuard
 {
+    /// <summary>
+    /// ADR-045: true lets the script's exports (Document.Export, image export) through instead of cancelling them. Set
+    /// before <c>Arm</c>, only for a Loki run (and never for a dry run of a modify run). Default: false.
+    /// </summary>
+    bool AllowExports { get => false; set { } }
+
     /// <summary>Opens the named group on the target and the read groups elsewhere; subscribes the events.</summary>
     void Arm(string title);
 

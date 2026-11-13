@@ -226,9 +226,25 @@ internal sealed class ReadGuard : IRunGuard
 
     private void OnSynchronizing(object? sender, DocumentSynchronizingWithCentralEventArgs e) => Block(e, "sync");
 
-    private void OnFileExporting(object? sender, FileExportingEventArgs e) => Block(e, "export");
+    /// <inheritdoc/>
+    public bool AllowExports { get; set; }
 
-    private void OnViewExporting(object? sender, ViewExportingEventArgs e) => Block(e, "export");
+    private void OnFileExporting(object? sender, FileExportingEventArgs e) => Export(e);
+
+    private void OnViewExporting(object? sender, ViewExportingEventArgs e) => Export(e);
+
+    /// <summary>ADR-045: an export is cancelled, except in a run that allows it (Loki), where it is only noted.</summary>
+    private void Export(RevitAPIPreEventArgs e)
+    {
+        if (!AllowExports)
+        {
+            Block(e, "export");
+        }
+        else if (!_notes.Contains("export_allowed"))
+        {
+            _notes.Add("export_allowed");
+        }
+    }
 
     private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) => NoteOpened(e.Document);
 

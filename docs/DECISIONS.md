@@ -510,3 +510,17 @@ Status: accepted as code 2026-11-12 (M8, domain autocad; integrated in phase 2),
 8. **Naming the drawing.** `expected_document` with a file extension is sent as a path; a bare file name (`plan.dwg`, `Tower.rvt`) now matches the document whose file name, or title, it is; a value with a folder must be the document's full path.
 
 **Consequences.** AutoCAD changes carry the same promise as Revit's: named, dry run by default, one undo entry, receipt, history, refused without a working mode, agreement before deleting or closing. The guard is weaker than Revit's in two places, to be stated in SECURITY.md: other drawings are only watched (a write there is reported, not undone), and saving or sending commands is refused by name, not vetoed. To be accepted in AutoCAD 2026: `docs/plans/m8-everything/recette/autocad.md`.
+
+## ADR-045 — Exports from a script in Loki
+
+Status: accepted as code 2026-11-13 (owner's request). Amends ADR-037 §4.
+
+**Context.** Since M2 the run guards cancel Revit's `FileExporting` and `ViewExporting` events during a script, like saving, closing and synchronising: `Document.Export` then answers true or false to the script and writes nothing, and the only trace is `blocked: ["export"]` in the run result. In Loki, where an assistant script is trusted and may already write files and start programs, this made an add-in's own export code impossible to try from a script, with a misleading success.
+
+**Decision.**
+1. **Loki lets exports through.** In a Loki run the guard no longer cancels exports: in `run_query`, and in `run_modify` when the run is kept (`dry_run: false`). The run result carries the guard note `export_allowed`; the model is still guarded as before (a query is rolled back, a modify run is one undo entry).
+2. **A dry run writes no file.** A dry run of `run_modify` still cancels exports, in both modes, and says so with `blocked: ["export"]`.
+3. **Heimdall is unchanged.** Exports from a script stay cancelled; the export tools (`export_pdf`, `export_dwg`, `export_ifc`, `export_nwc`, `export_image`, `export_views`) are the way, with their path checks.
+4. **Saving, closing and synchronising** stay cancelled in every mode.
+
+**Consequences.** A Loki script chooses its own export folder: the path checks of the export tools (forbidden roots, no overwrite by default) do not apply to it, which is what Loki already means for files a script writes. SECURITY.md's description of Loki covers it. Not yet played in Revit.
