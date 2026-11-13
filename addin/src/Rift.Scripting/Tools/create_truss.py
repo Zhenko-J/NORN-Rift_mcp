@@ -1,9 +1,14 @@
 # rift-tool: write
 # Create a truss of a truss type along a line (Truss.Create), on the level's plane when the line lies at the level's
 # elevation, else on a horizontal sketch plane at the line's height (M8). inputs: type, from_mm, to_mm, level
-from Autodesk.Revit.DB.Structure import Truss, TrussType
+from Autodesk.Revit.DB.Structure import Truss
 
-t = find_one(collect(TrussType), arg("type", required=True), "truss type")
+# M8 acceptance: Revit's collector refuses OfClass(TrussType) ("exists in the API, but not in Revit's native object
+# model"); truss types are the element types of the Trusses category.
+truss_types = list(FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Truss).WhereElementIsElementType())
+if not truss_types:
+    raise ValueError("the document has no truss type: load a truss family (Trusses category) first")
+t = find_one(truss_types, arg("type", required=True), "truss type")
 p1 = pt(arg("from_mm", required=True))
 p2 = pt(arg("to_mm", required=True))
 if abs(p1.Z - p2.Z) * MM > 0.5:

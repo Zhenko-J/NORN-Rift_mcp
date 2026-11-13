@@ -32,9 +32,20 @@ refs = arg("viewports") or []
 vps = [viewport(r) for r in refs] if refs else on_sheet
 new_type = None
 if arg("type"):
-    cands = [t for t in FilteredElementCollector(doc).WhereElementIsElementType()
-             if t.Category is not None and iid(t.Category.Id) == iid(Category.GetCategory(doc, BuiltInCategory.OST_Viewports).Id)]
-    new_type = find_one(cands, arg("type"), "viewport type")
+    # Viewport types carry no category: the types a viewport accepts come from Revit itself (GetValidTypes).
+    seen = set()
+    cands = []
+    for vp in vps:
+        for i in vp.GetValidTypes():
+            t = doc.GetElement(i)
+            if t is not None and iid(i) not in seen:
+                seen.add(iid(i))
+                cands.append(t)
+    try:
+        new_type = find_one(cands, arg("type"), "viewport type")
+    except ValueError as e:
+        raise ValueError("%s; the viewport types of this sheet are: %s"
+                         % (e, ", ".join("%s (%d)" % (name_of(t), iid(t.Id)) for t in cands[:40]) or "none"))
 offset = arg("label_offset_mm")
 if offset is not None:
     offset = list(offset)

@@ -171,10 +171,23 @@ internal sealed class DocumentFileOp : IToolHandler
         {
             throw new OperationException(ErrorCodes.BadRequest, "open_worksets lists the worksets to open, with worksets 'these' (and only then)", refused: true);
         }
+        bool audit = DocumentFiles.Flag(inputs, "audit", false);
+        Document? alreadyOpen = uiapp.Application.Documents.Cast<Document>()
+            .FirstOrDefault(d => !d.IsLinked && !string.IsNullOrEmpty(d.PathName) && SamePath(d.PathName, path));
+        if (alreadyOpen is not null)
+        {
+            // Revit only shows a file it already has open: detach, audit and the workset choice would not happen.
+            if (detach != "none" || audit || worksets != "last_viewed")
+            {
+                throw new OperationException(ErrorCodes.BadRequest, "'" + Sanitizer.Sanitize(alreadyOpen.Title, 120) + "' is already open in this Revit "
+                    + "session, so detach, audit and worksets cannot apply (Revit would only show it): ask the user to close it first, "
+                    + "or open_document to show it as it is", refused: true);
+            }
+        }
         ModelPath model = ModelPathUtils.ConvertUserVisiblePathToModelPath(path);
         var options = new OpenOptions
         {
-            Audit = DocumentFiles.Flag(inputs, "audit", false),
+            Audit = audit,
             DetachFromCentralOption = detach switch
             {
                 "preserve_worksets" => DetachFromCentralOption.DetachAndPreserveWorksets,
@@ -220,15 +233,30 @@ internal sealed class DocumentFileOp : IToolHandler
             ? uiapp.Application.OpenDocumentFile(model, options)
             : uiapp.OpenAndActivateDocument(model, options, false).Document;
         _services.Log.Write("document opened with options by the assistant (detach=" + detach + ", audit=" + options.Audit + ")");
-        JsonObject described = SettingsDocumentGuards.Describe(doc, background ? "opened in the background" : "opened");
+        JsonObject described = SettingsDocumentGuards.Describe(doc, alreadyOpen is not null ? "already open: shown as it is"
+            : background ? "opened in the background" : "opened");
+        described["already_open"] = alreadyOpen is not null;
         described["detached"] = doc.IsDetached;
-        described["audited"] = options.Audit;
+        described["audited"] = alreadyOpen is null && options.Audit;
         described["worksets"] = worksets;
         if (opened.Count > 0)
         {
             described["opened_worksets"] = new JsonArray(opened.Select(n => (JsonNode?)Sanitizer.Sanitize(n, 120)).ToArray());
         }
         return described;
+    }
+
+    /// <summary>Whether two file paths name the same file (full paths compared, case ignored as Windows does).</summary>
+    private static bool SamePath(string a, string b)
+    {
+        try
+        {
+            return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     private static JsonNode FileInfo(JsonObject inputs)

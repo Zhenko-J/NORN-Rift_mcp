@@ -30,6 +30,17 @@ if rename and any(loc.Name == rename for loc in doc.ProjectLocations):
 before = doc.ActiveProjectLocation
 before_angle = math.degrees(before.GetProjectPosition(XYZ.Zero).Angle)
 
+
+def site_elevation_mm():
+    """The site's height above sea level (SiteLocation.Elevation, read-only: Revit derives it from the place)."""
+    try:
+        return round(doc.SiteLocation.Elevation * MM, 1)
+    except Exception:
+        return None
+
+
+before_elevation = site_elevation_mm()
+
 with tx("set_project_location"):
     created = False
     if site_name and target is None:
@@ -63,3 +74,10 @@ result = {"site": loc.Name, "created": created, "previous_site": before.Name,
                                       "after": round(math.degrees(loc.GetProjectPosition(XYZ.Zero).Angle), 6)},
           "place_name": site.PlaceName, "latitude_deg": round(math.degrees(site.Latitude), 6),
           "longitude_deg": round(math.degrees(site.Longitude), 6), "time_zone": site.TimeZone}
+after_elevation = site_elevation_mm()
+result["site_elevation_mm"] = {"before": before_elevation, "after": after_elevation}
+if before_elevation is not None and after_elevation is not None and abs(after_elevation - before_elevation) > 0.5:
+    result["warning"] = ("Revit recomputed the site's elevation above sea level from the new place (%s mm -> %s mm); "
+                         "its API cannot set it back: the project base point and shared coordinates are not changed "
+                         "(set_project_base_point), but anything reading the site elevation (sun, energy) follows the "
+                         "new value" % (before_elevation, after_elevation))

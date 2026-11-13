@@ -120,6 +120,17 @@ with tx("edit_circuit"):
             created = [iid(w.Id) for w in (wires or [])]
     except Exception as e:
         raise ValueError("Revit refused %s on circuit %s: %s" % (operation, es.CircuitNumber, getattr(e, "Message", e)))
+    if operation == "wires" and not created:
+        # M8 acceptance: NewWires drew nothing and the tool answered ok with 0 wires. Now a clear refusal with the cause
+        # Revit does not give: the members (and panel) visible in the view are counted.
+        shown = set(iid(i) for i in FilteredElementCollector(doc, plan.Id).WhereElementIsNotElementType().ToElementIds())
+        seen = sorted(m for m in members if m in shown)
+        base_el = safe(lambda: es.BaseEquipment)
+        raise ValueError("Revit drew no wire for circuit %s in view '%s': %d of its %d elements are visible there%s."
+                         " Wires are drawn only between elements shown in that plan view (on its level, in its view"
+                         " range): pick the plan where the circuit's elements are, or draw the wires in Revit"
+                         % (es.CircuitNumber, plan.Name, len(seen), len(members),
+                            "" if base_el is None else (", panel %s" % ("visible" if iid(base_el.Id) in shown else "not visible"))))
     if not added:
         raise ValueError("Revit refused to add the elements to circuit %s (voltage, poles or system type do not match)"
                          % es.CircuitNumber)

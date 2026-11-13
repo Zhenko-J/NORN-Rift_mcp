@@ -39,14 +39,30 @@ for ref in arg("element_ids", required=True):
         members.append((el, free))
 if len(members) > 2000:
     raise ValueError("%d elements: 2000 at most per call" % len(members))
-base_conn = None
+def classification_of(c):
+    """The system classification a connector is made for (DuctSystemType or PipeSystemType), as text, or None."""
+    return safe(lambda: str(c.DuctSystemType)) if kind == "mechanical" else safe(lambda: str(c.PipeSystemType))
+
+
+def connector_again(owner_id, conn_id):
+    """The connector conn_id of element owner_id, read again (a Connector object does not survive a regeneration)."""
+    for c in connectors_of(doc.GetElement(to_id(owner_id))):
+        if safe(lambda: c.Id) == conn_id:
+            return c
+    return None
+
+
+base_ref = None
 base = None
 if arg("base_equipment") is not None:
     base = element(arg("base_equipment"), "base equipment")
     free = free_connectors(base, domain)
     if not free:
         raise ValueError("equipment %d has no free %s connector to feed the system" % (iid(base.Id), kind))
-    base_conn = free[0]
+    # the connector made for the system's classification (Supply Air...) first, else the first free one
+    wanted = safe(lambda: str(sys_type.SystemClassification))
+    best = [c for c in free if wanted is not None and classification_of(c) == wanted] or free
+    base_ref = (iid(base.Id), best[0].Id)
     members = [(e, f) for e, f in members if iid(e.Id) != iid(base.Id)]
 cs = ConnectorSet()
 for el, free in members:
@@ -55,13 +71,27 @@ for el, free in members:
 with tx("create_mep_system"):
     try:
         system = sys_cls.Create(doc, sys_type.Id, name) if name is not None else sys_cls.Create(doc, sys_type.Id)
-        if base_conn is not None:
-            system.BaseEquipmentConnector = base_conn
         if cs.Size > 0:
             system.Add(cs)
     except Exception as e:
         raise ValueError("Revit could not create the %s system: %s" % (kind, getattr(e, "Message", e)))
     doc.Regenerate()
+    # M8 acceptance: the base equipment connector was read before the creation and set on the new system, where it
+    # was no longer valid. It is now read again from the equipment after the creation and the regeneration.
+    if base_ref is not None:
+        system = doc.GetElement(system.Id)
+        base_conn = connector_again(*base_ref)
+        if base_conn is None:
+            raise ValueError("the connector of equipment %d is no longer available after the system was created"
+                             % base_ref[0])
+        try:
+            system.BaseEquipmentConnector = base_conn
+        except Exception as e:
+            raise ValueError("Revit refused equipment %d as the base equipment of the %s system (its connector is"
+                             " made for %s, the system type for %s): %s"
+                             % (base_ref[0], kind, classification_of(base_conn), safe(lambda: sys_type.SystemClassification),
+                                getattr(e, "Message", e)))
+        doc.Regenerate()
     be = safe(lambda: system.BaseEquipment)
     inside = sorted(iid(e.Id) for e in (safe(lambda: list(system.Elements), []) or []))
     sys_name = name_of(system)

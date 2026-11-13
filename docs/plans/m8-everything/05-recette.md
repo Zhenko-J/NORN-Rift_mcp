@@ -305,9 +305,9 @@ Cause retenue (lecture du code et de l'API) : le script lisait avant la transact
 
 Points déclarés par le fragment `mep_structure` :
 
-- [ ] create_mep_segment (M7 defect fixed in M8): on a SANDBOX copy with a duct [0,6000,2500]->[8000,6000,2500] already there, create a second duct from [8000,6000,2500] to [8000,9000,2500]: kept, connected at its start to the first one, no 'referenced object is not valid'; repeat with the same points as the first duct: kept with a warning, not an error.
+- [ ] create_mep_segment (M7 defect fixed in M8): on a SANDBOX copy with a duct [0,6000,2500]->[8000,6000,2500] already there, create a second duct from [8000,6000,2500] to [8000,9000,2500]: kept, connected at its start to the first one, no 'referenced object is not valid'; repeat with the same points as the first duct: kept with a warning, not an error (the end over the first duct is listed in not_connected with the reason).
 - [ ] create_circuit on two receptacles with a panel: get_panel_schedule lists the circuit with its load name and rating; edit_circuit remove of the last element is refused.
-- [ ] edit_circuit wires in a plan view: NewWires draws one wire run per circuit (arc or chamfer).
+- [ ] edit_circuit wires in a plan view: NewWires draws one wire run per circuit (arc or chamfer); when it draws none, the call is refused with the members visible in the view.
 - [ ] create_panel_schedule without a template: the view is created and GetPanel() is the panel.
 - [ ] set_mep_insulation add then set then remove on a duct and its elbow: thickness read back in mm; remove deletes the insulation only (Heimdall asks first).
 - [ ] create_mep_flex from an air terminal connector to a duct end: both ends connected.
@@ -328,7 +328,7 @@ Points déclarés par le fragment `mep_structure` :
 - [ ] create_analytical_element member with physical: the association reads back both ways.
 - [ ] create_structural_load point free (no host) and line on an analytical member: kN values read back by list_structural_loads.
 - [ ] edit_load_cases create_case then create_combination 1.35 G + 1.5 Q: factors read back by get_structural_settings.
-- [ ] create_boundary_condition point at the end of an analytical member (end reference from its curve) and area on an analytical panel.
+- [ ] create_boundary_condition point at the end of an analytical member (end reference from AnalyticalElement.GetReference with a start/end point selector) and area on an analytical panel.
 - [ ] edit_structural_framing set extensions, release pinned, cope, join_end, attach a column top to a floor and detach it.
 
 ## modelling — escaliers, garde-corps, ouvertures, murs-rideaux, toposolides, formes, toits par extrusion, lignes de modèle, plans de référence, DirectShape, murs, pièces et assemblages
@@ -514,7 +514,7 @@ Points déclarés par le fragment `settings_schedules_worksharing_documents` :
 - [ ] get_project_standards: every kind answers a page on a project; units match Manage > Project Units; line_styles match Manage > Additional Settings > Line Styles (weight, colour, pattern); fill_patterns grids in mm match a known .pat pattern.
 - [ ] create_special_schedule: key (Rooms) with key_parameter, material_takeoff (Walls), sheet_list, view_list, note_block (a generic annotation family), keynote_legend; revision_schedule inside a title block family opened in the background.
 - [ ] edit_key_schedule add_rows adds exactly one row per key (InsertRow on the body section at LastRowNumber + 1), its Key Name is set; assign gives rooms the key and their keyed values follow.
-- [ ] add_schedule_calculated_field: percentage of Area by Level; combined of Number and Name with a separator; kind formula is refused before anything changes.
+- [ ] add_schedule_calculated_field: combined of Number and Name with a separator (no trailing separator); kinds formula and percentage are refused before anything changes.
 - [ ] set_schedule_appearance: grand totals with count and title; group_headers groups the two columns' headers (header section last row); a field style in bold red shows in the schedule and on the sheet.
 - [ ] remove_schedule_field asks in Heimdall (CONFIRM_IN_CHAT), removes the column and its sorting; duplicate_schedule copies fields, sorting and filters.
 - [ ] split_schedule segments 3, then place segment 1 on another sheet: segments listed with their heights in mm; ScheduleSheetInstance.Create with a segment index.

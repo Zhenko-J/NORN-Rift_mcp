@@ -47,16 +47,31 @@ if kind == "path":
         raise ValueError("path needs boundary_mm: the polyline of the path, at least 2 points")
     for c in lines(points, False):
         curves.Add(c)
-if kind == "area":
-    rtype, bar = pick(AreaReinforcementType, arg("type"), "area reinforcement type"), pick(RebarBarType, arg("bar_type"), "rebar bar type")
-elif kind == "path":
-    rtype, bar = pick(PathReinforcementType, arg("type"), "path reinforcement type"), pick(RebarBarType, arg("bar_type"), "rebar bar type")
+# M8 acceptance: a document without area or path reinforcement type refused; Revit's default type is now created
+# (AreaReinforcementType.CreateDefaultAreaReinforcementType, PathReinforcementType.CreateDefaultPathReinforcementType)
+# when no type is named and the document has none.
+DEFAULTS = {"area": (AreaReinforcementType, "CreateDefaultAreaReinforcementType", "area reinforcement type"),
+            "path": (PathReinforcementType, "CreateDefaultPathReinforcementType", "path reinforcement type")}
+make_default = None
+if kind in DEFAULTS:
+    cls, maker, what = DEFAULTS[kind]
+    if arg("type") or list(collect(cls)):
+        rtype = pick(cls, arg("type"), what)
+    else:
+        rtype, make_default = None, (cls, maker)
+    bar = pick(RebarBarType, arg("bar_type"), "rebar bar type")
 elif kind == "fabric_area":
     rtype, bar = pick(FabricAreaType, arg("type"), "fabric area type"), pick(FabricSheetType, arg("fabric_sheet_type"), "fabric sheet type")
 else:
     rtype, bar = pick(FabricSheetType, arg("type") or arg("fabric_sheet_type"), "fabric sheet type"), None
 flip = bool(arg("flip", False))
 with tx("create_surface_reinforcement"):
+    if make_default is not None:
+        try:
+            rtype = doc.GetElement(getattr(make_default[0], make_default[1])(doc))
+        except Exception as e:
+            raise ValueError("the document has no %s reinforcement type and Revit could not create its default one: %s"
+                             % (kind, getattr(e, "Message", e)))
     try:
         if kind == "area":
             if curves.Count:
@@ -81,10 +96,18 @@ with tx("create_surface_reinforcement"):
         raise ValueError("Revit could not create the %s reinforcement in host %d: %s" % (kind, iid(host.Id), getattr(e, "Message", e)))
     if made is None:
         raise ValueError("Revit created no %s reinforcement" % kind)
+    made_id = made.Id
     doc.Regenerate()
+    # M8 acceptance: the single fabric sheet was no longer valid after the regeneration ('referenced object is not
+    # valid'); the element is read again by its id and a removal is reported clearly.
+    made = doc.GetElement(made_id)
+    if made is None or not made.IsValidObject:
+        raise ValueError("Revit did not keep the %s in host %d after creating it%s" % (
+            kind, iid(host.Id), " (a single sheet of this type may not fit the host: kind fabric_area with this"
+                                " fabric_sheet_type covers a boundary)" if kind == "fabric_sheet" else ""))
     part_ids = sorted(iid(i) for i in parts)
 result = {"id": iid(made.Id), "kind": kind, "host": {"id": iid(host.Id), "category": cat_name(host)},
-          "type": {"id": iid(rtype.Id), "name": name_of(rtype)},
+          "type": {"id": iid(rtype.Id), "name": name_of(rtype), "created_default": make_default is not None},
           "bar_type": {"id": iid(bar.Id), "name": name_of(bar)} if bar is not None else None,
           "boundary_mm": [pt_mm(p) for p in points] if points else "host boundary",
           "major_direction": [round(major.X, 4), round(major.Y, 4), round(major.Z, 4)], "parts": listed(part_ids)}

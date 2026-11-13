@@ -126,6 +126,57 @@ def has_inserts(el):
         return False
 
 
+def same_curve(c, piece):
+    """Whether an element's curve now runs where the piece was meant to (both ends within 0.5 mm, in order)."""
+    if c is None or not c.IsBound:
+        return False
+    return all(c.GetEndPoint(i).DistanceTo(piece.GetEndPoint(i)) * MM < 0.5 for i in (0, 1))
+
+
+def split_into(el, pieces):
+    """Split el into pieces (curves in order along it): el keeps the first, a copy takes each other one. Returns the
+    ids Revit made.
+
+    Every copy is taken from the untouched element before any curve changes, and a wall's ends are kept from joining
+    while the pieces are laid: a piece laid next to one already joined to it dragged that one's end along, which shifted
+    the pieces of a split at several points by one piece length. Each piece is then checked and laid again if a join
+    moved it; the split is refused if one still does not run where it should."""
+    made_ids, twins = [], []
+    for _ in range(len(pieces) - 1):
+        made = [doc.GetElement(i) for i in ElementTransformUtils.CopyElement(doc, el.Id, XYZ.Zero)]
+        twin = [m for m in made if m is not None and m.GetType().Name == el.GetType().Name]
+        if not twin:
+            raise ValueError("Revit copied nothing of element %d" % iid(el.Id))
+        twins.append(twin[0])
+        made_ids.extend(m.Id for m in made if m is not None)
+    targets = list(zip([el] + twins, pieces))
+    unjoined = []
+    for target, _ in targets:
+        if isinstance(target, Wall):
+            for end in (0, 1):
+                if WallUtils.IsWallJoinAllowedAtEnd(target, end):
+                    WallUtils.DisallowWallJoinAtEnd(target, end)
+                    unjoined.append((target, end))
+    for target, piece in targets:
+        set_curve(target, piece)
+    doc.Regenerate()
+    for target, end in unjoined:
+        WallUtils.AllowWallJoinAtEnd(target, end)
+    for _ in range(3):
+        doc.Regenerate()
+        wrong = [(t, p) for t, p in targets if not same_curve(curve_of(t), p)]
+        if not wrong:
+            return made_ids
+        for target, piece in wrong:
+            set_curve(target, piece)
+    doc.Regenerate()
+    wrong = [iid(t.Id) for t, p in targets if not same_curve(curve_of(t), p)]
+    if wrong:
+        raise ValueError("the pieces %s of element %d do not stay where the split puts them (joined ends move them): "
+                         "split at one point per call, or with Revit's Split Element" % (wrong, iid(el.Id)))
+    return made_ids
+
+
 op = str(arg("operation", required=True))
 if op not in OPS:
     raise ValueError("operation must be %s, not '%s'" % (", ".join(OPS), op))
@@ -284,14 +335,7 @@ with tx("reshape_elements"):
                     pieces.append(new_id)
                     created.append(new_id)
             elif action == "pieces":
-                set_curve(el, data[0])
-                for piece in data[1:]:
-                    made = [doc.GetElement(i) for i in ElementTransformUtils.CopyElement(doc, el.Id, XYZ.Zero)]
-                    twin = [m for m in made if m is not None and m.GetType().Name == el.GetType().Name]
-                    if not twin:
-                        raise ValueError("Revit copied nothing of element %d" % iid(el.Id))
-                    set_curve(twin[0], piece)
-                    created.extend(m.Id for m in made if m is not None)
+                created.extend(split_into(el, data))
         except Exception as e:
             if isinstance(e, ValueError):
                 raise e

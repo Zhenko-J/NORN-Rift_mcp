@@ -60,6 +60,37 @@ def open_at(point, domain, exclude_id):
     return best[1] if best is not None else None
 
 
+def overlap_mm(a0, a1, b0, b1):
+    """Length (mm) shared by segments a0-a1 and b0-b1 when they lie on one line (within 1 mm), else 0. M8 acceptance:
+    connecting a segment drawn over an existing one made Revit drop the new segment ('referenced object is not
+    valid'); such an end is now left unconnected with a warning."""
+    ax = a1 - a0
+    la = ax.GetLength()
+    if la * MM < TOLERANCE_MM:
+        return 0.0
+    u = ax.Normalize()
+
+    def off(p):
+        v = p - a0
+        return (v - u.Multiply(v.DotProduct(u))).GetLength() * MM
+
+    if off(b0) > TOLERANCE_MM or off(b1) > TOLERANCE_MM:
+        return 0.0
+    t0, t1 = sorted(((b0 - a0).DotProduct(u), (b1 - a0).DotProduct(u)))
+    return max(0.0, min(la, t1) - max(0.0, t0)) * MM
+
+
+def overlapped_by(ref, a0, a1):
+    """Id of ref's owner when it is a straight MEP curve the new segment a0-a1 runs along, else None."""
+    if ref is None:
+        return None
+    owner = doc.GetElement(to_id(ref[0]))
+    line = safe(lambda: owner.Location.Curve)
+    if line is None or not isinstance(line, Line):
+        return None
+    return ref[0] if overlap_mm(a0, a1, line.GetEndPoint(0), line.GetEndPoint(1)) > TOLERANCE_MM else None
+
+
 def positive(key):
     v = arg(key)
     if v is None:
@@ -189,6 +220,17 @@ host_id = iid(start_conn.Owner.Id) if start_conn is not None else -1
 end_conn = open_at(end, domain, host_id) if want_connect else None
 other_start = open_at(start, domain, -1) if want_connect and start_conn is None else None
 start_ref, end_ref = ref_of(start_conn or other_start), ref_of(end_conn)
+not_connected = []
+for label, ref in (("start", start_ref), ("end", end_ref)):
+    over = overlapped_by(ref, start, end)
+    if over is not None:
+        reason = "the new %s runs along element %d (overlapping segment): its %s end is left unconnected" % (kind, over, label)
+        warnings.append(reason)
+        not_connected.append({"end": label, "element_id": over, "index": ref[2], "reason": reason})
+        if label == "start":
+            start_ref = None
+        else:
+            end_ref = None
 
 with tx("create_mep_segment"):
     try:
@@ -217,29 +259,48 @@ with tx("create_mep_segment"):
     # before the creation and the regeneration may no longer be valid, and the old code dereferenced them again in its
     # except branch. Each connector is now found again from its owner's id and its connector id after the
     # regeneration (and after each connection), and only the ids kept beforehand are used in messages.
+    # M8 acceptance: a failed connection never makes the creation fail. Each connection runs in a sub-transaction; when
+    # Revit refuses it, or when the new segment no longer exists after it, the sub-transaction is rolled back and the
+    # end is reported in not_connected with the reason. The segment is always read again by its id.
+    seg_id = seg.Id
     connected = []
     targets = [("start", start, start_ref), ("end", end, end_ref)]
     if targets[0][2] is not None and targets[1][2] is not None and targets[0][2][0] == targets[1][2][0]:
-        warnings.append("both ends meet open connectors of element %d (an overlapping segment?): the end is left"
-                        " unconnected" % targets[1][2][0])
+        reason = ("both ends meet open connectors of element %d (an overlapping segment?): the end is left"
+                  " unconnected" % targets[1][2][0])
+        warnings.append(reason)
+        not_connected.append({"end": "end", "element_id": targets[1][2][0], "index": targets[1][2][2], "reason": reason})
         targets[1] = ("end", end, None)
     for label, point, ref in targets:
         if ref is None:
             continue
-        ends = [c for c in connectors_of(doc.GetElement(seg.Id)) if safe(lambda: c.ConnectorType) == ConnectorType.End]
+        ends = [c for c in connectors_of(doc.GetElement(seg_id)) if safe(lambda: c.ConnectorType) == ConnectorType.End]
         other = connector_by(ref)
         if other is None or not ends:
-            warnings.append("the open connector of element %d at the %s is no longer available" % (ref[0], label))
+            reason = "the open connector of element %d at the %s is no longer available" % (ref[0], label)
+            warnings.append(reason)
+            not_connected.append({"end": label, "element_id": ref[0], "index": ref[2], "reason": reason})
             continue
         mine = min(ends, key=lambda c: c.Origin.DistanceTo(point))
+        sub = SubTransaction(doc)
+        sub.Start()
         try:
             mine.ConnectTo(other)
+            doc.Regenerate()
+            again = doc.GetElement(seg_id)
+            if again is None or not again.IsValidObject:
+                raise ValueError("Revit removed the new %s when connecting it" % kind)
+            sub.Commit()
             connected.append({"end": label, "element_id": ref[0], "index": ref[2]})
         except Exception as e:
-            if label == "start" and start_conn is not None:
-                raise ValueError("Revit refused to connect the new %s to connector %d of element %d: %s"
-                                 % (kind, idx, host_id, e))
-            warnings.append("could not connect the %s end to element %d: %s" % (label, ref[0], e))
+            if sub.HasStarted() and not sub.HasEnded():
+                sub.RollBack()
+            reason = "could not connect the %s end to element %d: %s" % (label, ref[0], getattr(e, "Message", e))
+            warnings.append(reason)
+            not_connected.append({"end": label, "element_id": ref[0], "index": ref[2], "reason": reason})
+    seg = doc.GetElement(seg_id)
+    if seg is None or not seg.IsValidObject:
+        raise ValueError("Revit did not keep the new %s" % kind)
     size = {}
     for bip, key in zip(SIZE_BIPS[kind], ("diameter_mm", "width_mm", "height_mm")):
         p = seg.get_Parameter(getattr(BuiltInParameter, bip)) if bip is not None else None
@@ -249,4 +310,4 @@ result = {"id": iid(seg.Id), "kind": kind, "type": {"id": iid(seg_type.Id), "nam
           "system_type": {"id": iid(sys_type.Id), "name": name_of(sys_type)} if sys_type is not None else None,
           "level": {"id": iid(lvl.Id), "name": lvl.Name}, "from_mm": pt_mm(start), "to_mm": pt_mm(end),
           "length_mm": round(start.DistanceTo(end) * MM, 1), "size": size, "size_from_connector": inherited,
-          "connected": connected, "warnings": warnings}
+          "connected": connected, "not_connected": not_connected, "warnings": warnings}

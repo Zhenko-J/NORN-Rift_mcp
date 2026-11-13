@@ -2,6 +2,9 @@
 # The grid of a curtain wall (M8 modelling): counts, then one page of its grid lines (U and V, with their position along
 # the wall or height above its base), its panels (type, family, the grid lines they sit between) or its mullions.
 # inputs: wall, part=lines, limit, offset
+
+from System.Runtime.CompilerServices import StrongBox
+
 wall = element(arg("wall", required=True), "wall")
 if not isinstance(wall, Wall) or wall.CurtainGrid is None:
     raise ValueError("element %d is not a curtain wall (no curtain grid)" % iid(wall.Id))
@@ -36,13 +39,19 @@ def line_row(gl, family):
 
 
 def ref_lines(panel):
+    """The U and V grid lines a panel sits on. Panel.GetRefGridLines(ref ElementId, ref ElementId) takes its two by-ref
+    arguments as StrongBoxes in IronPython 3.4 (the call without them raises "takes exactly 2 arguments")."""
+    u_box = StrongBox[ElementId](ElementId.InvalidElementId)
+    v_box = StrongBox[ElementId](ElementId.InvalidElementId)
     try:
-        found = panel.GetRefGridLines()
-        if isinstance(found, tuple) and len(found) >= 2:
-            return [iid(found[-2]) if iid(found[-2]) > 0 else None, iid(found[-1]) if iid(found[-1]) > 0 else None]
+        panel.GetRefGridLines(u_box, v_box)
     except Exception:
-        pass
-    return [None, None]
+        return [None, None]
+    found = []
+    for box in (u_box, v_box):
+        value = box.Value
+        found.append(iid(value) if value is not None and iid(value) > 0 else None)
+    return found
 
 
 summary = {"wall": iid(wall.Id), "type": name_of(wall.WallType), "u_lines": grid.NumULines, "v_lines": grid.NumVLines,
@@ -71,6 +80,10 @@ else:
                      "to_mm": pt_mm(c.GetEndPoint(1)) if c is not None else None,
                      "locked": m.Lock if isinstance(m, Mullion) and m.Lockable else None})
 
-result = page(rows, order="id", name=part)
-result.update(summary)
+# The counts come first and the page after: with part panels or mullions the paged list has the same key as the count
+# ("panels", "mullions") and must win; every count stays readable under "counts".
+result = dict(summary)
+result["counts"] = {"u_lines": summary["u_lines"], "v_lines": summary["v_lines"], "panels": summary["panels"],
+                    "mullions": summary["mullions"], "cells": summary["cells"]}
+result.update(page(rows, order="id", name=part))
 result["part"] = part

@@ -4833,7 +4833,7 @@
       "origin": [
         "rift"
       ],
-      "description": "Create area reinforcement, path reinforcement, a fabric area or a fabric sheet in a concrete host (floor, wall, foundation)."
+      "description": "Create area reinforcement, path reinforcement, a fabric area or a fabric sheet in a concrete host (floor, wall, foundation). Revit's default area or path reinforcement type is created when the document has none."
     },
     {
       "name": "set_rebar_cover",
@@ -4952,7 +4952,7 @@
       "origin": [
         "rift"
       ],
-      "description": "Create a point, line or area load on an analytical element (or free for a point), with force and moment in kN, kN/m or kN/m2, in a load case."
+      "description": "Create a point, line or area load on an analytical element (or free for a point), with force and moment in kN, kN/m or kN/m2, in a load case. Without a load type in the document, Revit's default type is used."
     },
     {
       "name": "edit_load_cases",
@@ -5547,7 +5547,7 @@
       "origin": [
         "rift"
       ],
-      "description": "Add a calculated column to a schedule: a percentage of a field (by a grouping field), or a combined parameter. Revit's API cannot write a schedule formula: kind formula is refused with what to do instead."
+      "description": "Add a combined parameter column to a schedule (several parameters in one column). Revit's API cannot create a calculated value: kinds formula and percentage are refused with what to do instead."
     },
     {
       "name": "set_schedule_appearance",

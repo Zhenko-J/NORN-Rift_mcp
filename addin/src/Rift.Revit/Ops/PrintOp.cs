@@ -22,7 +22,8 @@ namespace Rift.Revit.Ops;
 /// and sheets with Revit's <c>PrintManager</c> to a named printer (paper, or a PDF printer writing to a file the user
 /// named). Printing produces paper or a file outside the model and cannot be called back: it needs a working mode, is
 /// refused while another agent add-in is loaded, and Heimdall asks the user first. The printer, range and print setting
-/// are chosen in one transaction <c>Agent: print_sheets</c> (Revit keeps them as the document's in-session settings).
+/// are chosen in one transaction <c>Agent: print_sheets</c>; Revit's printer is session-wide, so the session's printer
+/// and print settings are put back as they were after the print, on success and on failure.
 /// </summary>
 [DiscoveredToolHandler]
 internal sealed class PrintOp : IToolHandler
@@ -62,60 +63,93 @@ internal sealed class PrintOp : IToolHandler
         string? toFile = DocumentFiles.Text(inputs, "to_file") is { } f
             ? DocumentFiles.Check(f, s_fileExtensions, "to_file", mustExist: false, DocumentFiles.Flag(inputs, "overwrite", false), _services.ForbiddenRoots)
             : null;
+        if (toFile is not null && copies > 1)
+        {
+            throw new OperationException(ErrorCodes.BadRequest, "copies apply to paper only: printing to a file writes one file (pass copies 1)", refused: true);
+        }
         progress.Report((10, name));
+        // Revit's printer is session-wide (every open document follows SelectNewPrintDriver) and rolling a transaction back
+        // does not put it back: the printer, print setting, range, view set and print-to-file state are read here and put
+        // back after the print, on success and on failure alike.
+        PrintState original = PrintState.Read(doc.PrintManager);
+        string usedPrinter = original.Printer;
+        string step = "reading the printer";
+        bool submitted = false;
+        List<string> restoreFailed = new();
         try
         {
-            PrintManager pm = doc.PrintManager;
-            bool submitted;
-            using (var t = new Transaction(doc, "Agent: print_sheets"))
+            using var t = new Transaction(doc, "Agent: print_sheets");
+            t.Start();
+            try
             {
-                t.Start();
-                try
+                PrintManager pm = doc.PrintManager;
+                if (printer is not null && !string.Equals(printer, pm.PrinterName, StringComparison.Ordinal))
                 {
-                    if (printer is not null)
-                    {
-                        pm.SelectNewPrintDriver(printer);
-                    }
-                    pm.PrintRange = PrintRange.Select;
-                    var set = new ViewSet();
-                    foreach (View v in views)
-                    {
-                        set.Insert(v);
-                    }
-                    pm.ViewSheetSetting.CurrentViewSheetSet.Views = set;
-                    if (setting is not null)
-                    {
-                        pm.PrintSetup.CurrentPrintSetting = setting;
-                    }
-                    pm.CombinedFile = combined;
-                    pm.CopyNumber = copies;
-                    pm.PrintToFile = toFile is not null;
-                    if (toFile is not null)
-                    {
-                        pm.PrintToFileName = toFile;
-                    }
-                    pm.Apply();
-                    progress.Report((40, "submitting " + views.Count + " view(s) to " + pm.PrinterName));
-                    submitted = pm.SubmitPrint();
-                    t.Commit();
+                    step = "selecting the printer '" + printer + "'";
+                    pm.SelectNewPrintDriver(printer);
+                    pm = doc.PrintManager;
                 }
-                finally
+                usedPrinter = pm.PrinterName;
+                // Order matters: Revit answers "This property is not available" for a property the current state does
+                // not offer (CombinedFile and PrintToFileName exist only once PrintToFile is on; copies only on paper).
+                step = "choosing the views";
+                pm.PrintRange = PrintRange.Select;
+                ViewSheetSetting vss = pm.ViewSheetSetting;
+                vss.CurrentViewSheetSet = vss.InSession;
+                var set = new ViewSet();
+                foreach (View v in views)
                 {
-                    if (t.HasStarted() && !t.HasEnded())
+                    set.Insert(v);
+                }
+                vss.CurrentViewSheetSet.Views = set;
+                if (setting is not null)
+                {
+                    step = "choosing the print setting";
+                    pm.PrintSetup.CurrentPrintSetting = setting;
+                }
+                step = toFile is not null ? "turning print to file on" : "turning print to file off";
+                if (pm.PrintToFile != (toFile is not null))
+                {
+                    pm.PrintToFile = toFile is not null;
+                }
+                if (toFile is not null)
+                {
+                    if (views.Count > 1)
+                    {
+                        step = "choosing a combined file";
+                        pm.CombinedFile = combined;
+                    }
+                    step = "naming the file";
+                    pm.PrintToFileName = toFile;
+                }
+                else if (pm.CopyNumber != copies)
+                {
+                    step = "setting the number of copies";
+                    pm.CopyNumber = copies;
+                }
+                step = "applying the print settings";
+                pm.Apply();
+                progress.Report((40, "submitting " + views.Count + " view(s) to " + usedPrinter));
+                step = "submitting the print";
+                submitted = pm.SubmitPrint();
+            }
+            finally
+            {
+                // Put the session back first (inside the open transaction, which Revit needs for the print setting and
+                // the view set), then keep the transaction on success, roll it back on failure.
+                restoreFailed = original.Restore(doc);
+                if (t.HasStarted() && !t.HasEnded())
+                {
+                    if (submitted)
+                    {
+                        t.Commit();
+                    }
+                    else
                     {
                         t.RollBack();
                     }
                 }
             }
-            _services.Log.Write("print submitted by the assistant (" + views.Count + " views, to file=" + (toFile is not null) + ")");
-            JsonObject described = SettingsDocumentGuards.Describe(doc, submitted ? "submitted to the printer" : "the printer refused the job");
-            described["printer"] = Sanitizer.Sanitize(pm.PrinterName, 200);
-            described["views"] = new JsonArray(views.Select(v => (JsonNode?)new JsonObject { ["id"] = v.Id.Value, ["name"] = Sanitizer.Sanitize(v.Name, 260) }).ToArray());
-            described["copies"] = copies;
-            described["to_file"] = toFile;
-            described["submitted"] = submitted;
-            described["undo"] = "paper or a file cannot be called back; the print settings chosen are one undo entry 'Agent: print_sheets'";
-            return described;
         }
         catch (OperationException)
         {
@@ -123,8 +157,118 @@ internal sealed class PrintOp : IToolHandler
         }
         catch (Exception ex) when (SettingsDocumentGuards.IsRevitRefusal(ex))
         {
-            _services.Log.Write(name + " failed: " + ex.GetType().Name + " " + ex.Message);
-            throw new OperationException(ErrorCodes.BadRequest, name + " failed: " + Sanitizer.Sanitize(ex.Message, 300), refused: true);
+            _services.Log.Write(name + " failed while " + step + ": " + ex.GetType().Name + " " + ex.Message);
+            string restored = restoreFailed.Count == 0
+                ? " The printer and print settings are back as they were ('" + Sanitizer.Sanitize(original.Printer, 120) + "')."
+                : " Could not put back: " + string.Join("; ", restoreFailed) + " (the session printer was '" + Sanitizer.Sanitize(original.Printer, 120) + "').";
+            throw new OperationException(ErrorCodes.BadRequest,
+                name + " failed while " + Sanitizer.Sanitize(step, 160) + ": " + Sanitizer.Sanitize(ex.Message, 300)
+                + " (printer '" + Sanitizer.Sanitize(usedPrinter, 120) + "')." + restored, refused: true);
+        }
+        _services.Log.Write("print submitted by the assistant (" + views.Count + " views, to file=" + (toFile is not null) + ")");
+        JsonObject described = SettingsDocumentGuards.Describe(doc, submitted ? "submitted to the printer" : "the printer refused the job");
+        described["printer"] = Sanitizer.Sanitize(usedPrinter, 200);
+        described["views"] = new JsonArray(views.Select(v => (JsonNode?)new JsonObject { ["id"] = v.Id.Value, ["name"] = Sanitizer.Sanitize(v.Name, 260) }).ToArray());
+        described["copies"] = copies;
+        described["to_file"] = toFile;
+        described["submitted"] = submitted;
+        described["session_printer"] = Sanitizer.Sanitize(original.Printer, 200);
+        described["settings_restored"] = restoreFailed.Count == 0;
+        if (restoreFailed.Count > 0)
+        {
+            described["restore_failed"] = new JsonArray(restoreFailed.Select(s => (JsonNode?)s).ToArray());
+        }
+        described["undo"] = "paper or a file cannot be called back; the session's printer and print settings are put back as they were";
+        return described;
+    }
+
+    /// <summary>The session's print state before the call, put back after it (Revit's printer is shared by every open document).</summary>
+    private sealed class PrintState
+    {
+        public string Printer { get; private init; } = "";
+        private IPrintSetting? _setting;
+        private PrintRange _range;
+        private bool _toFile;
+        private IViewSheetSet? _currentSet;
+        private ViewSet? _inSessionViews;
+
+        public static PrintState Read(PrintManager pm)
+        {
+            var s = new PrintState { Printer = pm.PrinterName };
+            s._setting = Try(() => pm.PrintSetup.CurrentPrintSetting);
+            s._range = pm.PrintRange;
+            s._toFile = Try(() => pm.PrintToFile);
+            s._currentSet = Try(() => pm.ViewSheetSetting.CurrentViewSheetSet);
+            s._inSessionViews = Try(() =>
+            {
+                var copy = new ViewSet();
+                foreach (View v in pm.ViewSheetSetting.InSession.Views)
+                {
+                    copy.Insert(v);
+                }
+                return copy;
+            });
+            return s;
+        }
+
+        /// <summary>Puts every part back it can; returns what could not be put back (empty when all is back).</summary>
+        public List<string> Restore(Document doc)
+        {
+            var failed = new List<string>();
+            void Step(string what, Action action)
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception ex) when (SettingsDocumentGuards.IsRevitRefusal(ex))
+                {
+                    failed.Add(what + ": " + Sanitizer.Sanitize(ex.Message, 120));
+                }
+            }
+            if (!string.Equals(doc.PrintManager.PrinterName, Printer, StringComparison.Ordinal))
+            {
+                Step("printer", () => doc.PrintManager.SelectNewPrintDriver(Printer));
+            }
+            PrintManager pm = doc.PrintManager;
+            if (_inSessionViews is not null)
+            {
+                Step("in-session view set", () => pm.ViewSheetSetting.InSession.Views = _inSessionViews);
+            }
+            if (_currentSet is not null)
+            {
+                Step("current view/sheet set", () => pm.ViewSheetSetting.CurrentViewSheetSet = _currentSet);
+            }
+            if (_setting is not null)
+            {
+                Step("print setting", () => pm.PrintSetup.CurrentPrintSetting = _setting);
+            }
+            if (pm.PrintRange != _range)
+            {
+                Step("print range", () => pm.PrintRange = _range);
+            }
+            if (Try(() => pm.PrintToFile) != _toFile)
+            {
+                Step("print to file", () => pm.PrintToFile = _toFile);
+            }
+            Step("applying", () => pm.Apply());
+            if (!string.Equals(doc.PrintManager.PrinterName, Printer, StringComparison.Ordinal) && !failed.Any(f => f.StartsWith("printer", StringComparison.Ordinal)))
+            {
+                failed.Add("printer: still '" + Sanitizer.Sanitize(doc.PrintManager.PrinterName, 120) + "'");
+            }
+            return failed;
+        }
+
+        private static T? Try<T>(Func<T> read)
+        {
+            try
+            {
+                return read();
+            }
+            catch (Exception ex) when (SettingsDocumentGuards.IsRevitRefusal(ex))
+            {
+                return default;
+            }
         }
     }
 

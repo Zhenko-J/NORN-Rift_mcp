@@ -430,7 +430,7 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             None,
             "rotation on the sheet",
         ),
-        ("detail_number", str | None, None, "one viewport: its detail number"),
+        ("detail_number", str | int | None, None, "one viewport: its detail number"),
     ],
     "set_sheet_titleblock": [
         ("sheets", Refs, REQUIRED, "sheet numbers, names or ids"),

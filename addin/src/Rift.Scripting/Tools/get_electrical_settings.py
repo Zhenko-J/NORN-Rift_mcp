@@ -6,7 +6,13 @@ from Autodesk.Revit.DB.Electrical import (ElectricalSetting, DistributionSysType
 
 
 def volts(v):
-    return safe(lambda: round(UnitUtils.ConvertFromInternalUnits(v, UnitTypeId.Volts), 1))
+    # M8 acceptance: VoltageType values are already in volts ('120' read 11.1 V once converted from internal units)
+    return safe(lambda: round(float(v), 1))
+
+
+def va(v):
+    """An apparent power (demand factor table bound, additional load) from internal units to VA."""
+    return safe(lambda: round(UnitUtils.ConvertFromInternalUnits(v, UnitTypeId.VoltAmperes), 2))
 
 
 def ref_name(eid):
@@ -26,16 +32,19 @@ for d in collect(DistributionSysType):
                     "line_to_ground": name_of(l2g) if l2g is not None else None})
 wires = [{"id": iid(w.Id), "name": name_of(w), "material": ref_name(safe(lambda: w.WireMaterial)),
           "insulation": ref_name(safe(lambda: w.Insulation)), "max_size": safe(lambda: w.MaxSize),
-          "neutral_required": safe(lambda: bool(w.NeutralRequired)), "conduit": safe(lambda: str(w.Conduit)),
+          "neutral_required": safe(lambda: bool(w.NeutralRequired)), "conduit": safe(lambda: name_of(w.Conduit)),
           "in_use": safe(lambda: bool(w.IsInUse))} for w in collect(WireType)]
 factors = {}
 definitions = []
 for f in collect(ElectricalDemandFactorDefinition):
-    values = [{"min": safe(lambda: v.MinRange), "max": safe(lambda: v.MaxRange), "factor": safe(lambda: v.Factor)}
+    rule = safe(lambda: str(f.RuleType)) or ""
+    # load tables have bounds in VA (internal units in the API); quantity tables count elements
+    bound = va if "Load" in rule else (lambda x: x)
+    values = [{"min": bound(safe(lambda: v.MinRange)), "max": bound(safe(lambda: v.MaxRange)), "factor": safe(lambda: v.Factor)}
               for v in (safe(lambda: list(f.GetValues()), []) or [])]
     factors[iid(f.Id)] = name_of(f)
     definitions.append({"id": iid(f.Id), "name": name_of(f), "rule": safe(lambda: str(f.RuleType)), "values": values,
-                        "additional_load": safe(lambda: f.AdditionalLoad) if safe(lambda: f.IncludeAdditionalLoad) else None})
+                        "additional_load": va(safe(lambda: f.AdditionalLoad)) if safe(lambda: f.IncludeAdditionalLoad) else None})
 classes = []
 for c in collect(ElectricalLoadClassification):
     fid = safe(lambda: c.DemandFactorId)

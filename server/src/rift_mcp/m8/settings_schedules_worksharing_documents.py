@@ -165,8 +165,8 @@ FRAGMENT = Fragment(
         write(
             "add_schedule_calculated_field",
             "schedules",
-            "Add a calculated column to a schedule: a percentage of a field (by a grouping field), "
-            "or a combined parameter. Revit's API cannot write a schedule formula: kind formula is "
+            "Add a combined parameter column to a schedule (several parameters in one column). "
+            "Revit's API cannot create a calculated value: kinds formula and percentage are "
             "refused with what to do instead.",
         ),
         write(
@@ -798,8 +798,8 @@ FRAGMENT = Fragment(
         "edit_key_schedule add_rows adds exactly one row per key (InsertRow on the body section "
         "at LastRowNumber + 1), its Key Name is set; assign gives rooms the key and their keyed "
         "values follow.",
-        "add_schedule_calculated_field: percentage of Area by Level; combined of Number and Name "
-        "with a separator; kind formula is refused before anything changes.",
+        "add_schedule_calculated_field: combined of Number and Name with a separator (no trailing "
+        "separator); kinds formula and percentage are refused before anything changes.",
         "set_schedule_appearance: grand totals with count and title; group_headers groups the two "
         "columns' headers (header section last row); a field style in bold red shows in the "
         "schedule and on the sheet.",

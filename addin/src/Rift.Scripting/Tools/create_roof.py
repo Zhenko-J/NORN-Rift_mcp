@@ -3,6 +3,8 @@
 # to point i + 1 (the last one back to point 0). inputs: boundary_mm, level, type, offset_mm, slope_deg, slope_edges,
 # overhang_mm
 
+from System.Runtime.CompilerServices import StrongBox
+
 
 def plan_area(curves):
     a = 0.0
@@ -72,16 +74,21 @@ def edge_index(curve):
 slope_value = math.tan(math.radians(slope_deg)) if slope_deg is not None else None
 
 with tx("create_roof"):
-    made = doc.Create.NewFootPrintRoof(footprint, lv, roof_type)
-    # to check in Revit: NewFootPrintRoof returns (roof, ModelCurveArray) in IronPython; GetProfiles is the fallback
-    if isinstance(made, tuple):
-        roof, mapping = made[0], made[1]
-    else:
-        roof, mapping = made, None
-    sketch = []
-    if mapping is not None:
-        sketch = [mc for mc in mapping]
-    else:
+    # NewFootPrintRoof has an `out ModelCurveArray` (the sketch line made for each footprint curve): IronPython 3.4
+    # does not turn it into a returned tuple here, the 3-argument call fails with "Value cannot be null." The out
+    # argument is passed as a StrongBox (observed to work in Revit 2026).
+    mapping_box = StrongBox[ModelCurveArray](ModelCurveArray())
+    try:
+        roof = doc.Create.NewFootPrintRoof(footprint, lv, roof_type, mapping_box)
+    except Exception as e:
+        raise ValueError("Revit refused the footprint roof on level '%s' (check that boundary_mm is a closed outline "
+                         "without crossing edges and that the type is a footprint roof type): %s"
+                         % (name_of(lv), e))
+    if roof is None:
+        raise ValueError("Revit created no roof from boundary_mm on level '%s'" % name_of(lv))
+    mapping = mapping_box.Value
+    sketch = [mc for mc in mapping] if mapping is not None and mapping.Size > 0 else []
+    if not sketch:
         sketch = [mc for profile in roof.GetProfiles() for mc in profile]
     if offset != 0.0:
         roof.get_Parameter(BuiltInParameter.ROOF_LEVEL_OFFSET_PARAM).Set(offset / MM)

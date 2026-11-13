@@ -183,3 +183,102 @@ async def test_the_selftest_checks_read_the_settings() -> None:
     ]
     assert "1 load classification" in report.checks[0].detail
     assert "3 combination" in report.checks[1].detail
+
+
+# -- M8 acceptance fixes -------------------------------------------------------------------------
+
+
+class _XYZ:
+    """The few XYZ members overlap_mm uses, in feet."""
+
+    def __init__(self, x: float, y: float, z: float) -> None:
+        self.v = (x, y, z)
+
+    def __sub__(self, o: _XYZ) -> _XYZ:
+        return _XYZ(*(a - b for a, b in zip(self.v, o.v, strict=True)))
+
+    def GetLength(self) -> float:  # noqa: N802 - Revit's name
+        return sum(a * a for a in self.v) ** 0.5
+
+    def Normalize(self) -> _XYZ:  # noqa: N802
+        n = self.GetLength()
+        return _XYZ(*(a / n for a in self.v))
+
+    def Multiply(self, k: float) -> _XYZ:  # noqa: N802
+        return _XYZ(*(a * k for a in self.v))
+
+    def DotProduct(self, o: _XYZ) -> float:  # noqa: N802
+        return sum(a * b for a, b in zip(self.v, o.v, strict=True))
+
+
+def _overlap_mm() -> Any:
+    import ast
+
+    body = (TOOLS / "create_mep_segment.py").read_text(encoding="utf-8")
+    fn = next(
+        n for n in ast.parse(body).body if isinstance(n, ast.FunctionDef) and n.name == "overlap_mm"
+    )
+    scope: dict[str, Any] = {"MM": 304.8, "TOLERANCE_MM": 1.0}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "overlap_mm", "exec"), scope)  # noqa: S102
+    return scope["overlap_mm"]
+
+
+def _ft(x_mm: float, y_mm: float = 0.0, z_mm: float = 0.0) -> _XYZ:
+    return _XYZ(x_mm / 304.8, y_mm / 304.8, z_mm / 304.8)
+
+
+def test_create_mep_segment_sees_a_segment_drawn_over_another() -> None:
+    """M8 acceptance: a duct on the points of an existing one is kept, that end left unconnected."""
+    overlap = _overlap_mm()
+    assert overlap(_ft(0), _ft(8000), _ft(0), _ft(8000)) == pytest.approx(8000.0, abs=0.01)
+    assert overlap(_ft(8000), _ft(0), _ft(4000), _ft(12000)) == pytest.approx(4000.0, abs=0.01)
+    # extending a duct from its end, at a right angle, or alongside at 300 mm: no overlap
+    assert overlap(_ft(8000), _ft(12000), _ft(0), _ft(8000)) == 0.0
+    assert overlap(_ft(8000), _ft(8000, 3000), _ft(0), _ft(8000)) == 0.0
+    assert overlap(_ft(0, 300), _ft(8000, 300), _ft(0), _ft(8000)) == 0.0
+
+
+def test_create_mep_segment_never_fails_on_a_connection() -> None:
+    body = (TOOLS / "create_mep_segment.py").read_text(encoding="utf-8")
+    after = body[body.index('with tx("create_mep_segment")') :]
+    assert "SubTransaction(doc)" in after and "sub.RollBack()" in after
+    assert "Revit refused to connect" not in body
+    assert '"not_connected": not_connected' in body
+
+
+def test_create_mep_system_sets_the_base_equipment_from_a_connector_read_again() -> None:
+    body = (TOOLS / "create_mep_system.py").read_text(encoding="utf-8")
+    created = body.index("sys_cls.Create(")
+    assert body.index("base_conn = connector_again(") > created
+    again = body.index("base_conn = connector_again(")
+    assert body.index("system.BaseEquipmentConnector = base_conn") > again
+
+
+def test_create_truss_finds_its_types_by_category() -> None:
+    body = (TOOLS / "create_truss.py").read_text(encoding="utf-8")
+    assert "OST_Truss" in body and "WhereElementIsElementType()" in body
+    assert "collect(TrussType)" not in body and "TrussType\n" not in body
+
+
+def test_create_structural_load_uses_the_default_type_when_there_is_none() -> None:
+    body = (TOOLS / "create_structural_load.py").read_text(encoding="utf-8")
+    assert "ltype = types[0] if types else None" in body
+    assert "has no %s load type" not in body
+
+
+def test_create_boundary_condition_reads_the_point_of_a_point_condition_only() -> None:
+    body = (TOOLS / "create_boundary_condition.py").read_text(encoding="utf-8")
+    assert "host.GetReference(AnalyticalModelSelector(" in body
+    assert 'bc.Point if kind == "point" else None' in body
+    assert body.count(".Point") == 1
+
+
+def test_get_electrical_settings_gives_volts_va_and_names() -> None:
+    body = (TOOLS / "get_electrical_settings.py").read_text(encoding="utf-8")
+    assert "UnitTypeId.Volts" not in body and "UnitTypeId.VoltAmperes" in body
+    assert "str(w.Conduit)" not in body
+
+
+def test_set_mep_size_checks_the_pipe_segment_sizes() -> None:
+    body = (TOOLS / "set_mep_size.py").read_text(encoding="utf-8")
+    assert "GetSizes()" in body and "is not a size of the segment" in body

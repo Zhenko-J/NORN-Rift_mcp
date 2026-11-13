@@ -29,6 +29,15 @@ def positive(key):
     return float(v)
 
 
+def pipe_sizes(el):
+    """Nominal diameters (mm) of the pipe's segment (PipeSegment.GetSizes), or None when Revit does not give them."""
+    seg = safe(lambda: el.PipeSegment)
+    if seg is None:
+        sid = safe(lambda: el.get_Parameter(BuiltInParameter.RBS_PIPE_SEGMENT_PARAM).AsElementId())
+        seg = safe(lambda: doc.GetElement(sid)) if sid is not None else None
+    return safe(lambda: sorted(round(s.NominalDiameter * MM, 1) for s in seg.GetSizes())) if seg is not None else None
+
+
 def state(el, k):
     d = {"id": iid(el.Id), "kind": k}
     for bip, key in zip(BIPS[k], ("diameter_mm", "width_mm", "height_mm")):
@@ -78,6 +87,11 @@ for el, k in elements:
         if p is None or p.IsReadOnly:
             raise ValueError("element %d has no editable %s (a round duct has no width, a rectangular one no diameter)"
                              % (iid(el.Id), key))
+        if k == "pipe" and key == "diameter_mm":
+            # M8 acceptance: a diameter outside the pipe segment's size table (47 mm on a copper segment) was kept.
+            sizes = pipe_sizes(el)
+            if sizes and all(abs(s - v) > 0.05 for s in sizes):
+                raise ValueError("%.1f mm is not a size of the segment of pipe %d: sizes %s mm" % (v, iid(el.Id), sizes))
         sets.append((p, v, key))
     curve = None
     if slope is not None:

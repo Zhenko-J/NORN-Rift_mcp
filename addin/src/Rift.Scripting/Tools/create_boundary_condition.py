@@ -2,7 +2,8 @@
 # Create a point, line or area boundary condition on an analytical element (Document.NewPointBoundaryConditions at a
 # member end, NewLineBoundaryConditions on a member, NewAreaBoundaryConditions on a panel; M8): fixed or released for
 # each translation and rotation (springs are left to Revit). inputs: kind, host, end=0, translation, rotation
-from Autodesk.Revit.DB.Structure import AnalyticalMember, AnalyticalPanel, TranslationRotationValue
+from Autodesk.Revit.DB.Structure import (AnalyticalMember, AnalyticalPanel, TranslationRotationValue, AnalyticalModelSelector,
+                                         AnalyticalCurveSelector)
 
 VALUES = {"fixed": TranslationRotationValue.Fixed, "release": TranslationRotationValue.Release}
 
@@ -41,8 +42,14 @@ elif arg("rotation") not in (None, [], ["fixed", "fixed", "fixed"]):
     raise ValueError("an area condition has no rotation")
 reference = None
 if kind == "point":
-    # to check in Revit: the analytical curve's end point reference is accepted by NewPointBoundaryConditions
-    reference = host.GetCurve().GetEndPointReference(end)
+    # M8 acceptance: GetCurve() gives a curve without references (GetEndPointReference returned None). The member's
+    # own reference to its start or end point is asked with an AnalyticalModelSelector (AnalyticalElement.GetReference).
+    which = AnalyticalCurveSelector.StartPoint if end == 0 else AnalyticalCurveSelector.EndPoint
+    reference = safe(lambda: host.GetReference(AnalyticalModelSelector(which)))
+    if reference is None:
+        reference = safe(lambda: host.GetReference(AnalyticalModelSelector(host.GetCurve(), which)))
+    if reference is None:
+        reference = safe(lambda: host.GetCurve().GetEndPointReference(end))
     if reference is None:
         raise ValueError("Revit gives no reference for end %d of member %d" % (end, iid(host.Id)))
 with tx("create_boundary_condition"):

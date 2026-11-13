@@ -98,6 +98,31 @@ public static class CaptureMath
         return (min, max);
     }
 
+    /// <summary>
+    /// The annotation crop offset a region capture asks for, in feet of paper (1 mm): annotations just around the region
+    /// stay in the image, those far away (north arrow, scale bar, other tags) no longer widen it.
+    /// </summary>
+    public const double RegionAnnotationOffsetFeet = 1.0 / MmPerFoot;
+
+    /// <summary>
+    /// How far an image's proportions are from the region's (1 = same; 2 = one side twice too long for the other):
+    /// above <see cref="FramingTolerance"/> the image is not framed on the region (something outside it widened the
+    /// export). Width and height of zero or less give <see cref="double.PositiveInfinity"/>.
+    /// </summary>
+    public static double AspectMismatch(double regionWidth, double regionHeight, int imageWidth, int imageHeight)
+    {
+        if (!(regionWidth > 0) || !(regionHeight > 0) || imageWidth <= 0 || imageHeight <= 0)
+        {
+            return double.PositiveInfinity;
+        }
+        double region = regionWidth / regionHeight;
+        double image = imageWidth / (double)imageHeight;
+        return region > image ? region / image : image / region;
+    }
+
+    /// <summary>The proportion gap an image may show against its region before the receipt warns (rounding, frame lines).</summary>
+    public const double FramingTolerance = 1.2;
+
     /// <summary>Whether a box seen in the view's plane has some width and height (a region of zero size is refused).</summary>
     public static bool HasArea(double minX, double minY, double maxX, double maxY, double tolerance = 1e-6) =>
         maxX - minX > tolerance && maxY - minY > tolerance;

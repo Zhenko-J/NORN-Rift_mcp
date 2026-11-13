@@ -2,9 +2,11 @@
 # Edit the elevation profile of a straight wall (M8 modelling): replace its profile by a closed outline drawn along the
 # wall (SketchEditScope), or reset it to a rectangle. inputs: wall, operation=set, profile_mm ([u, h]: u along the wall
 # from its start, h above its base), openings_mm (inner loops, same coordinates)
-# How it nests (to check in Revit, recette/modelling.md): the sketch edit scope starts while no transaction is open,
-# inside the run's transaction group; the single transaction replaces the sketch lines; the scope is then committed,
-# or cancelled in finally on any error. A dry run rolls back the run's group, scope included.
+# How it nests (to check in Revit, recette/modelling.md): a wall without an edited profile first gets one from
+# Wall.CreateProfileSketch() in a first pass of the tool's transaction; the sketch edit scope then starts on
+# wall.SketchId while no transaction is open, inside the run's transaction group; a second pass of the transaction
+# replaces the sketch lines; the scope is then committed, or cancelled in finally on any error. A dry run rolls back
+# the run's group, scope included.
 wall = element(arg("wall", required=True), "wall")
 if not isinstance(wall, Wall):
     raise ValueError("element %d is a %s, not a wall" % (iid(wall.Id), cat_name(wall)))
@@ -47,34 +49,42 @@ pre = WarningsRemover()
 scope = None
 replaced = 0
 made = []
+# A wall without an edited profile first gets its rectangular profile sketch from Wall.CreateProfileSketch(), committed
+# before the edit scope starts (observed to work in Revit 2026). SketchEditScope.IsElementWithoutSketch is false for a
+# wall, so StartWithNewSketch is not the way. The sketch is then edited like an existing one. Should the edit fail, the
+# run's transaction group is rolled back, sketch included.
+phases = ["edit"] if operation == "reset" or has_sketch else ["sketch", "edit"]
 if operation == "set":
     scope = SketchEditScope(doc, "rift: edit_wall_profile")
-    if not has_sketch and not scope.IsElementWithoutSketch(wall.Id):
-        raise ValueError("Revit's API cannot start a profile sketch for wall %d: use Edit Profile once in Revit, then call again"
-                         % iid(wall.Id))
 try:
-    if scope is not None:
-        if has_sketch:
+    for phase in phases:
+        if phase == "edit" and scope is not None:
+            if iid(wall.SketchId) <= 0:
+                raise ValueError("Revit made no profile sketch for wall %d (Wall.CreateProfileSketch)" % iid(wall.Id))
             scope.Start(wall.SketchId)
-        else:
-            scope.StartWithNewSketch(wall.Id)
-    with tx("edit_wall_profile"):
-        if operation == "reset":
-            wall.RemoveProfileSketch()
-        else:
-            sketch = doc.GetElement(wall.SketchId)
-            if sketch is None:
-                raise ValueError("the profile sketch of wall %d was not found inside the edit" % iid(wall.Id))
-            old = List[ElementId]()
-            for i in sketch.GetAllElements():
-                if isinstance(doc.GetElement(i), CurveElement):
-                    old.Add(i)
-            replaced = old.Count
-            if old.Count:
-                doc.Delete(old)
-            for loop in loops:
-                for c in loop:
-                    made.append(iid(doc.Create.NewModelCurve(c, sketch.SketchPlane).Id))
+        with tx("edit_wall_profile"):
+            if phase == "sketch":
+                try:
+                    wall.CreateProfileSketch()
+                except Exception as e:
+                    raise ValueError("Revit could not give wall %d a profile sketch (Wall.CreateProfileSketch): %s"
+                                     % (iid(wall.Id), e))
+            elif operation == "reset":
+                wall.RemoveProfileSketch()
+            else:
+                sketch = doc.GetElement(wall.SketchId)
+                if sketch is None:
+                    raise ValueError("the profile sketch of wall %d was not found inside the edit" % iid(wall.Id))
+                old = List[ElementId]()
+                for i in sketch.GetAllElements():
+                    if isinstance(doc.GetElement(i), CurveElement):
+                        old.Add(i)
+                replaced = old.Count
+                if old.Count:
+                    doc.Delete(old)
+                for loop in loops:
+                    for c in loop:
+                        made.append(iid(doc.Create.NewModelCurve(c, sketch.SketchPlane).Id))
     if scope is not None:
         scope.Commit(pre)
 finally:

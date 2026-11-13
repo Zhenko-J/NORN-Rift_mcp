@@ -14,8 +14,15 @@ for c in collect(LoadCase):
 usages = sorted([{"id": iid(u.Id), "name": name_of(u)} for u in collect(LoadUsage)], key=lambda r: r["id"])
 conditions = []
 for b in collect(BoundaryConditions):
-    p = safe(lambda: b.Point)
-    conditions.append({"id": iid(b.Id), "host": safe(lambda: iid(b.HostElementId)), "point_mm": pt_mm(p) if p else None})
+    # BoundaryConditions.Point on a line or area condition is a native access violation that kills Revit (no managed
+    # exception to catch): read the kind first, and the point only when the kind is known to be Point.
+    kind = safe(lambda: str(b.GetBoundaryConditionsType()))
+    if kind is None:
+        code = safe(lambda: b.get_Parameter(BuiltInParameter.BOUNDARY_CONDITIONS_TYPE).AsInteger())
+        kind = {0: "Point", 1: "Line", 2: "Area"}.get(code)
+    p =safe(lambda: b.Point) if kind == "Point" else None
+    conditions.append({"id": iid(b.Id), "kind": kind, "host": safe(lambda: iid(b.HostElementId)),
+                       "point_mm": pt_mm(p) if p else None})
 rows = []
 for lc in collect(LoadCombination):
     parts = [{"case": name_of(safe(lambda: doc.GetElement(c.LoadCaseOrCombinationId))), "factor": safe(lambda: c.Factor)}

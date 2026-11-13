@@ -40,10 +40,10 @@ at = pt(arg("at_mm")) if arg("at_mm") is not None else None
 if kind == "point" and at is None:
     raise ValueError("a point load needs at_mm")
 case = find_one(collect(LoadCase), arg("load_case"), "load case") if arg("load_case") else None
+# M8 acceptance: a document without any load type refused every load. The first load type of the kind is used when
+# there is one; otherwise None is passed, and Revit uses (or creates) its default type ("Set null to use default type").
 types = sorted(collect(TYPES[kind]), key=lambda t: iid(t.Id))
-if not types:
-    raise ValueError("the document has no %s load type" % kind)
-ltype = types[0]
+ltype = types[0] if types else None
 f_unit, m_unit = UNITS[kind]
 fvec = to_xyz(force, f_unit)
 mvec = to_xyz(moment, m_unit) if m_unit else None
@@ -59,10 +59,14 @@ with tx("create_structural_load"):
             load = AreaLoad.Create(doc, host_id, fvec, ltype)
     except Exception as e:
         raise ValueError("Revit could not create the %s load: %s" % (kind, getattr(e, "Message", e)))
+    if load is None:
+        raise ValueError("Revit did not create the %s load (check the host and that force_kn is not zero)" % kind)
     if case is not None:
         load.LoadCaseId = case.Id
     doc.Regenerate()
     case_name = load.LoadCaseName
+    used_type = safe(lambda: doc.GetElement(load.GetTypeId()))
+    load_type = name_of(used_type) if used_type is not None else (name_of(ltype) if ltype is not None else None)
 result = {"id": iid(load.Id), "kind": kind, "host": iid(host.Id) if host is not None else None,
           "at_mm": pt_mm(at) if at is not None else None, "force": force, "moment": moment if m_unit else None,
-          "units": [f_unit, m_unit], "load_case": case_name, "load_type": name_of(ltype)}
+          "units": [f_unit, m_unit], "load_case": case_name, "load_type": load_type}

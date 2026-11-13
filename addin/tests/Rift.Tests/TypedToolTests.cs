@@ -88,7 +88,9 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         {
             string top = m.Groups[1].Value.Split('.')[0];
             Assert.Contains(top, ImportGuard.AllowedModules);
-            Assert.DoesNotMatch(@"^System\.(Diagnostics|Net|Reflection|Threading|Runtime)", m.Groups[1].Value);
+            // System.Runtime.CompilerServices alone is let through: a shipped tool needs StrongBox to pass an out or ref
+            // argument of the Revit API (NewFootPrintRoof, GetRefGridLines). Interop and Loader stay refused.
+            Assert.DoesNotMatch(@"^System\.(Diagnostics|Net|Reflection|Threading|Runtime(?!\.CompilerServices$))", m.Groups[1].Value);
         }
         Assert.DoesNotMatch(@"\.(Save|SaveAs|Close|SynchronizeWithCentral)\(", tool.Source);
         Assert.DoesNotContain("OpenAndActivateDocument", tool.Source, StringComparison.Ordinal);

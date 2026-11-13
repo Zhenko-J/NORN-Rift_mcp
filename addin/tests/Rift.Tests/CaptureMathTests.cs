@@ -85,4 +85,21 @@ public sealed class CaptureMathTests
         Assert.False(CaptureMath.HasArea(0, 0, 0, 10));
         Assert.True(CaptureMath.HasArea(0, 0, 1, 1));
     }
+
+    [Fact]
+    public void An_image_framed_on_its_region_keeps_the_region_proportions()
+    {
+        // 10000 x 2200 mm landscape region exported 512 x 113: framed.
+        Assert.InRange(CaptureMath.AspectMismatch(10000, 2200, 512, 113), 1.0, CaptureMath.FramingTolerance);
+        // The same region exported portrait 244 x 512 (annotations far away widened the export): not framed.
+        Assert.True(CaptureMath.AspectMismatch(10000, 2200, 244, 512) > CaptureMath.FramingTolerance);
+        // Symmetric, and degenerate sizes never pass.
+        Assert.Equal(CaptureMath.AspectMismatch(2, 1, 100, 100), CaptureMath.AspectMismatch(1, 2, 100, 100), 6);
+        Assert.Equal(double.PositiveInfinity, CaptureMath.AspectMismatch(0, 1, 100, 100));
+        Assert.Equal(double.PositiveInfinity, CaptureMath.AspectMismatch(1, 1, 0, 100));
+    }
+
+    [Fact]
+    public void A_region_capture_asks_for_a_one_millimetre_annotation_crop() =>
+        Assert.Equal(1.0, CaptureMath.RegionAnnotationOffsetFeet * CaptureMath.MmPerFoot, 9);
 }

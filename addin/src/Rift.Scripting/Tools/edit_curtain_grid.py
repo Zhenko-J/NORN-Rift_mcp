@@ -67,7 +67,15 @@ elif operation == "set_panel_types":
         if iid(p.Id) not in own:
             raise ValueError("element %d is not a panel of this curtain wall's grid" % iid(p.Id))
         panels.append(p)
-    sym = type_of(arg("panel_type", required=True), cls=FamilySymbol, what="panel type")
+    p_ref = arg("panel_type", required=True)
+    try:
+        sym = type_of(p_ref, cls=FamilySymbol, what="panel type")
+    except ValueError as e:
+        # "Family:Type" (the form Revit shows) names the type within its family.
+        if is_id(p_ref) or ":" not in str(p_ref):
+            raise e
+        fam_name, type_name = [s.strip() for s in str(p_ref).split(":", 1)]
+        sym = type_of(type_name, family=fam_name, cls=FamilySymbol, what="panel type")
     allowed = [category_id(BuiltInCategory.OST_CurtainWallPanels), category_id(BuiltInCategory.OST_Doors),
                category_id(BuiltInCategory.OST_Windows)]
     if sym.Category is None or iid(sym.Category.Id) not in allowed:
@@ -96,6 +104,21 @@ else:
             mtype = found[0]
     elif operation == "remove_segments":
         near = pt(arg("near_mm", required=True))
+        # Revit deletes the mullions that run along a removed segment and reports it as an error ("The Mullions between
+        # the Panels being joined will be deleted."), which rolls the whole change back: refuse first, naming them.
+        carried = []
+        for gl in targets:
+            seg = nearest(list(gl.ExistingSegmentCurves), near)
+            if seg is None:
+                continue
+            for mid in grid.GetMullionIds():
+                m = doc.GetElement(mid)
+                mc = safe(lambda: m.LocationCurve) if isinstance(m, Mullion) else None
+                if mc is not None and seg.Distance(mc.Evaluate(0.5, True)) * MM < 1.0:
+                    carried.append(iid(m.Id))
+        if carried:
+            raise ValueError("the segments to remove carry mullions %s: Revit would delete them with the segment. Remove "
+                             "those mullions first (delete_elements), then call again" % sorted(set(carried))[:50])
     elif arg("near_mm") is not None:
         near = pt(arg("near_mm"))
 
@@ -156,7 +179,12 @@ with tx("edit_curtain_grid"):
             if p.Pinned:
                 p.Pinned = False
                 warnings.append("panel %d was pinned by the grid: unpinned to change its type" % iid(p.Id))
-            changed.append(grid.ChangePanelType(p, sym))
+            try:
+                changed.append(grid.ChangePanelType(p, sym))
+            except Exception as e:
+                raise ValueError("Revit refused type '%s' for panel %d (%s): a panel takes a curtain panel type, or a "
+                                 "door or window family made for curtain walls (built on a curtain wall panel template), "
+                                 "not an ordinary hosted door or window" % (name_of(sym), iid(p.Id), e))
     doc.Regenerate()
 
 result = {"wall": iid(wall.Id), "operation": operation, "created": listed(ids_of(made)),

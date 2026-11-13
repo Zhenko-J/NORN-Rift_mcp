@@ -78,8 +78,15 @@ internal sealed class CaptureOp : IToolHandler
         }
         double? marginMm = inputs["margin_mm"] is JsonValue mv && mv.TryGetValue(out double m) ? m : null;
 
+        if (view is ViewSchedule)
+        {
+            throw new OperationException(ErrorCodes.BadRequest, "a schedule cannot be captured as an image: read it with get_schedule_data, "
+                + "or capture a sheet it is placed on", refused: true);
+        }
+
         string folder = Path.Combine(Path.GetTempPath(), "rift-capture-" + Guid.NewGuid().ToString("N"));
         JsonObject? region = null;
+        (double Width, double Height, string Annotations)? framed = null;
         try
         {
             Directory.CreateDirectory(folder);
@@ -90,7 +97,7 @@ internal sealed class CaptureOp : IToolHandler
                     ? RegionBox(inputs["region_mm"]!.AsArray(), marginMm ?? 0)
                     : ElementsBox(doc, view, inputs["elements"]!.AsArray(), marginMm ?? 500);
                 region = described;
-                ExportRegion(doc, view, min, max, folder, maxPx);
+                framed = ExportRegion(doc, view, min, max, folder, maxPx);
             }
             else
             {
@@ -116,6 +123,15 @@ internal sealed class CaptureOp : IToolHandler
             {
                 throw new OperationException(ErrorCodes.ExportFailed, "the image stays above "
                     + (CaptureMath.MaxPngBytes / 1024).ToString(CultureInfo.InvariantCulture) + " KiB: pass a smaller max_px or a region");
+            }
+            if (region is not null && framed is { } f)
+            {
+                region["annotations"] = f.Annotations;
+                if (CaptureMath.AspectMismatch(f.Width, f.Height, width, height) > CaptureMath.FramingTolerance)
+                {
+                    region["framing"] = "the image's proportions differ from the region's: something outside the region (an annotation "
+                        + "the view keeps uncropped) widened the export, so the region is only part of the image";
+                }
             }
             progress.Report((100, View));
             return new JsonObject
@@ -181,10 +197,12 @@ internal sealed class CaptureOp : IToolHandler
     }
 
     /// <summary>
-    /// Exports <paramref name="view"/> cropped to the model box (feet): the crop box is set in a transaction that is always
-    /// rolled back, after the export.
+    /// Exports <paramref name="view"/> cropped to the model box (feet): the crop box, and a tight annotation crop, are set
+    /// in a transaction that is always rolled back, after the export. Returns the region's width and height in the view's
+    /// plane and how annotations were treated. When the image still does not keep the region's proportions (an annotation
+    /// the crop does not hold widened it), the region is exported again with the view's annotation categories hidden.
     /// </summary>
-    private static void ExportRegion(Document doc, Autodesk.Revit.DB.View view, XYZ min, XYZ max, string folder, int maxPx)
+    private static (double Width, double Height, string Annotations) ExportRegion(Document doc, Autodesk.Revit.DB.View view, XYZ min, XYZ max, string folder, int maxPx)
     {
         if (!s_regionTypes.Contains(view.ViewType) || view is View3D { IsPerspective: true })
         {
@@ -226,6 +244,12 @@ internal sealed class CaptureOp : IToolHandler
             {
                 scopeBox.Set(ElementId.InvalidElementId);
             }
+            ViewCropRegionShapeManager? shape = CropShape(view);
+            if (shape is not null && shape.ShapeSet)
+            {
+                // A non-rectangular crop would keep its own outline over the region's box.
+                Quietly(shape.RemoveCropRegionShape);
+            }
             view.CropBoxActive = true;
             view.CropBoxVisible = false;
             view.CropBox = new BoundingBoxXYZ
@@ -234,12 +258,131 @@ internal sealed class CaptureOp : IToolHandler
                 Min = new XYZ(minX, minY, crop.Min.Z),
                 Max = new XYZ(maxX, maxY, crop.Max.Z),
             };
+            bool annotationCrop = CropAnnotations(view, shape);
             doc.Regenerate();
-            Export(doc, view, folder, maxPx, CaptureMath.FitHorizontal(maxX - minX, maxY - minY));
+            double width = maxX - minX, height = maxY - minY;
+            bool horizontal = CaptureMath.FitHorizontal(width, height);
+            Export(doc, view, folder, maxPx, horizontal);
+            if (Framed(folder, width, height) is false)
+            {
+                // Still widened (an annotation the crop does not hold): export again with the annotation categories hidden.
+                foreach (string png in Directory.GetFiles(folder, "*.png"))
+                {
+                    File.Delete(png);
+                }
+                HideAnnotations(doc, view);
+                doc.Regenerate();
+                Export(doc, view, folder, maxPx, horizontal);
+                return (width, height, "hidden (an annotation outside the region still widened the image)");
+            }
+            return (width, height, annotationCrop ? "cropped to the region" : "as the view shows them");
         }
         finally
         {
             t.RollBack();
+        }
+    }
+
+    /// <summary>Whether the image exported into <paramref name="folder"/> keeps the region's proportions; null when there is none.</summary>
+    private static bool? Framed(string folder, double width, double height)
+    {
+        string? file = Directory.GetFiles(folder, "*.png").OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
+        if (file is null)
+        {
+            return null;
+        }
+        try
+        {
+            (int w, int h) = CaptureMath.PngSize(File.ReadAllBytes(file));
+            return CaptureMath.AspectMismatch(width, height, w, h) <= CaptureMath.FramingTolerance;
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Hides the annotation categories of the view (inside the rolled-back transaction; its template let go first).</summary>
+    private static void HideAnnotations(Document doc, Autodesk.Revit.DB.View view)
+    {
+        if (view.ViewTemplateId != ElementId.InvalidElementId)
+        {
+            Quietly(() => view.ViewTemplateId = ElementId.InvalidElementId);
+        }
+        foreach (Category c in doc.Settings.Categories)
+        {
+            if (c.CategoryType == CategoryType.Annotation && Safe(() => view.CanCategoryBeHidden(c.Id)))
+            {
+                Quietly(() => view.SetCategoryHidden(c.Id, true));
+            }
+        }
+    }
+
+    private static ViewCropRegionShapeManager? CropShape(Autodesk.Revit.DB.View view)
+    {
+        try
+        {
+            return view.GetCropRegionShapeManager();
+        }
+        catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Turns the view's annotation crop on, tight around the region (inside the rolled-back transaction): otherwise an
+    /// annotation far from the region (north arrow, scale bar) widens the exported extents and the region becomes a small
+    /// part of the image. Returns whether the annotation crop is on.
+    /// </summary>
+    private static bool CropAnnotations(Autodesk.Revit.DB.View view, ViewCropRegionShapeManager? shape)
+    {
+        Parameter? active = view.get_Parameter(BuiltInParameter.VIEWER_ANNOTATION_CROP_ACTIVE);
+        if (active is null || active.StorageType != StorageType.Integer)
+        {
+            return false;
+        }
+        if (active.AsInteger() == 0)
+        {
+            if (active.IsReadOnly)
+            {
+                return false;
+            }
+            Quietly(() => active.Set(1));
+        }
+        if (shape is not null && Safe(() => shape.CanHaveAnnotationCrop))
+        {
+            double offset = CaptureMath.RegionAnnotationOffsetFeet;
+            Quietly(() => shape.LeftAnnotationCropOffset = offset);
+            Quietly(() => shape.RightAnnotationCropOffset = offset);
+            Quietly(() => shape.TopAnnotationCropOffset = offset);
+            Quietly(() => shape.BottomAnnotationCropOffset = offset);
+        }
+        return active.AsInteger() != 0;
+    }
+
+    /// <summary>A best-effort step of the rolled-back framing: Revit may refuse it for this view, the capture goes on.</summary>
+    private static void Quietly(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException or ArgumentException)
+        {
+            // kept as it is: the receipt reports whether the annotation crop is on
+        }
+    }
+
+    private static bool Safe(Func<bool> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException or ArgumentException)
+        {
+            return false;
         }
     }
 

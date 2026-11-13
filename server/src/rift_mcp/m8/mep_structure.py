@@ -316,7 +316,8 @@ FRAGMENT = Fragment(
             "create_surface_reinforcement",
             "structure",
             "Create area reinforcement, path reinforcement, a fabric area or a fabric sheet in a "
-            "concrete host (floor, wall, foundation).",
+            "concrete host (floor, wall, foundation). Revit's default area or path reinforcement "
+            "type is created when the document has none.",
         ),
         write(
             "set_rebar_cover",
@@ -360,7 +361,8 @@ FRAGMENT = Fragment(
             "create_structural_load",
             "structure",
             "Create a point, line or area load on an analytical element (or free for a point), "
-            "with force and moment in kN, kN/m or kN/m2, in a load case.",
+            "with force and moment in kN, kN/m or kN/m2, in a load case. Without a load type in "
+            "the document, Revit's default type is used.",
         ),
         write(
             "edit_load_cases",
@@ -746,11 +748,12 @@ FRAGMENT = Fragment(
         "[0,6000,2500]->[8000,6000,2500] already there, create a second duct from [8000,6000,2500] "
         "to [8000,9000,2500]: kept, connected at its start to the first one, no 'referenced object "
         "is not valid'; repeat with the same points as the first duct: kept with a warning, not "
-        "an error.",
+        "an error (the end over the first duct is listed in not_connected with the reason).",
         "create_circuit on two receptacles with a panel: get_panel_schedule lists the circuit with "
         "its load name and rating; edit_circuit remove of the last element is refused.",
         "edit_circuit wires in a plan view: NewWires draws one wire run per circuit "
-        "(arc or chamfer).",
+        "(arc or chamfer); when it draws none, the call is refused with the members visible in "
+        "the view.",
         "create_panel_schedule without a template: the view is created and GetPanel() is the "
         "panel.",
         "set_mep_insulation add then set then remove on a duct and its elbow: thickness read back "
@@ -784,7 +787,8 @@ FRAGMENT = Fragment(
         "edit_load_cases create_case then create_combination 1.35 G + 1.5 Q: factors read back "
         "by get_structural_settings.",
         "create_boundary_condition point at the end of an analytical member (end reference from "
-        "its curve) and area on an analytical panel.",
+        "AnalyticalElement.GetReference with a start/end point selector) and area on an analytical "
+        "panel.",
         "edit_structural_framing set extensions, release pinned, cope, join_end, attach a column "
         "top to a floor and detach it.",
     ),
