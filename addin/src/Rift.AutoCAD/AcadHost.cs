@@ -51,6 +51,7 @@ public sealed class AcadHost : IDisposable
     private PipeListener? _listener;
     private AcadDispatcher? _dispatcher;
     private LeaseManager? _lease;
+    private OrphanWatch? _orphans;
     private RiftConfig _config = RiftConfig.Default;
     private Lazy<IronPythonEngine>? _engine;
     private HostProfile _profile = HostProfile.AutoCad;
@@ -87,6 +88,11 @@ public sealed class AcadHost : IDisposable
         _lease.Ended += (holder, reason) => _log.Write("lease of " + holder.Name + " " + holder.Version + " ended: " + reason);
 
         var jobs = new JobTable(TimeSpan.FromMinutes(10));
+        // A client closed or killed in the middle of a long run: its job stops instead of keeping AutoCAD busy for nobody.
+        _orphans = new OrphanWatch(jobs, IsAlive);
+        _orphans.Stopped += job => _log.Write("job " + job.Id + " (" + job.Label + ") stopped: its client (pid "
+            + (job.ClientPid ?? 0).ToString(CultureInfo.InvariantCulture) + ") has exited");
+        _orphans.Start();
         Func<IScriptEngine> engine = Engine;
         Func<IRunHost> runHost = () => AcadRunHost.Current(() => _config, _log);
         // ADR-035 in AutoCAD: C# scripts compile against the AutoCAD API assemblies AutoCAD itself loaded.
@@ -158,6 +164,8 @@ public sealed class AcadHost : IDisposable
         }
         _listener?.Dispose();
         _listener = null;
+        _orphans?.Dispose();
+        _orphans = null;
         _dispatcher?.Stop();
         _discovery?.Delete(Environment.ProcessId);
         _secrets?.Delete();

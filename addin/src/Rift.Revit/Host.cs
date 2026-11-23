@@ -62,6 +62,7 @@ public sealed class Host : IDisposable, IUiHost
     private RevitDispatcher? _dispatcher;
     private LeaseManager? _lease;
     private PauseGate? _pause;
+    private OrphanWatch? _orphans;
     private ActivityCard? _card;
     private readonly ActivityLog _activity = new();
     private readonly BakedStore _baked = new(Path.Combine(s_root, "baked"));
@@ -156,6 +157,11 @@ public sealed class Host : IDisposable, IUiHost
         };
 
         var jobs = new JobTable(TimeSpan.FromMinutes(10));
+        // A client closed or killed in the middle of a long run: its job stops instead of keeping Revit busy for nobody.
+        _orphans = new OrphanWatch(jobs, IsAlive);
+        _orphans.Stopped += job => _log.Write("job " + job.Id + " (" + job.Label + ") stopped: its client (pid "
+            + (job.ClientPid ?? 0).ToString(CultureInfo.InvariantCulture) + ") has exited");
+        _orphans.Start();
         // The pause (ADR-029 §2): the ribbon toggles it; the router refuses every call with PAUSED while it holds.
         _pause = new PauseGate(_lease, jobs);
         _pause.Changed += p =>
@@ -265,6 +271,8 @@ public sealed class Host : IDisposable, IUiHost
         }
         _listener?.Dispose();
         _listener = null;
+        _orphans?.Dispose();
+        _orphans = null;
         _discovery?.Delete(Environment.ProcessId);
         _secrets?.Delete();
         _card?.Dispose();

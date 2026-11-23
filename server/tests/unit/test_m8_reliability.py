@@ -15,6 +15,7 @@ import threading
 import time
 from typing import Any
 
+import anyio
 import pytest
 from test_tools import LEASE_OK, FakeAddin, _client, _instance
 
@@ -226,6 +227,58 @@ async def test_progress_notifications_carry_the_job_id(monkeypatch: pytest.Monke
         )
     assert not result.isError
     assert any("job jp" in m and "cancel_job jp" in m for m in messages), messages
+
+
+# ── a call the MCP client gave up ────────────────────────────────────────────────────────────
+
+
+def _long_job(cancels: list[dict[str, Any]], polled: threading.Event) -> Any:
+    def answer(body: dict[str, Any]) -> dict[str, Any]:
+        args = body.get("args") or {}
+        if body["op"] == "run":
+            return {"status": "accepted", "result": {"job_id": "j5"}}
+        if args.get("cancel"):
+            cancels.append(body)
+            return _ok({"job_id": "j5", "cancel": "requested", "state": "running"})
+        polled.set()
+        time.sleep(0.01)
+        return _ok({"job_id": "j5", "state": "running"})
+
+    return answer
+
+
+def test_a_wait_told_to_stop_cancels_its_job_in_the_addin() -> None:
+    cancels: list[dict[str, Any]] = []
+    polled = threading.Event()
+    client = _client_with(Scripted(_long_job(cancels, polled)), jobs_mod.JobBoard())
+    stop = threading.Event()
+    threading.Thread(target=lambda: (polled.wait(5), stop.set())).start()
+    with pytest.raises(RiftError) as caught:
+        client.call_sync("run", {}, timeout_s=3600, tool="run_modify", stop=stop)
+    assert caught.value.code == "CANCELLED"
+    assert [c["args"]["job_id"] for c in cancels] == ["j5"]
+
+
+async def test_a_call_the_mcp_client_cancelled_does_not_leave_its_job_running() -> None:
+    """The user interrupts a long run_modify in the chat: Revit must not go on for nobody."""
+    cancels: list[dict[str, Any]] = []
+    polled = threading.Event()
+    client = _client_with(Scripted(_long_job(cancels, polled)), jobs_mod.JobBoard())
+    with anyio.move_on_after(30) as scope:
+        async with anyio.create_task_group() as tasks:
+
+            async def interrupt() -> None:
+                while not polled.is_set():
+                    await anyio.sleep(0.01)
+                scope.cancel()
+
+            tasks.start_soon(interrupt)
+            await client.call("run", {}, timeout_s=3600, tool="run_modify")
+    assert scope.cancel_called
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not cancels:
+        await anyio.sleep(0.01)
+    assert [c["args"]["job_id"] for c in cancels] == ["j5"]
 
 
 # ── rediscovery ──────────────────────────────────────────────────────────────────────────────

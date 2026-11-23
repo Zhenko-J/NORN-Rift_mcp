@@ -37,9 +37,9 @@ public sealed class JobTable
     }
 
     public Job Create(string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true,
-        string? label = null)
+        string? label = null, int? clientPid = null)
     {
-        var job = new Job(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), op, work, mayWrite, label);
+        var job = new Job(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), op, work, mayWrite, label, clientPid);
         lock (_gate)
         {
             Purge();
@@ -135,6 +135,49 @@ public sealed class JobTable
             }
         }
         return cancelled;
+    }
+
+    /// <summary>
+    /// The jobs whose client declared a process that no longer runs: nobody polls them and nobody will read their result,
+    /// yet a running one keeps the host busy until its script ends. A queued one ends now with CANCELLED and never runs; a
+    /// running one gets its token cancelled once (the run stops at its next trace event and rolls back). A job without a
+    /// declared process, or whose process cannot be checked, is left alone. Returns the jobs it stopped.
+    /// </summary>
+    public IReadOnlyList<Job> CancelOrphans(Func<int, bool> processAlive)
+    {
+        ArgumentNullException.ThrowIfNull(processAlive);
+        var candidates = new List<Job>();
+        lock (_gate)
+        {
+            foreach (Job job in _jobs.Values)
+            {
+                if (job.State != JobState.Done && job.ClientPid is not null && !job.CancelRequested)
+                {
+                    candidates.Add(job);
+                }
+            }
+        }
+        var stopped = new List<Job>();
+        var error = new ErrorInfo(ErrorCodes.Cancelled, null, "the client that asked for it has exited");
+        foreach (Job job in candidates)
+        {
+            bool alive;
+            try
+            {
+                alive = processAlive(job.ClientPid!.Value);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // When in doubt the job goes on.
+                alive = true;
+            }
+            // Outside the lock: Finished subscribers may call back into the table.
+            if (!alive && TryCancel(job, error) != CancelOutcome.Finished)
+            {
+                stopped.Add(job);
+            }
+        }
+        return stopped;
     }
 
     private void Purge()

@@ -324,8 +324,12 @@ class RevitClient:
         wait_s: int | None = None,
         expected_document: dict[str, Any] | None = None,
         scope: Any = None,
+        stop: threading.Event | None = None,
     ) -> dict[str, Any]:
         """One request; ``accepted`` is followed by ``job`` polling until ``timeout_s``.
+
+        ``stop``, once set (the MCP client gave the call up), ends the wait: the job is cancelled
+        in the add-in and ``CANCELLED`` is raised, so that the host does not go on for nobody.
 
         ``wait_s`` (default ``timeout_s``) is how long the add-in may hold the pipe before
         answering ``accepted {job_id}``; it is capped at :data:`HOLD_S` (except for ``op: job``,
@@ -352,7 +356,7 @@ class RevitClient:
                         progress=result.get("progress"),
                         message=result.get("message"),
                     )
-                return self.wait_job_sync(job_id, timeout_s, tool=tool, entry=entry)
+                return self.wait_job_sync(job_id, timeout_s, tool=tool, entry=entry, stop=stop)
             return response
         finally:
             if entry is not None:
@@ -365,9 +369,17 @@ class RevitClient:
         *,
         tool: str | None = None,
         entry: _jobs.Waiting | None = None,
+        stop: threading.Event | None = None,
     ) -> dict[str, Any]:
         deadline = time.monotonic() + max(timeout_s, 1)
         while True:
+            if stop is not None and stop.is_set():
+                self._abandon_job(job_id, tool)
+                raise RiftError(
+                    "CANCELLED",
+                    f"the call was given up; job {job_id} was asked to stop",
+                    {"job_id": job_id},
+                )
             remaining = int(max(1, min(JOB_POLL_S, deadline - time.monotonic())))
             response = self._check(
                 self._raw_call(
@@ -391,6 +403,16 @@ class RevitClient:
             # The pipe is free here: a cancel_job or list_jobs of another call goes through.
             time.sleep(POLL_GAP_S)
 
+    def _abandon_job(self, job_id: str, tool: str | None) -> None:
+        """Asks the add-in to stop a job nobody waits for any more. Never raises: the caller is
+        already on its way out."""
+        try:
+            self._check(
+                self._raw_call(self._envelope("job", {"job_id": job_id, "cancel": True}, 15, tool))
+            )
+        except (RiftError, OSError):
+            pass
+
     async def ensure_lease(self) -> dict[str, Any]:
         return await anyio.to_thread.run_sync(self.ensure_lease_sync)
 
@@ -407,17 +429,27 @@ class RevitClient:
         if self.modes is not None:
             await self.modes.before(op, args, expected_document)
         scope = _jobs.CALL_SCOPE.get()
-        response = await anyio.to_thread.run_sync(
-            lambda: self.call_sync(
-                op,
-                args,
-                timeout_s=timeout_s,
-                tool=tool,
-                wait_s=wait_s,
-                expected_document=expected_document,
-                scope=scope,
+        # The MCP client may give the call up (the user interrupts it, or its own deadline
+        # passes): the await ends at once and the worker thread, told to stop, cancels the job
+        # instead of leaving the host busy until the script ends.
+        stop = threading.Event()
+        try:
+            response = await anyio.to_thread.run_sync(
+                lambda: self.call_sync(
+                    op,
+                    args,
+                    timeout_s=timeout_s,
+                    tool=tool,
+                    wait_s=wait_s,
+                    expected_document=expected_document,
+                    scope=scope,
+                    stop=stop,
+                ),
+                abandon_on_cancel=True,
             )
-        )
+        except anyio.get_cancelled_exc_class():
+            stop.set()
+            raise
         if self.modes is not None:
             self.modes.after(op, args, expected_document, response)
         return response

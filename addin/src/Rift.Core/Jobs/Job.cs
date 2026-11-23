@@ -23,17 +23,22 @@ public sealed class Job : IDisposable
     private readonly object _gate = new();
 
     internal Job(string id, string op, Func<IProgress<(int Percent, string Message)>, CancellationToken, JsonNode?> work, bool mayWrite = true,
-        string? label = null)
+        string? label = null, int? clientPid = null)
     {
         Id = id;
         Op = op;
         Work = work;
         MayWrite = mayWrite;
         Label = string.IsNullOrWhiteSpace(label) ? op : label;
+        ClientPid = clientPid is > 0 ? clientPid : null;
         QueuedUtc = DateTimeOffset.UtcNow;
     }
 
     public string Id { get; }
+
+    /// <summary>The process of the client that asked for the job (<c>client.pid</c>), when it declared one: a job whose
+    /// client exited has nobody left to read its result (<see cref="JobTable.CancelOrphans"/>).</summary>
+    public int? ClientPid { get; }
 
     /// <summary>What the client called (the MCP tool name sent in <c>client.tool</c>), or the op (M8: <c>op: job {list}</c>).</summary>
     public string Label { get; }

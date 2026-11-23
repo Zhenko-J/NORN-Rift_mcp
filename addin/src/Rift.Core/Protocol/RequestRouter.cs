@@ -312,7 +312,8 @@ public sealed class RequestRouter : IRequestHandler
                 // Paused between the gate and here: no job is created.
                 return Paused(request.Id, pausedSince, sw.ElapsedMilliseconds);
             }
-            Job job = _jobs.Create(request.Op, (progress, ct) => handler.Execute(request, progress, ct), handler.MayWrite(request), LabelOf(request));
+            Job job = _jobs.Create(request.Op, (progress, ct) => handler.Execute(request, progress, ct), handler.MayWrite(request), LabelOf(request),
+                LeaseOp.Pid(request.Client));
             _apiThread.Enqueue(job);
             if (!job.WaitStarted(_startTimeout))
             {

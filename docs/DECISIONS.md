@@ -524,3 +524,16 @@ Status: accepted as code 2026-11-13 (owner's request). Amends ADR-037 §4.
 4. **Saving, closing and synchronising** stay cancelled in every mode.
 
 **Consequences.** A script chooses its own export folder and file name: the path checks of the export tools (forbidden roots, no overwrite by default) do not apply to it, so a script can write, and overwrite, export files anywhere the user can. In Loki that is what the mode already means; in Heimdall it is a new gap in the guard (a Heimdall script still has no `open()` and no process), stated in SECURITY.md. Not yet played in Revit.
+
+## ADR-046 — A job whose client is gone is stopped
+
+Status: accepted as code 2026-11-23 (owner's request). Amends ADR-008 ("a started job is never abandoned") and ADR-025.
+
+**Context.** A job runs on the host's API thread, which is also its UI thread: while a script runs, Revit is frozen and every other call answers `REVIT_BUSY`. ADR-008 keeps a started job to its end and lets the client poll it. That holds while somebody polls. Two cases were seen on 2026-11-23 where nobody did: the assistant's session ended in the middle of a `run_modify` over every family of a library (the pipe broke after five minutes, the script ran thirty more, its result read by no one), and a call interrupted in the chat, whose worker thread kept polling a job the user no longer wanted. Both times the user had no way to get Revit back but to restart it.
+
+**Decision.**
+1. **The add-in stops the jobs of a client that exited.** A job remembers the process its client declared (`client.pid`, ADR-004). Every 5 s, on a timer thread, the add-in checks the queued and running jobs: one whose client process no longer runs is cancelled exactly as `job {cancel: true}` does (queued: `CANCELLED`, never run; running: token cancelled, the script stops at its next trace event, a modify run is rolled back). One line in the log names the job and the process. A job without a declared process, or whose process cannot be checked, is left alone.
+2. **The server cancels the job of a call its MCP client gave up.** When the tool call is cancelled (the user interrupts it, or the client's own deadline passes), the wait ends at once and the job is sent `job {cancel: true}`.
+3. **Nothing else changes.** A client that is alive and polls keeps its job for as long as its `timeout_s` allows; a client that stops waiting at its own deadline without exiting leaves the job to the add-in's `timeout_s`.
+
+**Consequences.** The stop is cooperative: a single long native call (loading one heavy family) ends before the script is interrupted. Work done by a kept `run_modify` that is stopped this way is rolled back, as with `cancel_job`: closing the session in the middle of a long change loses that change. Not yet played in Revit.
