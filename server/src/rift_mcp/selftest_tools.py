@@ -56,7 +56,13 @@ SELFTEST_ARGS: dict[str, dict[str, Any]] = {
     "get_room_boundaries": {"rooms": ["$room"]},
     "find_undimensioned_elements": {"category": "Walls"},
     "cast_ray": {"origin_mm": [0.0, 0.0, 1000.0], "direction": [1.0, 0.0, 0.0]},
-    "find_clashes": {"category_a": "Walls", "category_b": "Floors"},
+    "find_clashes": {"category_a": "Walls", "category_b": "Floors", "view": "$plan"},
+    "find_elements_in_volume": {
+        "min_mm": [-100000.0, -100000.0, -10000.0],
+        "max_mm": [100000.0, 100000.0, 50000.0],
+    },
+    "get_rebar_details": {"rebar_ids": ["$rebar"]},
+    "list_family_types": {"category": "Doors"},
     "find_overlapping_elements": {"category": "Walls"},
     "get_element_geometry": {"element_ids": ["$wall"]},
     "measure_distance": {"from_ref": [0.0, 0.0, 0.0], "to_ref": [1000.0, 0.0, 0.0]},
@@ -156,7 +162,10 @@ SELFTEST_ARGS: dict[str, dict[str, Any]] = {
     "set_project_base_point": {"point": "base", "elevation_mm": 0.0},
     "set_project_info": {"fields": {"status": NAME}},
     "set_sheet_revisions": {"sheets": ["$sheet"], "add": ["$revision"]},
-    "arrange_viewports": {"sheet": "$sheet"},
+    "arrange_viewports": {
+        "sheet": "$viewport_sheet",
+        "positions": [{"viewport": "$viewport", "x_mm": 200.0, "y_mm": 150.0}],
+    },
     "create_callout": {"parent_view": "$plan", "min_mm": [X, Y], "max_mm": [X + 3000, Y + 3000]},
     "create_sheet_set": {"name": NAME, "views": ["$sheet"]},
     "create_view": {"view_type": "floor_plan", "level": "$level", "name": NAME},
@@ -200,7 +209,7 @@ SELFTEST_ARGS: dict[str, dict[str, Any]] = {
 #: The read-only query that finds what ``$<name>`` stands for (one id or name each, or None).
 PROBE = """
 from Autodesk.Revit.DB import *
-from Autodesk.Revit.DB.Structure import PointLoad, LineLoad, AreaLoad
+from Autodesk.Revit.DB.Structure import PointLoad, LineLoad, AreaLoad, Rebar
 
 def iid(e):
     return None if e is None else int(e.Id.Value)
@@ -241,6 +250,7 @@ plan = plan_of(ViewType.FloorPlan)
 area_plan = plan_of(ViewType.AreaPlan)
 schedule = nth(of_class(ViewSchedule), 0, usable_schedule)
 sheet = nth(of_class(ViewSheet))
+viewport = nth(of_class(Viewport))
 wall = nth(of_class(Wall))
 wall_type = nth(of_class(WallType), 0, lambda t: t.Kind == WallKind.Basic)
 it = doc.ParameterBindings.ForwardIterator()
@@ -310,7 +320,9 @@ result = {
     "circuit": iid(nth(instances(BuiltInCategory.OST_ElectricalCircuit))),
     "beam": iid(nth(instances(BuiltInCategory.OST_StructuralFraming))),
     "truss_type": iid(nth(types(BuiltInCategory.OST_Truss))),
-    "rebar": iid(nth(instances(BuiltInCategory.OST_Rebar))),
+    "rebar": iid(nth(of_class(Rebar))),
+    "viewport": iid(viewport),
+    "viewport_sheet": int(viewport.SheetId.Value) if viewport is not None else None,
     "analytical_member": iid(nth(instances(BuiltInCategory.OST_AnalyticalMember))),
 }
 """

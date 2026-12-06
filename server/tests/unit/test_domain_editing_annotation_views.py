@@ -164,6 +164,10 @@ def test_refusals_name_the_way_when_revit_cannot() -> None:
         return (TOOLS_DIR / f"{name}.py").read_text(encoding="utf-8")
 
     assert "cannot create a spot slope" in body("create_spot_dimension")
+    # a spot on a family instance takes the references of the symbol geometry, not of its copy
+    spot = body("create_spot_dimension")
+    assert "GetSymbolGeometry()" in spot and "GetInstanceGeometry()" not in spot
+    assert "t.Inverse.OfPoint(p)" in spot and "t.OfPoint(r.XYZPoint)" in spot
     assert "place_family_instance" in body("place_line_based_detail")
     assert "repeating detail" in body("place_line_based_detail")
     assert "delete_elements" in body("set_sheet_titleblock")

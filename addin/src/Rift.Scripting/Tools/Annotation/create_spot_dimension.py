@@ -42,23 +42,26 @@ if arg("type"):
 
 
 def faces_of(element_, view_):
+    # (face, transform): a family instance is read through its symbol geometry, whose faces carry the references a spot
+    # accepts; the faces of GetInstanceGeometry are copies Revit refuses ("Spot Dimension does not lie on its
+    # reference", second M8 acceptance). transform (None for an element's own solids) takes the face to the model.
     o = Options()
     o.ComputeReferences = True
     o.View = view_
     out = []
 
-    def walk(geo):
+    def walk(geo, t):
         for g in geo:
             if isinstance(g, Solid) and g.Faces.Size > 0:
                 for f in g.Faces:
                     if f.Reference is not None:
-                        out.append(f)
+                        out.append((f, t))
             elif isinstance(g, GeometryInstance):
-                walk(g.GetInstanceGeometry())
+                walk(g.GetSymbolGeometry(), g.Transform if t is None else t.Multiply(g.Transform))
 
     geo = element_.get_Geometry(o)
     if geo is not None:
-        walk(geo)
+        walk(geo, None)
     return out
 
 
@@ -69,18 +72,20 @@ if not faces:
 
 def pick(p):
     best = None
-    for f in faces:
+    for f, t in faces:
         if face_mode in ("top", "bottom"):
             if not isinstance(f, PlanarFace):
                 continue
-            nz = f.FaceNormal.Z
+            nz = (f.FaceNormal if t is None else t.OfVector(f.FaceNormal)).Z
             if (face_mode == "top" and nz < 0.5) or (face_mode == "bottom" and nz > -0.5):
                 continue
-        r = f.Project(p)
+        r = f.Project(p if t is None else t.Inverse.OfPoint(p))
         if r is None:
             continue
-        if best is None or r.Distance < best[1]:
-            best = (f, r.Distance, r.XYZPoint)
+        on = r.XYZPoint if t is None else t.OfPoint(r.XYZPoint)
+        d = on.DistanceTo(p)
+        if best is None or d < best[1]:
+            best = (f, d, on)
     if best is None:
         raise ValueError("no %s face of element %d lies under %s" % (face_mode, iid(el.Id), pt_mm(p)))
     return best
