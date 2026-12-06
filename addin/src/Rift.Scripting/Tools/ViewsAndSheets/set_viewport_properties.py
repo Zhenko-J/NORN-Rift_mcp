@@ -90,7 +90,7 @@ with tx("set_viewport_properties"):
             if rot is not None:
                 vp.Rotation = ROT[rot]
             if number is not None:
-                vp.get_Parameter(BuiltInParameter.VIEWPORT_DETAIL_NUMBER).Set(number)
+                set_param(vp.get_Parameter(BuiltInParameter.VIEWPORT_DETAIL_NUMBER), number)
         except Exception as e:
             raise ValueError("viewport %d: Revit refused the change (%s)" % (iid(vp.Id), e))
     doc.Regenerate()

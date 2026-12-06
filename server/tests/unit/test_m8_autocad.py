@@ -12,8 +12,8 @@ from test_tools import LEASE_OK, FakeAddin, _client
 
 from rift_mcp import fragment as fr
 from rift_mcp import lint, mode, selftest
+from rift_mcp.domains import autocad
 from rift_mcp.errors import RiftError
-from rift_mcp.m8 import autocad
 from rift_mcp.mode import ModeState
 from rift_mcp.registry import get
 from rift_mcp.tools import operations, typed

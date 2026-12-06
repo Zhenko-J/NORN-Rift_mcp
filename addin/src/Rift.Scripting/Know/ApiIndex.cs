@@ -12,7 +12,7 @@ namespace Rift.Scripting.Know;
 /// <summary>
 /// ADR-043, domain <c>know</c>: the index of API names the server's lint uses to warn when a script names
 /// <c>&lt;Type&gt;.&lt;Member&gt;</c> that the API does not have (<c>DimensionStyleType.Aligned</c>). Generated from the
-/// reference assembly the build uses and shipped with the server (<c>rift_mcp/m8/_know_api_index.json.gz</c>, <see cref="Compress"/>).
+/// reference assembly the build uses and shipped with the server (<c>rift_mcp/domains/_know_api_index.json.gz</c>, <see cref="Compress"/>).
 /// Only types whose member list is complete without the rest of the hierarchy are indexed: enumerations, and classes or
 /// structures that derive from no API type and have at least one static member (<c>UnitTypeId</c>, <c>XYZ</c>,
 /// <c>ElementId</c>…). A short name shared by an indexed type and a type that is not indexed is left out, so that the lint

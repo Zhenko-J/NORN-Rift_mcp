@@ -29,7 +29,8 @@ from rift_mcp.server import ClientPool, build_server
 from rift_mcp.tools import operations, served, typed
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPTS = REPO / "addin" / "src" / "Rift.Scripting" / "Tools"
+from scripts_dir import SCRIPTS  # noqa: E402
+
 ADDIN = REPO / "addin" / "src"
 PLAN = REPO / "docs" / "plans" / "m8-everything"
 M8 = [t for f in FRAGMENTS for t in f.tools]
@@ -68,7 +69,7 @@ def test_a_fragment_module_imports_only_the_fragment_module() -> None:
         f"""
         import importlib, sys
         for d in {domains!r}:
-            importlib.import_module("rift_mcp.m8." + d)
+            importlib.import_module("rift_mcp.domains." + d)
         heavy = ("rift_mcp.registry", "rift_mcp.tools.typed", "rift_mcp.mode",
                  "rift_mcp.lint", "rift_mcp.server", "rift_mcp.client")
         heavy = [m for m in heavy if m in sys.modules]

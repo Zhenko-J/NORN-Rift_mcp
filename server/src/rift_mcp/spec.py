@@ -2,7 +2,7 @@
 """The records the registry is made of: ``ToolSpec``, ``PromptSpec``, ``ResourceSpec``.
 
 They live in their own module, which imports nothing of RIFT, so that the M8 fragments
-(``rift_mcp.m8.<domain>``, ADR-043) can build them without importing the registry, which itself
+(``rift_mcp.domains.<domain>``, ADR-043) can build them without importing the registry, which itself
 loads the fragments. ``registry`` re-exports every name defined here.
 """
 

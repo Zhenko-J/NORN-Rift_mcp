@@ -163,7 +163,7 @@ Two habits matter from the first minute: **choose the working mode yourself** wh
 6. **Hosts.** AutoCAD's add-in writes `acad-<pid>.json` and serves `rift-acad-<pid>` the same way. Each tool names its hosts: `acad_*` tools go only to AutoCAD, Revit tools only to Revit (`WRONG_HOST` otherwise), and the session, code and history tools (`get_context`, `run_query`, `run_modify`, `record_change`, `get_change_records`, `cancel_job`, `list_jobs`) to either.
 7. **Long calls.** The server holds the pipe at most 2 s per request and polls a long job, so `list_jobs` and `cancel_job` get through while a call waits; a call that failed before reaching the add-in rediscovers the instance and is sent once more.
 
-Since M8 (ADR-043) a domain of tools is one server module, `server/src/rift_mcp/m8/<domain>.py`, that declares its tools, arguments, add-in operations, prompts, lint rules and selftest arguments; the registry, the MCP surface, the generated listings and the add-in (C# operations marked `[DiscoveredToolHandler]`, scripts under `Tools/`) find them without a shared list to edit.
+Since M8 (ADR-043) a domain of tools is one server module, `server/src/rift_mcp/domains/<domain>.py`, that declares its tools, arguments, add-in operations, prompts, lint rules and selftest arguments; the registry, the MCP surface, the generated listings and the add-in (C# operations marked `[DiscoveredToolHandler]`, scripts under `Tools/`) find them without a shared list to edit.
 
 In Revit, a non-modal **activity card** shows when a client connects and when each call ends. It shows the MCP tool name and the error code the client received, never script text or model data. You can turn it off from **status**. The **history** button lists every call of the session (tool, result, error code, duration and, for a write, what it added, modified or deleted). The RIFT panel has four buttons: **server on**, **status**, **mode** (switches Heimdall / Loki; the chat can switch it too, the last choice wins) and **history**; the tool catalogue opens from **status**. Baked commands are reviewed in the chat: the assistant shows you the script, and accepts it (`accept_baked_tool`) or rejects it only on your answer.
 
@@ -171,7 +171,7 @@ The wire protocol is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), with a 
 
 ## Tools
 
-All 344 shipped tools appear in Claude Code as `mcp__rift__<tool>` (by wave: M1 4, M2 4, M3 68, M4 24, M6 6, M7 90, M8 148), with 18 prompts and one resource. Each tool takes an optional `pid` to pick a Revit or AutoCAD instance when several are running. Write tools take `expected_document` (required: the document's title, file name or full path), `dry_run` (default `true`), `policy` (`auto` or `ask`) and `allow_reference` (no effect since ADR-037, kept for older clients). With `serve --toolsets-on-demand` the server starts with the core toolsets and the assistant brings in the others (`list_toolsets`, `enable_toolsets`).
+All 344 shipped tools appear in Claude Code as `mcp__rift__<tool>` (by wave: M1 4, M2 4, M3 68, M4 24, M6 6, M7 90, M8 148), with 23 prompts and one resource. Each tool takes an optional `pid` to pick a Revit or AutoCAD instance when several are running. Write tools take `expected_document` (required: the document's title, file name or full path), `dry_run` (default `true`), `policy` (`auto` or `ask`) and `allow_reference` (no effect since ADR-037, kept for older clients). With `serve --toolsets-on-demand` the server starts with the core toolsets and the assistant brings in the others (`list_toolsets`, `enable_toolsets`).
 
 The table below is the core of M1 to M3; the complete, generated list follows it.
 
@@ -606,6 +606,11 @@ The listing below is generated from the tool registry (`server/src/rift_mcp/regi
 | `model_from_brief` | prompt | M8 | implemented | — |
 | `issue_package` | prompt | M8 | implemented | — |
 | `template_migration` | prompt | M8 | implemented | — |
+| `room_numbering` | prompt | M8 | implemented | — |
+| `view_template_rollout` | prompt | M8 | implemented | — |
+| `sheet_alignment` | prompt | M8 | implemented | — |
+| `family_cleanup` | prompt | M8 | implemented | — |
+| `dimension_pass` | prompt | M8 | implemented | — |
 | `stairs` | prompt | M8 | implemented | `rvt-mcp:revit_stairs` |
 | `visual_check` | prompt | M8 | implemented | — |
 | `rift://session/context` | resource | M3 | implemented | `rvt-mcp:Session Context` |
@@ -818,7 +823,7 @@ The [2026-10-16 benchmark](docs/benchmark/2026-10-16-comparison.md) compared the
 
 | | RIFT | rvt-mcp (BIMWright) 1.1.0 | pyRevit MCP extension 0.1.0 |
 |---|---|---|---|
-| Tools / prompts / resources (at the benchmark; RIFT has 344 tools, 18 prompts and 1 resource at HEAD, none of M8's played in Revit yet) | 61 / 3 / 1 | 233 / 6 / 1 | 20 / 0 / 0 |
+| Tools / prompts / resources (at the benchmark; RIFT has 344 tools, 23 prompts and 1 resource at HEAD, none of M8's played in Revit yet) | 61 / 3 / 1 | 233 / 6 / 1 | 20 / 0 / 0 |
 | Transport | Named pipe with explicit ACL, HMAC per frame, lease | Named pipe, per-session token | HTTP on localhost, no authentication |
 | Free code | IronPython 3.4, import guard, timeout | C# (Roslyn), on by default | IronPython 2.7, no timeout |
 | Document policy in the server | Yes (SANDBOX / reference at the benchmark; working modes since ADR-037) | No | No |
@@ -856,10 +861,10 @@ The direction is set by ADR-026: one server that combines a typed, annotated too
 | Path | Content |
 |---|---|
 | `server/` | `rift-mcp`: MCP server, pipe client, registry, lint, CLI; pytest suite with a fake Revit |
-| `server/src/rift_mcp/m8/` | One module per M8 domain (`FRAGMENT`): tools, arguments, operations, prompts, lint rules, selftest arguments (ADR-043) |
+| `server/src/rift_mcp/domains/` | One module per M8 domain (`FRAGMENT`): tools, arguments, operations, prompts, lint rules, selftest arguments (ADR-043) |
 | `addin/src/Rift.Addin` | Bootstrap named in the manifest; creates the isolated load context |
 | `addin/src/Rift.Core` | Protocol, pipe, HMAC, discovery, lease, jobs, policy, journal, sanitiser (no Revit reference) |
-| `addin/src/Rift.Scripting` | IronPython engine, guards for imports and `except`, run paths, audit presets, typed tool scripts (`Tools/*.py`, `Tools/AutoCad/*.py`), Revit-free logic of the M8 operations |
+| `addin/src/Rift.Scripting` | IronPython engine, guards for imports and `except`, run paths, audit presets, typed tool scripts (`Tools/<Toolset>/<name>.py`, one folder per toolset: `Model/`, `Mep/`, `ViewsAndSheets/`…; `Tools/AutoCad/` for AutoCAD), Revit-free logic of the M8 operations |
 | `addin/src/Rift.Revit` | Dispatcher, read and write guards, Keep/Discard dialog (explicit `policy: ask` only), ribbon, add-in operations (`Ops/`: documents, links, exports, views as images, dialogs, worksharing, document files, printing, background documents, activity) |
 | `addin/src/Rift.AutoCAD`, `Rift.AutoCAD.Bootstrap` | The AutoCAD 2026 add-in: its pipe, read and write guards, `acad_*` operations (ADR-038, ADR-044) |
 | `addin/src/Rift.Ui` | Theme and activity card in WPF built in code, without the Revit API (testable without Revit) |

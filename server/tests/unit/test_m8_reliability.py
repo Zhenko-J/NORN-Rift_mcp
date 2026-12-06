@@ -22,8 +22,8 @@ from test_tools import LEASE_OK, FakeAddin, _client, _instance
 from rift_mcp import jobs as jobs_mod
 from rift_mcp import selftest_tools as st
 from rift_mcp.client import HOLD_S, JOB_POLL_S, RevitClient, TargetUnreached
+from rift_mcp.domains import reliability
 from rift_mcp.errors import RiftError
-from rift_mcp.m8 import reliability
 from rift_mcp.registry import TOOLS, get
 from rift_mcp.server import ClientPool, build_server
 from rift_mcp.tools import typed

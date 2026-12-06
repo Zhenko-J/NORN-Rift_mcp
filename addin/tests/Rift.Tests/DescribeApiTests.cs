@@ -297,7 +297,7 @@ public sealed class DescribeApiTests
 }
 
 /// <summary>
-/// The lint index the server ships (<c>server/src/rift_mcp/m8/_know_api_index.json.gz</c>) is what <see cref="ApiIndex"/> builds
+/// The lint index the server ships (<c>server/src/rift_mcp/domains/_know_api_index.json.gz</c>) is what <see cref="ApiIndex"/> builds
 /// from the reference assemblies. To regenerate it: set <c>RIFT_WRITE_API_INDEX=1</c> and run this test.
 /// </summary>
 public sealed class ApiIndexTests
@@ -308,7 +308,7 @@ public sealed class ApiIndexTests
         ApiCatalog catalog = RevitReference.Catalog
             ?? throw new InvalidOperationException("the Revit API reference assemblies are not in the NuGet cache: run dotnet restore addin/rift.sln");
         string root = RevitReference.RepoRoot() ?? throw new InvalidOperationException("repository root not found");
-        string path = Path.Combine(root, "server", "src", "rift_mcp", "m8", "_know_api_index.json.gz");
+        string path = Path.Combine(root, "server", "src", "rift_mcp", "domains", "_know_api_index.json.gz");
         string text = ApiIndex.Build(catalog).ToJsonString(new JsonSerializerOptions { WriteIndented = true }).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
         if (Environment.GetEnvironmentVariable("RIFT_WRITE_API_INDEX") == "1")
         {

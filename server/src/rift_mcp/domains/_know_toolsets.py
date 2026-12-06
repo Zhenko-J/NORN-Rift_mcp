@@ -200,7 +200,92 @@ async def _notify() -> bool:
     return True
 
 
-def list_toolsets() -> dict[str, Any]:
+#: A search answers at most this many tools; the rest is counted, not listed.
+SEARCH_LIMIT = 25
+#: A description is cut to this length in a search answer (describe_tool gives it whole).
+SEARCH_LINE = 160
+
+
+def not_offered(words: list[str]) -> list[dict[str, str]]:
+    """What RIFT deliberately does not offer (the registry's ``EXCLUDED``: a gesture Revit's API
+    lacks, a counterpart of another server not taken over) whose name or reason holds every word:
+    the name, why, and what to do instead, so that the assistant says so rather than trying."""
+    from ..registry import EXCLUDED
+
+    rows = []
+    for origin, why in sorted(EXCLUDED.items()):
+        name = origin.split(":", 1)[-1].removeprefix("revit_")
+        text = f"{name.lower().replace('_', ' ')} {why.lower()}"
+        if words and all(w in text for w in words):
+            rows.append({"name": name, "why": why})
+    return rows
+
+
+def search_tools(query: str) -> dict[str, Any]:
+    """The served tools whose name, toolset or description holds every word of ``query``.
+
+    Case is ignored; a tool whose name holds a word comes first. Each row names the toolset to
+    switch on when the tool is not listed now, so a search replaces enabling toolsets blindly.
+    ``not_offered`` lists what matches among the things RIFT does not do, with the reason.
+    """
+    from ..registry import TOOLS
+
+    session = current()
+    words = [w for w in query.lower().replace("_", " ").split() if w]
+    rows: list[tuple[int, str, dict[str, Any]]] = []
+    for spec in TOOLS:
+        if spec.name not in session.toolset_of:
+            continue
+        name = spec.name.lower().replace("_", " ")
+        text = f"{name} {spec.toolset.lower()} {spec.description.lower()}"
+        if not all(w in text for w in words):
+            continue
+        line = spec.description
+        if len(line) > SEARCH_LINE:
+            line = line[: SEARCH_LINE - 1].rstrip() + "…"
+        in_name = sum(1 for w in words if w in name)
+        rows.append(
+            (
+                -in_name,
+                spec.name,
+                {
+                    "name": spec.name,
+                    "toolset": spec.toolset,
+                    "listed": spec.name not in session.hidden,
+                    "risk": spec.risk,
+                    "line": line,
+                },
+            )
+        )
+    rows.sort(key=lambda r: (r[0], r[1]))
+    tools = [r[2] for r in rows[:SEARCH_LIMIT]]
+    to_enable = sorted({t["toolset"] for t in tools if not t["listed"]})
+    out: dict[str, Any] = {
+        "ok": True,
+        "query": query.strip(),
+        "matches": len(rows),
+        "tools": tools,
+    }
+    if len(rows) > SEARCH_LIMIT:
+        out["truncated"] = True
+        out["note"] = f"first {SEARCH_LIMIT} of {len(rows)}: add a word to narrow the search"
+    elif not rows:
+        out["note"] = (
+            "no tool holds every word (names and descriptions are in English): "
+            "try fewer or other words, or list_toolsets without a query"
+        )
+    missing = not_offered(words)
+    if missing:
+        out["not_offered"] = missing
+    if to_enable:
+        out["to_enable"] = to_enable
+        out["hint"] = "enable_toolsets lists the tools not listed now; describe_tool gives a schema"
+    return out
+
+
+def list_toolsets(query: str = "") -> dict[str, Any]:
+    if query and query.strip():
+        return search_tools(query)
     return current().describe()
 
 
@@ -261,6 +346,10 @@ def describe_tool(name: str) -> dict[str, Any]:
 
     spec = next((t for t in TOOLS if t.name == name.strip()), None)
     if spec is None:
+        asked = name.strip().lower().removeprefix("revit_")
+        for row in not_offered(asked.replace("_", " ").split()):
+            if row["name"] == asked:
+                raise RiftError("BAD_REQUEST", f"no tool {name!r}: not offered ({row['why']})")
         close = sorted(t.name for t in TOOLS if name.strip().lower() in t.name)[:10]
         raise RiftError(
             "BAD_REQUEST", f"no tool {name!r}" + (f" (close: {', '.join(close)})" if close else "")

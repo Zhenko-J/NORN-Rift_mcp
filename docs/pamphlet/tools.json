@@ -4442,7 +4442,7 @@
       "origin": [
         "rift"
       ],
-      "description": "The toolsets of this server, with their tool count, one line each, and whether they are listed now (serve --toolsets-on-demand starts with the core only)."
+      "description": "The toolsets of this server, with their tool count, one line each, and whether they are listed now (serve --toolsets-on-demand starts with the core only). With query: the tools whose name or description holds every word, each with its toolset and whether it is listed now, and under not_offered what RIFT does not do, with the reason and the way round."
     },
     {
       "name": "enable_toolsets",
@@ -6102,6 +6102,51 @@
         "rift"
       ],
       "description": "Move standards from one document to another (view templates, filters, parameters, types) with a comparison before and after."
+    },
+    {
+      "name": "room_numbering",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Renumber the rooms of a level by their position on the plan (rows from the top, then left to right), from a start number the user gives, in one change, then read the numbers back."
+    },
+    {
+      "name": "view_template_rollout",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Apply a view template to a family of views: the template read first, the views agreed as a table, one change, then the views read back."
+    },
+    {
+      "name": "sheet_alignment",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Give the viewports of several sheets the position they have on a reference sheet, so that plans stack from sheet to sheet, then read the positions back."
+    },
+    {
+      "name": "family_cleanup",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Take stock of the loaded families (unused, duplicated, in-place, oversized), agree what to merge or remove, replace types before removing anything, then count again."
+    },
+    {
+      "name": "dimension_pass",
+      "wave": "M8",
+      "status": "implemented",
+      "origin": [
+        "rift"
+      ],
+      "description": "Dimension what a view shows without dimensions, a category at a time, in strings the user agrees, then check that nothing is left out."
     },
     {
       "name": "stairs",

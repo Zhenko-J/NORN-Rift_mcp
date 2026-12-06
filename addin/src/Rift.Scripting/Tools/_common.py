@@ -314,36 +314,77 @@ def find_param(el, name):
     return p
 
 
+def param_raw(p):
+    """The stored value of a parameter, comparable before and after a write (None when it cannot be read)."""
+    try:
+        st = p.StorageType
+        if st == StorageType.String:
+            return (p.AsString() or "").strip()
+        if st == StorageType.Integer:
+            return p.AsInteger()
+        if st == StorageType.Double:
+            return p.AsDouble()
+        if st == StorageType.ElementId:
+            return iid(p.AsElementId())
+    except Exception:
+        pass
+    return None
+
+
+def same_raw(a, b):
+    if isinstance(a, float) or isinstance(b, float):
+        return abs(float(a) - float(b)) < 1e-9
+    return a == b
+
+
 def set_param(p, value):
-    """Sets a parameter: text as is (or as a value string for numbers with units), numbers in mm for lengths, ids for elements."""
+    """Sets a parameter: text as is (or as a value string for numbers with units), numbers in mm for lengths, ids for elements.
+    A write Revit accepts without changing the stored value is an error: Set() returning true does not prove the write."""
     if p.IsReadOnly:
         raise ValueError("parameter '%s' is read-only" % p.Definition.Name)
     st = p.StorageType
+    old = param_raw(p)
+    # want: the stored value asked for, when it is known without Revit's own parsing (None: a value string)
+    want = None
     if st == StorageType.String:
-        ok = p.Set("" if value is None else str(value))
+        text = "" if value is None else str(value)
+        want = text.strip()
+        ok = p.Set(text)
     elif st == StorageType.Integer:
         if isinstance(value, bool):
-            ok = p.Set(1 if value else 0)
+            want = 1 if value else 0
+            ok = p.Set(want)
         elif isinstance(value, str) and not is_id(value):
             ok = p.SetValueString(value)
         else:
-            ok = p.Set(int(value))
+            want = int(value)
+            ok = p.Set(want)
     elif st == StorageType.Double:
         if isinstance(value, str):
             ok = p.SetValueString(value)
         elif is_length(p):
-            ok = p.Set(float(value) / MM)
+            want = float(value) / MM
+            ok = p.Set(want)
         else:
             try:
-                ok = p.Set(UnitUtils.ConvertToInternalUnits(float(value), p.GetUnitTypeId()))
+                want = UnitUtils.ConvertToInternalUnits(float(value), p.GetUnitTypeId())
             except Exception:
-                ok = p.Set(float(value))
+                want = float(value)
+            ok = p.Set(want)
     elif st == StorageType.ElementId:
-        ok = p.Set(ElementId.InvalidElementId if value is None else to_id(value))
+        target = ElementId.InvalidElementId if value is None else to_id(value)
+        want = iid(target)
+        ok = p.Set(target)
     else:
         raise ValueError("parameter '%s' cannot be set" % p.Definition.Name)
     if not ok:
         raise ValueError("Revit refused the value %r for '%s'" % (value, p.Definition.Name))
+    if want is not None and old is not None:
+        new = param_raw(p)
+        if new is not None and same_raw(new, old) and not same_raw(want, old):
+            raise ValueError("Revit accepted the value %r for '%s' but the parameter kept its value: the write had no effect "
+                             "(a parameter of the other scope, instance or type, or a value driven by a formula or a constraint)"
+                             % (value, p.Definition.Name))
 
 
 def rgb(c):

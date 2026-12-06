@@ -3,7 +3,8 @@
 their comparison, one tool run over several files, declarative rules checked against the model,
 putting a model back to a snapshot, and prompts that chain tools for whole jobs.
 
-The long code lives in ``m8/_beyond_*.py`` (helpers, not fragments), imported inside each handler
+The long code lives in ``domains/_beyond_*.py`` (helpers, not fragments), imported inside each
+handler
 (import rule of ADR-043). The model is always read through typed tools; files are written by the
 server in folders the user chose; changes go through the typed write path (``batch``) or the
 document operations, with Heimdall's dry run and agreement.
@@ -28,6 +29,7 @@ from ..fragment import (
     read,
     served,
 )
+from ._beyond_recipes import RECIPES
 
 # -- handlers (thin: the code is in the _beyond_* helpers) -------------------------------------
 
@@ -569,6 +571,7 @@ get_warnings_summary to report warnings left.""",
 6. Several targets: the same tool over the list with for_each_document (dry runs first; save
    only when the user asks).""",
         ),
+        *RECIPES,
     ),
     selftest=(
         SelftestCheck("snapshot_elements_page", _snapshot_page),

@@ -14,7 +14,8 @@ from typing import Any
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-TOOLS_DIR = REPO / "addin" / "src" / "Rift.Scripting" / "Tools"
+from scripts_dir import SCRIPTS as TOOLS_DIR  # noqa: E402
+
 MM = 304.8
 
 

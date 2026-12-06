@@ -16,15 +16,16 @@ from test_tools import LEASE_OK, FakeAddin, _client
 from rift_mcp import fragment as fr
 from rift_mcp import lint, selftest
 from rift_mcp import mode as m
+from rift_mcp.domains import settings_schedules_worksharing_documents as dom
 from rift_mcp.errors import RiftError
-from rift_mcp.m8 import settings_schedules_worksharing_documents as dom
 from rift_mcp.registry import get
 from rift_mcp.server import ClientPool, build_server
 from rift_mcp.tools import operations, typed
 
 FRAG = dom.FRAGMENT
 REPO = Path(__file__).resolve().parents[3]
-TOOLS_DIR = REPO / "addin" / "src" / "Rift.Scripting" / "Tools"
+from scripts_dir import SCRIPTS as TOOLS_DIR  # noqa: E402
+
 READS = {"get_project_standards", "get_worksharing_info"}
 AGREEMENT = {
     "enable_worksharing": "workshare.enable",

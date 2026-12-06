@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import dataclasses
-from pathlib import Path
 
 import pytest
 
@@ -171,11 +170,12 @@ def test_the_writes_that_delete_are_marked_on_both_sides() -> None:
         assert spec.destructive and spec.risk == "never_auto", name
     for name in typed.DELETES:
         assert name not in registry.OVERWRITING_WRITES, name
-    tools = Path(__file__).resolve().parents[3] / "addin" / "src" / "Rift.Scripting" / "Tools"
+    from scripts_dir import SCRIPTS
+
     heads = {
         p.stem: p.read_text(encoding="utf-8").split("\n", 1)[0].strip()
-        for p in [*tools.glob("*.py"), *tools.glob("AutoCad/*.py")]  # M8: AutoCAD writes too
-        if p.stem != "_common"
+        for p in SCRIPTS.all()  # every toolset folder, AutoCad/ included (M8: AutoCAD writes too)
+        if not p.stem.startswith("_")
     }
     assert {n for n, h in heads.items() if h == "# rift-tool: write deletes"} == typed.DELETES
 
@@ -219,3 +219,23 @@ def test_autocad_tools() -> None:
         assert get(name).hosts == ("revit", "autocad"), name
     assert get("batch").hosts == ("revit",)
     assert get("delete_elements").hosts == ("revit",)
+
+
+def test_each_typed_script_sits_in_the_folder_of_its_toolset() -> None:
+    # addin/src/Rift.Scripting/Tools/<Toolset>/<name>.py: the folder follows the registry, so a
+    # script is found where its tool is listed. Preludes (_common, _family) stay at the root; the
+    # AutoCAD tools keep their own folder, embedded under their own prefix (ADR-038).
+    from scripts_dir import ROOT, SCRIPTS, folder_of
+
+    by_name = {t.name: t for t in registry.TOOLS}
+    names: list[str] = []
+    for path in SCRIPTS.all():
+        parent = path.parent.relative_to(ROOT).as_posix()
+        if path.stem.startswith("_"):
+            assert parent in (".", "AutoCad"), path
+            continue
+        names.append(path.stem)
+        spec = by_name[path.stem]
+        expected = "AutoCad" if spec.toolset == "autocad" else folder_of(spec.toolset)
+        assert parent == expected, f"{path.name}: in {parent}, its toolset is {spec.toolset}"
+    assert len(names) == len(set(names)), "a script name must be unique across the folders"

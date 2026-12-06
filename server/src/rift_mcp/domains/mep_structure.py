@@ -4,7 +4,7 @@ routing for MEP; trusses, beam systems, surface reinforcement, covers, connectio
 model, loads and load cases for structure.
 
 Every tool is a typed tool: its arguments here, its IronPython script in
-``addin/src/Rift.Scripting/Tools/<name>.py``, its tests in
+``addin/src/Rift.Scripting/Tools/<Toolset>/<name>.py``, its tests in
 ``server/tests/unit/test_m8_mep_structure.py``. Writes are dry runs by default, one undo entry
 when kept, lengths in mm; the ones that delete elements or definitions (insulation and lining,
 placeholders replaced by real segments, routing rules) are declared as deleting so that Heimdall

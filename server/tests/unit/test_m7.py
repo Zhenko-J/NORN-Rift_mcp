@@ -21,7 +21,8 @@ from rift_mcp.tools import files, typed
 from rift_mcp.tools.operations import call_op
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPTS = REPO / "addin" / "src" / "Rift.Scripting" / "Tools"
+from scripts_dir import SCRIPTS  # noqa: E402
+
 M7 = [t for t in TOOLS if t.wave == "M7"]
 M7_TYPED = [t for t in M7 if t.remote_op == f"tool:{t.name}"]
 

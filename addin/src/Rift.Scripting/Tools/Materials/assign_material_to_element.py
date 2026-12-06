@@ -19,7 +19,10 @@ with tx("assign_material_to_element"):
         if p is None:
             refused.append({"id": iid(el.Id), "reason": "no writable material parameter"})
             continue
-        p.Set(m.Id)
+        # Set() returning true does not prove the write: the parameter is read back
+        if not p.Set(m.Id) or iid(p.AsElementId()) != iid(m.Id):
+            refused.append({"id": iid(el.Id), "reason": "Revit did not keep the material on the %s parameter" % ("instance" if t.Id == el.Id else "type")})
+            continue
         if t.Id == el.Id:
             done.append({"id": iid(el.Id), "on": "instance"})
         else:

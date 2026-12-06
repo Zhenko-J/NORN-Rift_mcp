@@ -6,7 +6,7 @@ railings, openings and shafts, curtain grids, toposolids and shape editing, roof
 model lines and reference planes, DirectShapes, wall attachments, profiles and sweeps, parts and
 assemblies. Every write is a typed write under the modify path: dry run by default, one undo
 entry when kept, ``expected_document``, lengths in mm, points ``[x, y, z]`` mm, a cap on what one
-call creates. Scripts: ``addin/src/Rift.Scripting/Tools/<name>.py``.
+call creates. Scripts: ``addin/src/Rift.Scripting/Tools/<Toolset>/<name>.py``.
 """
 
 from __future__ import annotations

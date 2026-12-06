@@ -1889,7 +1889,7 @@ FIXED_READ_OPS = FIXED_READ_OPS | frozenset(
     t.remote_op for t in M7_TOOLS if t.risk == "auto" and t.remote_op.startswith("tool:")
 )
 
-#: ADR-043: the M8 fragments, one module per domain in ``rift_mcp/m8/`` (sorted by name). Each
+#: ADR-043: the M8 fragments, one module per domain in ``rift_mcp/domains/`` (sorted by name). Each
 #: brings its own tools, prompts, exclusions and the side lists below; nothing of a fragment is
 #: written in this file.
 FRAGMENTS: tuple[Fragment, ...] = load_fragments()

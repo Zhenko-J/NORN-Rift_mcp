@@ -35,10 +35,10 @@ async def _import_parameters(client: Any, **kwargs: Any) -> dict[str, Any]:
     return await import_parameters(client, **kwargs)
 
 
-def _list_toolsets() -> dict[str, Any]:
+def _list_toolsets(query: str = "") -> dict[str, Any]:
     from ._know_toolsets import list_toolsets
 
-    return list_toolsets()
+    return list_toolsets(query)
 
 
 async def _enable_toolsets(toolsets: list[str]) -> dict[str, Any]:
@@ -136,7 +136,10 @@ FRAGMENT = Fragment(
             "list_toolsets",
             "session",
             "The toolsets of this server, with their tool count, one line each, and whether they "
-            "are listed now (serve --toolsets-on-demand starts with the core only).",
+            "are listed now (serve --toolsets-on-demand starts with the core only). With query: "
+            "the tools whose name or description holds every word, each with its toolset and "
+            "whether it is listed now, and under not_offered what RIFT does not do, with the "
+            "reason and the way round.",
             risk="auto",
             read_only=True,
         ),
@@ -232,7 +235,19 @@ FRAGMENT = Fragment(
                 ("timeout_s", int, 300, "deadline of each call to Revit, s"),
             ],
         ),
-        "list_toolsets": Served(_list_toolsets, [], revit=False),
+        "list_toolsets": Served(
+            _list_toolsets,
+            [
+                (
+                    "query",
+                    str,
+                    "",
+                    "words to find a tool by (English, any case): every word must be in its name, "
+                    "toolset or description; empty lists the toolsets",
+                )
+            ],
+            revit=False,
+        ),
         "enable_toolsets": Served(
             _enable_toolsets,
             [("toolsets", list[str], REQUIRED, "toolset names, as list_toolsets shows them")],

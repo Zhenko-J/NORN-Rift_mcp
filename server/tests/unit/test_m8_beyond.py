@@ -14,12 +14,12 @@ import pytest
 from test_tools import LEASE_OK, FakeAddin, _client
 
 from rift_mcp import selftest
+from rift_mcp.domains import _beyond_fleet as fleet
+from rift_mcp.domains import _beyond_rules as rules
+from rift_mcp.domains import _beyond_served as served
+from rift_mcp.domains import _beyond_snapshot as snap
+from rift_mcp.domains import beyond
 from rift_mcp.errors import RiftError
-from rift_mcp.m8 import _beyond_fleet as fleet
-from rift_mcp.m8 import _beyond_rules as rules
-from rift_mcp.m8 import _beyond_served as served
-from rift_mcp.m8 import _beyond_snapshot as snap
-from rift_mcp.m8 import beyond
 from rift_mcp.mode import ModeState
 from rift_mcp.registry import TOOLS, get
 from rift_mcp.tools import typed

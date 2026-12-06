@@ -1,7 +1,7 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 """M8 fragments (ADR-043): one module per domain declares everything that domain adds.
 
-A fragment is a module ``rift_mcp/m8/<domain>.py`` that defines ``FRAGMENT = Fragment(...)``:
+A fragment is a module ``rift_mcp/domains/<domain>.py`` that defines ``FRAGMENT = Fragment(...)``:
 its tools (``ToolSpec``, built with :func:`read`, :func:`write`, :func:`operation` or
 :func:`served`), the arguments of its typed tools, its add-in operations, the tools the server
 serves itself, its prompts, the writes that delete, its exclusions, its lint rules, its selftest
@@ -59,7 +59,7 @@ __all__ = [
 #: The wave every fragment tool belongs to.
 WAVE = "M8"
 #: The package whose modules are the fragments.
-PACKAGE = "rift_mcp.m8"
+PACKAGE = "rift_mcp.domains"
 
 #: ``(argument, type, default or REQUIRED, description)``, as in ``typed.ARGS``.
 ArgSpec = tuple[str, Any, Any, str]
@@ -194,7 +194,7 @@ class Fragment:
 
     @property
     def typed(self) -> tuple[ToolSpec, ...]:
-        """The typed tools: one IronPython script each, ``Tools/<name>.py``."""
+        """The typed tools: one IronPython script each, ``Tools/<Toolset>/<name>.py``."""
         return tuple(t for t in self.tools if t.remote_op == f"tool:{t.name}")
 
     @property
@@ -226,7 +226,7 @@ def read(
     hosts: tuple[str, ...] = ("revit",),
     status: Status = "implemented",
 ) -> ToolSpec:
-    """A typed read: ``auto``, read-only, idempotent, script ``Tools/<name>.py``."""
+    """A typed read: ``auto``, read-only, idempotent, script ``Tools/<Toolset>/<name>.py``."""
     return ToolSpec(
         name,
         WAVE,

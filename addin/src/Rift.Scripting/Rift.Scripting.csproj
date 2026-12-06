@@ -18,8 +18,10 @@
   <ItemGroup>
     <!-- Audit presets (ADR-024): Python sources embedded under a fixed name, read by PresetCatalog. -->
     <EmbeddedResource Include="Presets\*.py" LogicalName="Rift.Scripting.Presets.%(Filename)%(Extension)" />
-    <!-- Typed tools (M3, ADR-032): one script per tool, _common.py prepended at load time by TypedToolCatalog. -->
-    <EmbeddedResource Include="Tools\*.py" LogicalName="Rift.Scripting.Tools.%(Filename)%(Extension)" />
+    <!-- Typed tools (M3, ADR-032): one script per tool, in the folder of its toolset (Tools\Model, Tools\Mep...);
+         _common.py prepended at load time by TypedToolCatalog. Embedded under the file name alone, so the folder
+         is for people only and a script name is unique across the folders. -->
+    <EmbeddedResource Include="Tools\**\*.py" Exclude="Tools\AutoCad\**" LogicalName="Rift.Scripting.Tools.%(Filename)%(Extension)" />
     <!-- ADR-038: the AutoCAD typed tools, under their own prefix so that the Revit catalogue never sees them. -->
     <EmbeddedResource Include="Tools\AutoCad\*.py" LogicalName="Rift.Scripting.AcadTools.%(Filename)%(Extension)" />
   </ItemGroup>

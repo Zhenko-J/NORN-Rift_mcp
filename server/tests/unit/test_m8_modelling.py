@@ -16,15 +16,16 @@ from test_tools import LEASE_OK, FakeAddin, _client
 
 from rift_mcp import fragment as fr
 from rift_mcp import registry, selftest
+from rift_mcp.domains import modelling
 from rift_mcp.errors import RiftError
 from rift_mcp.lint import lint
-from rift_mcp.m8 import modelling
 from rift_mcp.registry import EXCLUDED, OVERWRITING_WRITES, PROMPTS, get
 from rift_mcp.server import ClientPool, build_server
 from rift_mcp.tools import typed
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPTS = REPO / "addin" / "src" / "Rift.Scripting" / "Tools"
+from scripts_dir import SCRIPTS  # noqa: E402
+
 FRAGMENT = modelling.FRAGMENT
 READS = {"list_stairs", "list_openings", "get_curtain_grid", "get_slab_shape", "list_stacked_walls"}
 OVERWRITES = {

@@ -15,13 +15,13 @@ from test_tools import LEASE_OK, FakeAddin, _client
 
 from rift_mcp import cli, selftest
 from rift_mcp import fragment as fr
+from rift_mcp.domains import _know_import as imp
+from rift_mcp.domains import _know_lint as kl
+from rift_mcp.domains import _know_tables as tables
+from rift_mcp.domains import _know_toolsets as ts
+from rift_mcp.domains import know
 from rift_mcp.errors import RiftError
 from rift_mcp.lint import lint
-from rift_mcp.m8 import _know_import as imp
-from rift_mcp.m8 import _know_lint as kl
-from rift_mcp.m8 import _know_tables as tables
-from rift_mcp.m8 import _know_toolsets as ts
-from rift_mcp.m8 import know
 from rift_mcp.registry import FIXED_READ_OPS, TOOLS, get
 from rift_mcp.server import ALWAYS_SERVED, ClientPool, build_server
 from rift_mcp.tools import operations, typed
@@ -526,6 +526,35 @@ async def test_on_demand_starts_with_the_core_and_switches_toolsets() -> None:
     assert "create_wall" not in {t.name for t in await server.list_tools()}
 
 
+async def test_list_toolsets_with_a_query_finds_a_tool_and_the_toolset_to_enable() -> None:
+    server = _server(on_demand=True)
+    found = _json(await server.call_tool("list_toolsets", {"query": "Create WALL"}))
+    names = [t["name"] for t in found["tools"]]
+    assert names[0] == "create_wall" and "toolsets" not in found
+    row = found["tools"][0]
+    assert (row["toolset"], row["listed"]) == ("model", False)
+    assert "model" in found["to_enable"] and "enable_toolsets" in found["hint"]
+    assert len(row["line"]) <= ts.SEARCH_LINE
+    # a word of the description only, and a tool of the core: listed, nothing to enable
+    core = _json(await server.call_tool("list_toolsets", {"query": "run_query"}))
+    assert core["tools"][0] == {**core["tools"][0], "name": "run_query", "listed": True}
+    # every word must match; a miss says so and lists nothing
+    none = _json(await server.call_tool("list_toolsets", {"query": "wall zzzz"}))
+    assert none["matches"] == 0 and none["tools"] == [] and "note" in none
+    # what RIFT does not offer answers with the reason and the way round, tools or not
+    ramp = _json(await server.call_tool("list_toolsets", {"query": "ramp"}))
+    assert [r["name"] for r in ramp["not_offered"]] == ["create_ramp"]
+    assert "create_railing" in ramp["not_offered"][0]["why"]
+    assert "not_offered" not in found
+    # a wide word is cut to the limit and counted
+    wide = _json(await server.call_tool("list_toolsets", {"query": "the"}))
+    assert wide["truncated"] is True and len(wide["tools"]) == ts.SEARCH_LIMIT
+    assert wide["matches"] > ts.SEARCH_LIMIT
+    # a blank query is the overview, as before
+    blank = _json(await server.call_tool("list_toolsets", {"query": "  "}))
+    assert "toolsets" in blank and "tools" not in blank
+
+
 async def test_core_toolsets_cannot_be_switched_off_and_unknown_ones_are_named() -> None:
     server = _server()
     refused = _json(await server.call_tool("disable_toolsets", {"toolsets": ["safety"]}))
@@ -560,6 +589,10 @@ async def test_describe_tool_gives_the_schema_and_an_example_even_when_switched_
     assert "enable_toolsets" in out["hint"]
     missing = _json(await server.call_tool("describe_tool", {"name": "make_coffee"}))
     assert missing["error"]["code"] == "BAD_REQUEST"
+    # a gesture RIFT deliberately does not offer answers with the reason, not with a bare miss
+    ramp = _json(await server.call_tool("describe_tool", {"name": "create_ramp"}))
+    assert ramp["error"]["code"] == "BAD_REQUEST" and "not offered" in ramp["error"]["message"]
+    assert "draw the ramp in Revit" in ramp["error"]["message"]
 
 
 def test_toolset_tools_are_session_tools_that_ask() -> None:

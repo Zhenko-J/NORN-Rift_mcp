@@ -152,6 +152,18 @@ with tx("create_view"):
     if tpl is not None:
         v.ViewTemplateId = tpl.Id
     doc.Regenerate()
+    if kind == "section":
+        # CreateSection may build the view facing the other way, or off the plane asked: a section whose
+        # extents are right is not yet a section that looks where it was asked to. Reported, not corrected.
+        try:
+            off_mm = abs(v.Origin.Subtract(t.Origin).DotProduct(t.BasisZ)) * MM
+            if not v.ViewDirection.IsAlmostEqualTo(t.BasisZ, 1e-3):
+                warnings.append("the section does not face the way the box asked (looks_towards gives where it looks): "
+                                "swap from_mm and to_mm to turn it round")
+            elif off_mm > 1:
+                warnings.append("the section's cut plane is %d mm off the line from_mm -> to_mm" % round(off_mm))
+        except Exception:
+            pass
 
 d = {"id": iid(v.Id), "name": v.Name, "view_type": str(v.ViewType), "type": name_of(doc.GetElement(v.GetTypeId())),
      "level": lvl.Name if lvl is not None else None, "template": tpl.Name if tpl is not None else None,

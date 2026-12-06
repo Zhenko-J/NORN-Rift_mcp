@@ -12,7 +12,7 @@ from test_tools import LEASE_OK, FakeAddin, _client
 
 from rift_mcp import fragment as fr
 from rift_mcp import selftest
-from rift_mcp.m8 import core
+from rift_mcp.domains import core
 from rift_mcp.registry import get
 from rift_mcp.server import ClientPool, build_server
 from rift_mcp.tools import typed

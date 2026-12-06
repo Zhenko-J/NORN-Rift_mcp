@@ -9,7 +9,6 @@ defect fixed in ``create_mep_segment`` and the selftest checks."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,14 +16,14 @@ from test_tools import LEASE_OK, FakeAddin, _client
 
 from rift_mcp import fragment as fr
 from rift_mcp import mode, selftest
+from rift_mcp.domains import mep_structure
 from rift_mcp.errors import RiftError
-from rift_mcp.m8 import mep_structure
 from rift_mcp.registry import get
 from rift_mcp.server import ClientPool, build_server
 from rift_mcp.tools import typed
 
 FRAGMENT = mep_structure.FRAGMENT
-TOOLS = Path(__file__).resolve().parents[3] / "addin" / "src" / "Rift.Scripting" / "Tools"
+from scripts_dir import SCRIPTS as TOOLS  # noqa: E402
 
 READS = {
     "get_electrical_settings",

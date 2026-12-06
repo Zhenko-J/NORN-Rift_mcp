@@ -217,4 +217,10 @@ for v in targets:
     rows.append({"id": iid(v.Id), "name": v.Name, "before": before[iid(v.Id)], "after": after})
     if "crop" in changes and iid(v.Id) in crops and not v.CropBoxActive:
         warnings.append("view '%s': the crop box was set but cropping is off (crop.enabled true to use it)" % v.Name)
+    if "scale" in changes and before[iid(v.Id)].get("scale") != after.get("scale"):
+        on_sheets = [vp for vp in collect(Viewport) if iid(vp.ViewId) == iid(v.Id)]
+        if on_sheets:
+            # the viewport changes size on its sheet with the scale; its position and its title line do not follow
+            warnings.append("view '%s' is on a sheet: its viewport changed size with the scale, check the sheet "
+                            "(get_sheet_layout, arrange_viewports, set_viewport_properties for the title)" % v.Name)
 result = {"views": rows, "changed": sorted(changes), "warnings": warnings}
