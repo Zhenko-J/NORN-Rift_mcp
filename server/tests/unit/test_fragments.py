@@ -140,9 +140,8 @@ def test_side_lists_take_in_every_fragment() -> None:
 
 def test_every_fragment_has_its_test_file_and_its_plan_notes() -> None:
     for f in FRAGMENTS:
-        assert (
-            REPO / "server" / "tests" / "unit" / f"test_domain_{f.domain}.py"
-        ).is_file(), f.domain
+        test_file = REPO / "server" / "tests" / "unit" / f"test_domain_{f.domain}.py"
+        assert test_file.is_file(), f.domain
         assert (PLAN / "recette" / f"{f.domain}.md").is_file(), f.domain
         assert (PLAN / "changelog" / f"{f.domain}.md").is_file(), f.domain
 
