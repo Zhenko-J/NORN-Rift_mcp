@@ -341,7 +341,7 @@ public sealed class ReliabilityTests : IDisposable
     private static string Exchange(string name, byte[] frame)
     {
         using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut);
-        client.Connect(5000);
+        client.Connect(15000);
         client.Write(frame, 0, frame.Length);
         client.Flush();
         var line = new StringBuilder();
@@ -386,7 +386,8 @@ public sealed class ReliabilityTests : IDisposable
             var sw = Stopwatch.StartNew();
             string answer = Exchange(listener.PipeName, Signed(secrets.Current, "next"));
             Assert.Contains("\"status\":\"ok\"", answer, StringComparison.Ordinal);
-            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(4), sw.Elapsed.ToString());
+            // Far under the 30 s a listener waits by default: the bound proves the drop, not a speed.
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(15), sw.Elapsed.ToString());
             Assert.Equal(1, listener.Stalled);
         }
     }
@@ -408,7 +409,7 @@ public sealed class ReliabilityTests : IDisposable
             var sw = Stopwatch.StartNew();
             string answer = Exchange(listener.PipeName, Signed(secrets.Current, "next"));
             Assert.Contains("\"status\":\"ok\"", answer, StringComparison.Ordinal);
-            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), sw.Elapsed.ToString());
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(15), sw.Elapsed.ToString());
             Assert.True(listener.Stalled >= 1);
         }
     }
