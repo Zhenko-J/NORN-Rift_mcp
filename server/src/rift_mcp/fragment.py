@@ -26,7 +26,7 @@ from functools import cache
 from typing import Any, Literal
 
 from .spec import PromptSpec, Risk, Status, ToolSpec
-from .tools.typed_m7 import PAGE, REQUIRED, Connector, Ids, Point, Points, Ref, Refs
+from .tools.typed_args import PAGE, REQUIRED, Connector, Ids, Point, Points, Ref, Refs
 
 __all__ = [
     "PAGE",

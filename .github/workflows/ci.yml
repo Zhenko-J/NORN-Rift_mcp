@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The years of <RiftRevitYears> in addin/Directory.Build.props (test_m8_years.py checks they agree).
+        # The years of <RiftRevitYears> in addin/Directory.Build.props (test_revit_years.py checks they agree).
         # Revit 2025-2026 run on .NET 8; Revit 2027 on .NET 10, built with the .NET 10 SDK (global.json rolls forward).
         revit: ["25", "26", "27"]
     steps:

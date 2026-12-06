@@ -27,7 +27,7 @@ from rift_mcp.errors import RiftError
 from rift_mcp.registry import TOOLS, get
 from rift_mcp.server import ClientPool, build_server
 from rift_mcp.tools import typed
-from rift_mcp.tools.typed_m7 import REQUIRED
+from rift_mcp.tools.typed_args import REQUIRED
 from rift_mcp.transport import pipe
 
 

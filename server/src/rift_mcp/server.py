@@ -37,7 +37,7 @@ from .discovery import (
 )
 from .errors import RiftError
 from .mode import ModeState
-from .prompts_m7 import M7_PROMPTS
+from .prompts import M7_PROMPTS
 from .registry import FRAGMENTS, TOOLS, ToolSpec, get, get_prompt, get_resource
 from .tools import audit as _audit
 from .tools import files as _files

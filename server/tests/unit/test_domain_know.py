@@ -1,7 +1,8 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 """M8 fragment ``know`` (ADR-043): describe_api, the W040 lint, import_parameters (CSV and XLSX
 read here, one typed write), find_elements_by_key, toolsets switched during a session and
-describe_tool. The generic checks (arguments, script, annotations, plan notes) are in test_m8.py."""
+describe_tool. The generic checks (arguments, script, annotations, plan notes) are in
+test_fragments.py."""
 
 from __future__ import annotations
 

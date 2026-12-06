@@ -3,8 +3,8 @@
 for MEP; trusses, surface reinforcement, covers, connections, the analytical model and loads.
 
 The generic checks (arguments, scripts and their header, annotations, plan notes) run in
-``test_m8.py`` on every fragment; these tests cover what is specific to the domain: which tools
-read, write or delete, the arguments sent to the add-in, the refusals before sending, the M7
+``test_fragments.py`` on every fragment; these tests cover what is specific to the domain: which
+tools read, write or delete, the arguments sent to the add-in, the refusals before sending, the M7
 defect fixed in ``create_mep_segment`` and the selftest checks."""
 
 from __future__ import annotations

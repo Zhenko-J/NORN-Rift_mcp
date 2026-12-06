@@ -8,7 +8,7 @@ fragment order) and, on request, puts the changelog lines under ``## [Unreleased
 of ``CHANGELOG.md``. Domain branches never run it: they would all change the same files.
 
 Usage (from the repository root):
-    uv run --directory server python ../tools/assemble_m8.py [--check] [--changelog]
+    uv run --directory server python ../tools/assemble_recette.py [--check] [--changelog]
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 
 HEADER = """# Recette M8 — à jouer dans Revit
 
-Fichier assemblé par `tools/assemble_m8.py` depuis `recette/<domaine>.md` et les notes
+Fichier assemblé par `tools/assemble_recette.py` depuis `recette/<domaine>.md` et les notes
 `to_check_in_revit` des fragments (`server/src/rift_mcp/domains/<domaine>.py`) : ne pas l'éditer à la
 main, éditer la source du domaine puis relancer l'assembleur.
 
@@ -130,7 +130,7 @@ def main() -> int:
     if args.check:
         current = RECETTE.read_text(encoding="utf-8") if RECETTE.is_file() else ""
         if current != recette:
-            print("05-recette.md is stale: run tools/assemble_m8.py")
+            print("05-recette.md is stale: run tools/assemble_recette.py")
             return 1
         return 0
     RECETTE.write_text(recette, encoding="utf-8", newline="\n")

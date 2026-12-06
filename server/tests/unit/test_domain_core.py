@@ -2,7 +2,7 @@
 """M8 fragment ``core`` (ADR-043): ``list_scope_boxes``, the example every domain copies.
 
 Pattern of a domain test file: the fragment's own tools only; the generic checks (arguments,
-script, annotations, plan notes) are in ``test_m8.py`` and run on every fragment already."""
+script, annotations, plan notes) are in ``test_fragments.py`` and run on every fragment already."""
 
 from __future__ import annotations
 

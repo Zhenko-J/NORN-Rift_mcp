@@ -2,7 +2,7 @@
 """M8 fragment ``editing_annotation_views`` (ADR-043): its tools are declared as reads or writes
 of the right kind, their arguments reach the add-in as given, writes need the document and are
 dry runs by default, reads are paged, and every tool has its script and a point to check in
-Revit. The generic checks (script header, annotations, plan notes) are in ``test_m8.py``."""
+Revit. The generic checks (script header, annotations, plan notes) are in ``test_fragments.py``."""
 
 from __future__ import annotations
 

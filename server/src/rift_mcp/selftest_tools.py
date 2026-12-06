@@ -401,7 +401,7 @@ async def selftest_tools(
     """Plays every typed tool (or those of ``only``) on the SANDBOX copy open in Revit."""
     from .registry import TOOLS
     from .tools import typed
-    from .tools.typed_m7 import REQUIRED
+    from .tools.typed_args import REQUIRED
 
     report = Report()
     try:

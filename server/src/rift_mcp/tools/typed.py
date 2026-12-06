@@ -25,7 +25,7 @@ from ..discovery import data_root
 from ..errors import RiftError
 from ..fragment import load_fragments
 from .run_query import JOB_MARGIN_S, MAX_TIMEOUT_S, PIPE_WAIT_S, Caller, expected_document
-from .typed_m7 import M7_ARGS
+from .typed_args import M7_ARGS
 
 REQUIRED = inspect.Parameter.empty
 

@@ -5,7 +5,7 @@ handler on the server), its tools pass the registry's rules and are served with 
 annotations, its plan files exist; and the mechanism itself (loader, served tools, prompts,
 operations, selftest checks, lint rules) works on a synthetic fragment.
 
-Domain tests live in ``test_m8_<domain>.py``; this file walks every fragment and is never edited
+Domain tests live in ``test_domain_<domain>.py``; this file walks every fragment and is never edited
 to add a tool."""
 
 from __future__ import annotations
@@ -140,7 +140,9 @@ def test_side_lists_take_in_every_fragment() -> None:
 
 def test_every_fragment_has_its_test_file_and_its_plan_notes() -> None:
     for f in FRAGMENTS:
-        assert (REPO / "server" / "tests" / "unit" / f"test_m8_{f.domain}.py").is_file(), f.domain
+        assert (
+            REPO / "server" / "tests" / "unit" / f"test_domain_{f.domain}.py"
+        ).is_file(), f.domain
         assert (PLAN / "recette" / f"{f.domain}.md").is_file(), f.domain
         assert (PLAN / "changelog" / f"{f.domain}.md").is_file(), f.domain
 

@@ -837,7 +837,7 @@ In short:
 - **rvt-mcp** has by far the broadest and best-guided tool surface and a richer in-Revit interface. As configured for the test, nothing in the server stopped a write, so the benchmark recommends running it with its read-only or no-free-code options alongside RIFT.
 - **The pyRevit MCP extension** executed unauthenticated code sent to its local HTTP port and failed every measured security scenario.
 
-Since the benchmark, M7 gave each of rvt-mcp's 233 tools a counterpart in RIFT, a prompt or a written exclusion (checked by `test_m7.py`), and M8 went past that list; the benchmark has not been played again on these versions.
+Since the benchmark, M7 gave each of rvt-mcp's 233 tools a counterpart in RIFT, a prompt or a written exclusion (checked by `test_coverage.py`), and M8 went past that list; the benchmark has not been played again on these versions.
 
 Caveats: the results come from a single workstation and are not reproducible by a third party. Several cells are still pending a human at the keyboard. Each server was scored as configured. And a Revit process is only as safe as the weakest agent add-in it loads.
 
@@ -890,7 +890,7 @@ uv run --directory server ruff check .
 uv run --directory server rift-mcp tools --check
 ```
 
-At HEAD there are 3,845 xUnit tests and 812 pytest tests. The xUnit tests compile every embedded script under IronPython 3.4 with the allowed imports only, check that reads open no transaction and writes do, check every script against the Revit API names that differ between 2025, 2026 and 2027 (`ScriptApiYearsTests`), and check routing. On the server, `test_m8.py` walks every M8 fragment and `test_m8_integration.py` checks what no single fragment can (names and lint codes declared once, routing between Revit and AutoCAD, the instructions' budget). The pytest suite includes end-to-end runs of the real CPython client against the real pipe listener in `Rift.PipeHost`. Behaviour inside Revit is checked with `rift-mcp selftest` on a SANDBOX copy and recorded in the milestone status files.
+At HEAD there are 3,845 xUnit tests and 812 pytest tests. The xUnit tests compile every embedded script under IronPython 3.4 with the allowed imports only, check that reads open no transaction and writes do, check every script against the Revit API names that differ between 2025, 2026 and 2027 (`ScriptApiYearsTests`), and check routing. On the server, `test_fragments.py` walks every M8 fragment and `test_fragments_integration.py` checks what no single fragment can (names and lint codes declared once, routing between Revit and AutoCAD, the instructions' budget). The pytest suite includes end-to-end runs of the real CPython client against the real pipe listener in `Rift.PipeHost`. Behaviour inside Revit is checked with `rift-mcp selftest` on a SANDBOX copy and recorded in the milestone status files.
 
 **CI** (`.github/workflows/ci.yml`) runs four jobs:
 

@@ -3,7 +3,7 @@
 
 ``list_scope_boxes`` is a typed read like M7's: its arguments here, its script in
 ``addin/src/Rift.Scripting/Tools/Organisation/list_scope_boxes.py``, its tests in
-``server/tests/unit/test_m8_core.py``. Nothing of it is written in a shared file.
+``server/tests/unit/test_domain_core.py``. Nothing of it is written in a shared file.
 """
 
 from __future__ import annotations

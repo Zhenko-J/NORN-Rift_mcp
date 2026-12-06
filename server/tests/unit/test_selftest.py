@@ -85,8 +85,9 @@ class Scripted:
 
 @pytest.fixture(autouse=True)
 def _no_fragment_checks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The M8 fragments' own checks are tested in test_m8.py and test_m8_<domain>.py, each with
-    its own fake; this fake add-in answers the selftest's own checks only."""
+    """The M8 fragments' own checks are tested in test_fragments.py and
+    test_domain_<domain>.py, each with its own fake; this fake add-in answers the selftest's own
+    checks only."""
     monkeypatch.setattr("rift_mcp.selftest.fragment_checks", lambda: ())
 
 

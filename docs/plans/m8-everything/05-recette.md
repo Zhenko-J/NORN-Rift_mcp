@@ -1,6 +1,6 @@
 # Recette M8 — à jouer dans Revit
 
-Fichier assemblé par `tools/assemble_m8.py` depuis `recette/<domaine>.md` et les notes
+Fichier assemblé par `tools/assemble_recette.py` depuis `recette/<domaine>.md` et les notes
 `to_check_in_revit` des fragments (`server/src/rift_mcp/domains/<domaine>.py`) : ne pas l'éditer à la
 main, éditer la source du domaine puis relancer l'assembleur.
 
