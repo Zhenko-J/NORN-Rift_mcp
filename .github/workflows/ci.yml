@@ -71,6 +71,10 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Revit 2026 reference assemblies in the NuGet cache (the describe_api tests read them in every year)
+        # Before the year's own restore, which must be the last one: it writes the assets the build uses.
+        if: matrix.revit != '26'
+        run: dotnet restore addin/rift.sln -p:Configuration="Release R26"
       - name: restore
         run: dotnet restore addin/rift.sln -p:Configuration="Release R${{ matrix.revit }}"
       - name: build (no Revit installed — reference packages only)
