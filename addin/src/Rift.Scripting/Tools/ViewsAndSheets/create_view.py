@@ -82,14 +82,15 @@ if kind == "section":
         raise ValueError("section_box: depth_mm must be positive and top_mm above bottom_mm")
     t = Transform.Identity
     t.Origin = XYZ((a.X + c.X) / 2.0, (a.Y + c.Y) / 2.0, 0)
-    t.BasisX = direction
+    # Checked in Revit 2026: CreateSection looks along +BasisZ and cuts at Min.Z, the far clip at Max.Z. The
+    # section cuts on the line and looks to the left of from -> to, from_mm on the left of the view.
+    t.BasisX = direction.Negate()
     t.BasisY = XYZ.BasisZ
-    # to check in Revit: BasisZ = BasisX x BasisY makes the section look to the left of from->to (cut plane at Z=0, depth towards -Z)
-    t.BasisZ = direction.CrossProduct(XYZ.BasisZ)
+    t.BasisZ = XYZ.BasisZ.CrossProduct(direction)
     box = BoundingBoxXYZ()
     box.Transform = t
-    box.Min = XYZ(-half, bottom_mm / MM, -depth)
-    box.Max = XYZ(half, top_mm / MM, 0)
+    box.Min = XYZ(-half, bottom_mm / MM, 0)
+    box.Max = XYZ(half, top_mm / MM, depth)
 
 DIRS = {"north": XYZ(0, 1, 0), "south": XYZ(0, -1, 0), "east": XYZ(1, 0, 0), "west": XYZ(-1, 0, 0)}
 # to check in Revit: marker index of each direction (the view direction is checked after creation and the index corrected)
@@ -153,13 +154,14 @@ with tx("create_view"):
         v.ViewTemplateId = tpl.Id
     doc.Regenerate()
     if kind == "section":
-        # CreateSection may build the view facing the other way, or off the plane asked: a section whose
-        # extents are right is not yet a section that looks where it was asked to. Reported, not corrected.
+        # A section whose extents are right is not yet a section that looks where it was asked to: the view
+        # direction (towards the viewer, so the opposite of BasisZ) and the cut plane are read back. Reported,
+        # not corrected.
         try:
             off_mm = abs(v.Origin.Subtract(t.Origin).DotProduct(t.BasisZ)) * MM
-            if not v.ViewDirection.IsAlmostEqualTo(t.BasisZ, 1e-3):
-                warnings.append("the section does not face the way the box asked (looks_towards gives where it looks): "
-                                "swap from_mm and to_mm to turn it round")
+            if not v.ViewDirection.IsAlmostEqualTo(t.BasisZ.Negate(), 1e-3):
+                warnings.append("the section does not look to the left of from_mm -> to_mm as asked "
+                                "(looks_towards gives where it looks)")
             elif off_mm > 1:
                 warnings.append("the section's cut plane is %d mm off the line from_mm -> to_mm" % round(off_mm))
         except Exception:

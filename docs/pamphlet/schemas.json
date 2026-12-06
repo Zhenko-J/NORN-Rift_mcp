@@ -14830,7 +14830,7 @@
               }
             ],
             "default": null,
-            "description": "section: {from_mm: [x, y, z], to_mm: [x, y, z], depth_mm, bottom_mm, top_mm}",
+            "description": "section: {from_mm: [x, y, z], to_mm: [x, y, z], depth_mm, bottom_mm, top_mm}; it cuts on the line and looks to the left of from -> to, depth_mm far",
             "title": "Section Box"
           },
           "elevation_at_mm": {

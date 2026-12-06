@@ -40,8 +40,12 @@ def test_writes_that_ignored_the_result_of_set_now_check_it() -> None:
 
 def test_a_section_reports_when_it_does_not_face_the_way_asked() -> None:
     body = _body("create_view")
-    assert "v.ViewDirection.IsAlmostEqualTo(t.BasisZ, 1e-3)" in body
-    assert "the section does not face the way the box asked" in body
+    assert "v.ViewDirection.IsAlmostEqualTo(t.BasisZ.Negate(), 1e-3)" in body
+    assert "the section does not look to the left of from_mm -> to_mm as asked" in body
+    # CreateSection looks along +BasisZ and cuts at Min.Z: the cut is on the line, the depth beyond.
+    assert "t.BasisZ = XYZ.BasisZ.CrossProduct(direction)" in body
+    assert "box.Min = XYZ(-half, bottom_mm / MM, 0)" in body
+    assert "box.Max = XYZ(half, top_mm / MM, depth)" in body
 
 
 def test_a_scale_change_warns_about_the_sheet_the_view_is_on() -> None:

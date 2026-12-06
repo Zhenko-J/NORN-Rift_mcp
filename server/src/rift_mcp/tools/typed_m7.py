@@ -626,7 +626,8 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "section_box",
             dict[str, Any] | None,
             None,
-            "section: {from_mm: [x, y, z], to_mm: [x, y, z], depth_mm, bottom_mm, top_mm}",
+            "section: {from_mm: [x, y, z], to_mm: [x, y, z], depth_mm, bottom_mm, top_mm}; it cuts "
+            "on the line and looks to the left of from -> to, depth_mm far",
         ),
         ("elevation_at_mm", Point | None, None, "elevation: marker position"),
         (
