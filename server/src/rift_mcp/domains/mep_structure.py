@@ -162,8 +162,8 @@ _SELFTEST_ARGS: dict[str, dict[str, Any]] = {
         "to_mm": [_STX + 3000, _STY, 3000.0],
     },
     "create_structural_load": {
-        "kind": "point",
-        "at_mm": [_STX, _STY, 3000.0],
+        "kind": "line",
+        "host": "$analytical_member",
         "force_kn": [0.0, 0.0, -1.0],
     },
     "edit_load_cases": {"operation": "create_nature", "name": _ST_NAME},
@@ -360,7 +360,7 @@ FRAGMENT = Fragment(
         write(
             "create_structural_load",
             "structure",
-            "Create a point, line or area load on an analytical element (or free for a point), "
+            "Create a point or line load on an analytical member, or an area load on a panel, "
             "with force and moment in kN, kN/m or kN/m2, in a load case. Without a load type in "
             "the document, Revit's default type is used.",
         ),
@@ -638,9 +638,9 @@ FRAGMENT = Fragment(
                 "host",
                 int | None,
                 None,
-                "point, line: analytical member (point: optional); area: panel",
+                "point, line: analytical member; area: analytical panel",
             ),
-            ("at_mm", Point | None, None, "point: [x, y, z] mm (on the host when hosted)"),
+            ("at_mm", Point | None, None, "point: [x, y, z] mm on the host"),
             ("force_kn", _FORCE, REQUIRED, "[fx, fy, fz] kN, kN/m or kN/m2"),
             ("moment_knm", _FORCE | None, None, "point/line: [mx, my, mz] kN.m or kN.m/m"),
             ("load_case", Ref | None, None, "load case id or name"),
@@ -782,7 +782,7 @@ FRAGMENT = Fragment(
         "set_rebar_visibility unobscured in a 3D view, presentation first_last on a set.",
         "create_structural_connection generic between a beam and a column.",
         "create_analytical_element member with physical: the association reads back both ways.",
-        "create_structural_load point free (no host) and line on an analytical member: kN "
+        "create_structural_load point and line on an analytical member: kN "
         "values read back by list_structural_loads.",
         "edit_load_cases create_case then create_combination 1.35 G + 1.5 Q: factors read back "
         "by get_structural_settings.",

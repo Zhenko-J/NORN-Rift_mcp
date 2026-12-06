@@ -127,7 +127,7 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "face",
             Literal["auto", "top", "bottom", "nearest"],
             "auto",
-            "host face for face-based families",
+            "host face for face-based families (a wall: nearest, its side)",
         ),
         ("view", Ref | None, None, "view for view-specific (2D) families"),
         ("rotation_deg", float, 0.0, "rotation around the vertical axis"),

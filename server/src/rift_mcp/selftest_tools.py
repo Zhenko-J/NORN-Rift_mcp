@@ -162,7 +162,7 @@ SELFTEST_ARGS: dict[str, dict[str, Any]] = {
     "create_view": {"view_type": "floor_plan", "level": "$level", "name": NAME},
     "duplicate_sheet": {"sheet": "$sheet", "number": "RIFT-D{stamp}"},
     "set_view_properties": {"views": ["$plan"], "detail_level": "medium"},
-    "set_material_assets": {"material": "$material", "thermal": {"conductivity": 1.0}},
+    "set_material_assets": {"material": "$material", "thermal": {"conductivity_w_mk": 1.0}},
     "set_material_properties": {"material": "$material", "transparency": 10},
     "import_cad": {
         "path": "C:\\RIFT-selftest\\no-such-drawing.dwg",
@@ -240,18 +240,6 @@ def curve_detail(s):
 plan = plan_of(ViewType.FloorPlan)
 area_plan = plan_of(ViewType.AreaPlan)
 schedule = nth(of_class(ViewSchedule), 0, usable_schedule)
-field = None
-schedulable = None
-if schedule is not None:
-    d = schedule.Definition
-    if d.GetFieldCount() > 0:
-        field = d.GetField(0).GetName()
-    present = set(d.GetField(i).GetName() for i in range(d.GetFieldCount()))
-    for sf in d.GetSchedulableFields():
-        name = sf.GetName(doc)
-        if name and name not in present:
-            schedulable = name
-            break
 sheet = nth(of_class(ViewSheet))
 wall = nth(of_class(Wall))
 wall_type = nth(of_class(WallType), 0, lambda t: t.Kind == WallKind.Basic)
@@ -266,9 +254,12 @@ above = sorted(
     [l for l in of_class(Level) if level is not None and l.Elevation > level.Elevation],
     key=lambda l: l.Elevation,
 )
-placeable = nth(types(BuiltInCategory.OST_GenericModel))
+def loadable(t):
+    return isinstance(t, FamilySymbol)
+
+placeable = nth(types(BuiltInCategory.OST_GenericModel), 0, loadable)
 if placeable is None:
-    placeable = nth(types(BuiltInCategory.OST_Furniture))
+    placeable = nth(types(BuiltInCategory.OST_Furniture), 0, loadable)
 result = {
     "level": iid(level),
     "level2": iid(above[0]) if above else None,
@@ -278,8 +269,6 @@ result = {
     "sheet": iid(sheet),
     "sheet_number": sheet.SheetNumber if sheet is not None else None,
     "schedule": iid(schedule),
-    "schedule_field": field,
-    "schedulable_field": schedulable,
     "wall": iid(wall),
     "wall2": iid(nth(of_class(Wall), 1)),
     "wall_type": iid(wall_type),
@@ -443,6 +432,7 @@ async def selftest_tools(
         )
     except RiftError as exc:
         report.checks.append(Check("probe", "failed", f"{exc.code}: {exc.message}"))
+    await _schedule_fields(client, refs)
 
     entries = table()
     wanted = set(only) if only is not None else None
@@ -453,6 +443,33 @@ async def selftest_tools(
             continue
         await _play(report, client, spec, entries.get(spec.name), refs, stamp, title, REQUIRED)
     return report
+
+
+async def _schedule_fields(client: Caller, refs: dict[str, Any]) -> None:
+    """``$schedule_field`` and ``$schedulable_field``, read with the schedule tools.
+
+    A script of the probe cannot read them in Heimdall: ``ScheduleDefinition.GetField`` bears the
+    name of a reflection member, which the script policy refuses (ADR-036).
+    """
+    from .tools import typed
+
+    if refs.get("schedule") is None:
+        return
+    for key, tool in (
+        ("schedule_field", "get_schedule_definition"),
+        ("schedulable_field", "get_schedulable_fields"),
+    ):
+        if refs.get(key) is not None:
+            continue
+        try:
+            out = await typed.call_typed(client, tool, False, {"schedule": refs["schedule"]})
+        except RiftError:
+            continue
+        found = out.get("result")
+        found = found.get("result") if isinstance(found, dict) and "fields" not in found else found
+        fields = found.get("fields") if isinstance(found, dict) else None
+        names = [f.get("name") for f in fields or [] if isinstance(f, dict) and f.get("name")]
+        refs[key] = names[0] if names else None
 
 
 async def _play(

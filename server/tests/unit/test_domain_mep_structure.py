@@ -265,6 +265,24 @@ def test_create_structural_load_uses_the_default_type_when_there_is_none() -> No
     assert "has no %s load type" not in body
 
 
+def test_create_structural_load_refuses_a_point_load_without_a_host() -> None:
+    body = (TOOLS / "create_structural_load.py").read_text(encoding="utf-8")
+    assert "InvalidElementId" not in body
+    assert "a point load needs host" in body
+
+
+def test_create_boundary_condition_takes_the_default_rotation_on_a_line() -> None:
+    body = (TOOLS / "create_boundary_condition.py").read_text(encoding="utf-8")
+    assert 'one not in (None, [], ["fixed", "fixed", "fixed"])' in body
+
+
+def test_place_family_instance_hosts_on_the_sides_of_a_wall() -> None:
+    body = (TOOLS / "place_family_instance.py").read_text(encoding="utf-8")
+    assert "GetTopFaces(host)" in body and "not isinstance(host, Wall):" in body
+    assert "a wall has no %s face to host on" in body
+    assert "not a loadable family type" in body
+
+
 def test_create_boundary_condition_reads_the_point_of_a_point_condition_only() -> None:
     body = (TOOLS / "create_boundary_condition.py").read_text(encoding="utf-8")
     assert "host.GetReference(AnalyticalModelSelector(" in body

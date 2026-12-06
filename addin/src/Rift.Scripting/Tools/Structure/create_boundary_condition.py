@@ -37,7 +37,9 @@ rot = []
 if kind == "point":
     rot = values("rotation", 3, ["fixed", "fixed", "fixed"])
 elif kind == "line":
-    rot = values("rotation", 1, ["fixed"])
+    # second M8 acceptance: the three-value default of a point condition reached a line, which has one rotation
+    one = arg("rotation")
+    rot = values("rotation", 1, ["fixed"]) if one not in (None, [], ["fixed", "fixed", "fixed"]) else [VALUES["fixed"]]
 elif arg("rotation") not in (None, [], ["fixed", "fixed", "fixed"]):
     raise ValueError("an area condition has no rotation")
 reference = None

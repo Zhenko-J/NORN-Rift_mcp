@@ -559,8 +559,32 @@ def test_every_tool_before_m8_that_needs_arguments_has_its_selftest_arguments() 
 
 
 def test_the_probe_answers_every_reference_the_table_uses() -> None:
+    # the two schedule field names come from the schedule tools (Heimdall refuses GetField)
     for key in PROBE_KEYS:
+        if key in ("schedule_field", "schedulable_field"):
+            continue
         assert f'"{key}":' in st.PROBE, key
+    assert "GetField" not in st.PROBE
+
+
+def test_the_schedule_fields_of_the_selftest_come_from_the_schedule_tools() -> None:
+    class Schedules:
+        def __init__(self) -> None:
+            self.asked: list[str] = []
+
+        async def call(self, op: str, args: dict[str, Any] | None = None, **_kw: Any) -> dict:
+            assert op == "tool", op
+            self.asked.append((args or {})["name"])
+            return {"result": {"outcome": "ok", "result": {"fields": [{"name": "Mark"}]}}}
+
+    client = Schedules()
+    refs: dict[str, Any] = {"schedule": 12}
+    anyio.run(st._schedule_fields, client, refs)
+    assert client.asked == ["get_schedule_definition", "get_schedulable_fields"]
+    assert refs["schedule_field"] == "Mark" and refs["schedulable_field"] == "Mark"
+    none: dict[str, Any] = {"schedule": None}
+    anyio.run(st._schedule_fields, client, none)
+    assert "schedule_field" not in none
 
 
 def test_the_probe_is_a_query_the_lint_lets_through() -> None:

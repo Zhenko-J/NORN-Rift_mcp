@@ -1,6 +1,6 @@
 # rift-tool: write
 # Create a point, line or area load (PointLoad.Create, LineLoad.Create, AreaLoad.Create; M8) on an analytical member or
-# panel, or a free point load, with force and moment in kN, kN/m or kN/m2 (kN.m, kN.m/m), in a load case.
+# panel (a point load on a member too), with force and moment in kN, kN/m or kN/m2 (kN.m, kN.m/m), in a load case.
 # inputs: kind, host, at_mm, force_kn, moment_knm, load_case
 from Autodesk.Revit.DB.Structure import (PointLoad, LineLoad, AreaLoad, PointLoadType, LineLoadType, AreaLoadType,
                                          LoadCase, AnalyticalMember, AnalyticalPanel)
@@ -34,8 +34,10 @@ if kind == "line" and not isinstance(host, AnalyticalMember):
     raise ValueError("a line load needs host: an analytical member (get_analytical_model lists them)")
 if kind == "area" and not isinstance(host, AnalyticalPanel):
     raise ValueError("an area load needs host: an analytical panel")
-if kind == "point" and host is not None and not isinstance(host, AnalyticalMember):
-    raise ValueError("a hosted point load needs an analytical member as host")
+# second M8 acceptance: Revit's API has no free point load ("hostElemId is not permitted" with no host)
+if kind == "point" and not isinstance(host, AnalyticalMember):
+    raise ValueError("a point load needs host: an analytical member (Revit's API creates no free point load; "
+                     "get_analytical_model lists the members)")
 at = pt(arg("at_mm")) if arg("at_mm") is not None else None
 if kind == "point" and at is None:
     raise ValueError("a point load needs at_mm")
@@ -47,11 +49,10 @@ ltype = types[0] if types else None
 f_unit, m_unit = UNITS[kind]
 fvec = to_xyz(force, f_unit)
 mvec = to_xyz(moment, m_unit) if m_unit else None
-host_id = host.Id if host is not None else ElementId.InvalidElementId
+host_id = host.Id
 with tx("create_structural_load"):
     try:
         if kind == "point":
-            # to check in Revit: InvalidElementId as host gives a free (unhosted) point load
             load = PointLoad.Create(doc, host_id, at, fvec, mvec, ltype)
         elif kind == "line":
             load = LineLoad.Create(doc, host_id, fvec, mvec, ltype)

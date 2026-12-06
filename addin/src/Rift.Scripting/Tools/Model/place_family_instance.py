@@ -5,6 +5,9 @@
 from Autodesk.Revit.DB.Structure import StructuralType
 
 sym = type_of(arg("type", required=True), family=arg("family"), cls=FamilySymbol, what="family type")
+if not isinstance(sym, FamilySymbol):
+    # an id may name any type: a system type (model text, wall...) has no family to place
+    raise ValueError("type %d is a %s, not a loadable family type: it cannot be placed as an instance" % (iid(sym.Id), sym.GetType().Name))
 fam = sym.Family
 placement = str(fam.FamilyPlacementType)
 at = list(arg("at_mm", required=True))
@@ -92,9 +95,12 @@ elif placement == "WorkPlaneBased" and host is not None:
     if mode_face == "auto":
         mode_face = "bottom" if isinstance(host, Ceiling) else ("nearest" if isinstance(host, Wall) else "top")
     refs = []
-    if mode_face in ("top", "nearest"):
+    # Revit gives a wall no top or bottom faces (GetTopFaces throws): a wall is hosted on its sides
+    if isinstance(host, Wall) and mode_face != "nearest":
+        raise ValueError("a wall has no %s face to host on: use face 'nearest' (or 'auto'), it takes the wall's side nearest to at_mm" % mode_face)
+    if mode_face in ("top", "nearest") and not isinstance(host, Wall):
         refs.extend(list(HostObjectUtils.GetTopFaces(host)))
-    if mode_face in ("bottom", "nearest"):
+    if mode_face in ("bottom", "nearest") and not isinstance(host, Wall):
         refs.extend(list(HostObjectUtils.GetBottomFaces(host)))
     if mode_face == "nearest" and isinstance(host, Wall):
         refs.extend(list(HostObjectUtils.GetSideFaces(host, ShellLayerType.Exterior)))
