@@ -8,5 +8,5 @@ for v in collect(ViewPlan):
     except Exception:
         pass
 result = sorted(
-    [{"id": iid(l.Id), "name": l.Name, "elevation_mm": round(l.Elevation * MM, 1), "has_plan": iid(l.Id) in plans} for l in collect(Level)],
+    [{"id": iid(l.Id), "unique_id": l.UniqueId, "name": l.Name, "elevation_mm": round(l.Elevation * MM, 1), "has_plan": iid(l.Id) in plans} for l in collect(Level)],
     key=lambda x: x["elevation_mm"])

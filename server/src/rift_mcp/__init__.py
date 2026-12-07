@@ -2,4 +2,4 @@
 """rift-mcp — RIFT, an MCP server for Autodesk Revit."""
 
 __version__ = "1.0.0"
-PROTOCOL_VERSION = "2.1"
+PROTOCOL_VERSION = "2.2"

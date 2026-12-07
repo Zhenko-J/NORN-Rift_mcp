@@ -76,7 +76,7 @@ public sealed class LeaseManager
             {
                 if (!HolderExited())
                 {
-                    return new LeaseResult(false, null, _holder);
+                    return new LeaseResult(false, _until, _holder);
                 }
                 exited = _holder;
                 _holder = null;
@@ -136,10 +136,44 @@ public sealed class LeaseManager
         {
             lock (_gate)
             {
-                return IsExpired(_clock()) ? new LeaseResult(true, null, null) : new LeaseResult(false, null, _holder);
+                return IsExpired(_clock()) ? new LeaseResult(true, null, null) : new LeaseResult(false, _until, _holder);
             }
         }
         return Acquire(new LeaseHolder(clientId, string.IsNullOrEmpty(name) ? clientId : name, string.IsNullOrEmpty(version) ? "?" : version, _clock(), pid));
+    }
+
+    /// <summary>
+    /// A request that only reads (ADR-004 revision 2026-12-07): always admitted, whoever holds the lease. It renews the
+    /// lease when <paramref name="clientId"/> is its live holder and otherwise takes, renews or changes nothing, so that a
+    /// second client (a reader such as a survey tool) can read while an assistant holds the lease. The result carries the
+    /// live holder, or null.
+    /// </summary>
+    public LeaseResult AdmitRead(string? clientId)
+    {
+        lock (_gate)
+        {
+            DateTimeOffset now = _clock();
+            if (IsExpired(now))
+            {
+                return new LeaseResult(true, null, null);
+            }
+            if (!string.IsNullOrEmpty(clientId) && IsHolder(clientId))
+            {
+                _until = now + _duration;
+            }
+            return new LeaseResult(true, _until, _holder);
+        }
+    }
+
+    /// <summary>Whole seconds until <paramref name="until"/> (0 when past, at most the lease duration): when a refused client may try again.</summary>
+    public int RetryAfterSeconds(DateTimeOffset? until)
+    {
+        if (until is not DateTimeOffset end)
+        {
+            return 0;
+        }
+        double s = Math.Ceiling((end - _clock()).TotalSeconds);
+        return (int)Math.Clamp(s, 0, Math.Ceiling(_duration.TotalSeconds));
     }
 
     /// <summary>Renews when <paramref name="clientId"/> is the live holder; returns false otherwise.</summary>

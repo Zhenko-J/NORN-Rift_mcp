@@ -26,6 +26,9 @@ public interface IToolHandler
     /// <summary>Whether tool <paramref name="name"/> may change the document (ADR-039); true unless the handler knows better.</summary>
     bool MayWrite(string name, RequestEnvelope request) => true;
 
+    /// <summary>Whether tool <paramref name="name"/> only reads (ADR-004 revision 2026-12-07: admitted without the lease); false unless the handler knows better.</summary>
+    bool ReadsOnly(string name, RequestEnvelope request) => false;
+
     /// <summary>
     /// ADR-043, domain see: whether tool <paramref name="name"/> runs as a job on the API thread (true unless the handler
     /// knows better). False only for a tool that never touches the Revit API and must answer while the API thread is
@@ -68,6 +71,14 @@ public sealed class ToolOp : IOperationHandler
         string name = NameOf(request);
         IToolHandler? handler = _handlers.FirstOrDefault(h => h.Serves(name));
         return handler is not null && handler.MayWrite(name, request);
+    }
+
+    /// <summary>The serving handler's answer; an unknown name is not a read (it is refused after the lease, as before).</summary>
+    public bool ReadsOnly(RequestEnvelope request)
+    {
+        string name = NameOf(request);
+        IToolHandler? handler = _handlers.FirstOrDefault(h => h.Serves(name));
+        return handler is not null && handler.ReadsOnly(name, request);
     }
 
     private static string NameOf(RequestEnvelope request) =>

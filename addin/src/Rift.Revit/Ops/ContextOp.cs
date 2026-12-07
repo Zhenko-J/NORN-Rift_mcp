@@ -37,6 +37,9 @@ internal sealed class ContextOp : IOperationHandler
 
     public bool NeedsApiThread => true;
 
+    /// <summary>Describes the session and changes nothing: admitted without the lease (ADR-004 revision 2026-12-07).</summary>
+    public bool ReadsOnly(RequestEnvelope request) => true;
+
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
         UIApplication uiapp = RevitDispatcher.Current;
@@ -123,6 +126,8 @@ internal sealed class ContextOp : IOperationHandler
             ["class"] = DocumentClassifier.Name(DocumentClassifier.Classify(path, config)),
             ["is_family"] = d.IsFamilyDocument,
             ["is_modified"] = d.IsModified,
+            // RIFT-JOR-05: changes with every change kept in the document since Revit started; compare two values only.
+            ["revision"] = Rift.Core.Activity.DocumentRevisions.Shared.Of(RevisionEvents.Key(d)),
             ["is_workshared"] = d.IsWorkshared,
             ["is_active"] = active is not null && d.Equals(active),
             ["active_view"] = active is not null && d.Equals(active) && d.ActiveView is { } v ? v.Name + " (" + v.ViewType.ToString() + ", id " + v.Id.Value.ToString(CultureInfo.InvariantCulture) + ")" : null,

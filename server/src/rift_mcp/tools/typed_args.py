@@ -260,7 +260,7 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("kind", Literal["room", "space", "area"], "room", "room, space or area boundary lines"),
     ],
     "get_room_boundaries": [
-        ("rooms", Refs, REQUIRED, "room ids, numbers or names"),
+        ("rooms", Refs, REQUIRED, "room ids, unique ids, numbers or names"),
         (
             "location",
             Literal["finish", "center", "core_center", "core_boundary"],
@@ -268,6 +268,12 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "boundary location",
         ),
         ("include_openings", bool, False, "also list the doors and windows of the bounding walls"),
+        (
+            "max_points",
+            int,
+            64,
+            "a curved segment (not a line) returns points_mm, at most this many points (3-1000)",
+        ),
     ],
     "get_room_finishes": [
         ("rooms", Refs | None, None, "room ids, numbers or names (default: every placed room)"),

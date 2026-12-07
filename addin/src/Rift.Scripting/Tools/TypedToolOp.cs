@@ -55,6 +55,9 @@ result = {'items': _rift_out}
     /// <summary>A read tool is a read (ADR-039: no command context in AutoCAD); a write tool and <c>batch</c> may write.</summary>
     public bool MayWrite(string name, RequestEnvelope request) => name == BatchName || _catalog.Find(name) is not { Writes: false };
 
+    /// <summary>A typed tool declared <c># rift-tool: read</c> (never <c>batch</c>): admitted without the lease (ADR-004 revision 2026-12-07).</summary>
+    public bool ReadsOnly(string name, RequestEnvelope request) => name != BatchName && _catalog.Find(name) is { Writes: false, RunsAsAgent: false };
+
     public JsonNode? Execute(string name, RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
         JsonObject inputs = request.Args?["inputs"] is JsonObject o ? (JsonObject)o.DeepClone() : new JsonObject();

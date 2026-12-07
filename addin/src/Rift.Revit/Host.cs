@@ -125,6 +125,7 @@ public sealed class Host : IDisposable, IUiHost
         {
             // M8 integration: get_activity, what the user did since the assistant's last look (config watch_activity).
             Ops.ActivityEvents.Arm(app, () => _config, _log);
+            Ops.RevisionEvents.Arm(app, _log);
         }
         catch (Exception ex)
         {

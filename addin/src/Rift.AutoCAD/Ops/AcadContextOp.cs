@@ -43,6 +43,9 @@ internal sealed class AcadContextOp : IOperationHandler
     /// <summary>A read: runs in the application context, leaves no undo entry (ADR-039 evidence).</summary>
     public bool MayWrite(RequestEnvelope request) => false;
 
+    /// <summary>Describes the session and changes nothing: admitted without the lease (ADR-004 revision 2026-12-07).</summary>
+    public bool ReadsOnly(RequestEnvelope request) => true;
+
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
         DocumentCollection docs = AcApp.DocumentManager;

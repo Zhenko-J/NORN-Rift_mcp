@@ -82,7 +82,7 @@ for r in FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Rooms).Whe
         continue
     lev = doc.GetElement(r.LevelId) if iid(r.LevelId) > 0 else None
     pel = doc.GetElement(pid) if pid is not None and iid(pid) > 0 else None
-    row = {"id": iid(r.Id), "number": r.Number, "name": text_param(r, BuiltInParameter.ROOM_NAME), "status": st,
+    row = {"id": iid(r.Id), "unique_id": r.UniqueId, "number": r.Number, "name": text_param(r, BuiltInParameter.ROOM_NAME), "status": st,
            "level": name_of(lev) if lev is not None else None, "level_id": iid(lev.Id) if lev is not None else None,
            "phase": name_of(pel) if pel is not None else None,
            "area_m2": round(r.Area * SQM, 3), "perimeter_mm": round(r.Perimeter * MM, 1),

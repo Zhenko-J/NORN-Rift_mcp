@@ -337,7 +337,14 @@ class RevitClient:
         ``cancel_job`` and ``list_jobs`` while a job runs. ``scope`` tags the board entry (the MCP
         call it belongs to).
         """
-        self.ensure_lease_sync()
+        try:
+            self.ensure_lease_sync()
+        except RiftError as exc:
+            # ADR-004 revision 2026-12-07: another client holds the lease. The add-in still admits
+            # a read (get_context, a read tool, polling a job) and refuses anything else with
+            # LEASE_HELD itself, so the call goes on and the add-in decides.
+            if exc.code != "LEASE_HELD":
+                raise
         hold = wait_s if wait_s is not None else timeout_s
         if op != "job":
             hold = max(1, min(hold, HOLD_S))

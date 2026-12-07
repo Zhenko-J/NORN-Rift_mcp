@@ -29,6 +29,8 @@ internal sealed class AcadContextGate : IOperationHandler
     public bool MayWrite(RequestEnvelope request) =>
         AcadRunContext.InCommandContext(_inner.MayWrite(request), request.Args as JsonObject);
 
+    public bool ReadsOnly(RequestEnvelope request) => _inner.ReadsOnly(request);
+
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation) =>
         _inner.Execute(request, progress, cancellation);
 }

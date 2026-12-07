@@ -98,6 +98,8 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IJobRunner
             while (_jobs.TryDequeue(out Job? job))
             {
                 Run(job);
+                // RIFT-JOR-05: what the job kept counts once in the document's revision; what it rolled back does not.
+                Rift.Core.Activity.DocumentRevisions.Shared.EndOfJob();
             }
         }
         catch (Exception ex)
@@ -106,6 +108,7 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IJobRunner
         }
         finally
         {
+            Rift.Core.Activity.DocumentRevisions.Shared.EndOfJob();
             s_current = null;
         }
     }

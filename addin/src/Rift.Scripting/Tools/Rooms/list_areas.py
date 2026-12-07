@@ -35,7 +35,7 @@ for a in FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Areas).Whe
         st = "placed"
     else:
         st = "not_enclosed"
-    row = {"id": iid(a.Id), "number": a.Number, "name": text_param(a, BuiltInParameter.ROOM_NAME), "status": st,
+    row = {"id": iid(a.Id), "unique_id": a.UniqueId, "number": a.Number, "name": text_param(a, BuiltInParameter.ROOM_NAME), "status": st,
            "scheme": name_of(scheme) if scheme is not None else None,
            "gross_building_area": bool(scheme.IsGrossBuildingArea) if scheme is not None else None,
            "level": name_of(lev) if lev is not None else None, "level_id": iid(lev.Id) if lev is not None else None,

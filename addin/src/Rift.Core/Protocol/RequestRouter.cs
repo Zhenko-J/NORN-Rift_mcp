@@ -129,7 +129,7 @@ public sealed class RequestRouter : IRequestHandler
     /// (its target tells the server the current one), unless it only describes the session; a first declared mode is
     /// adopted. The request then carries the add-in's mode, which every handler reads.
     /// </summary>
-    private ResponseEnvelope? ApplyMode(ref RequestEnvelope request, Stopwatch sw)
+    private ResponseEnvelope? ApplyMode(ref RequestEnvelope request, Stopwatch sw, bool readsOnly = false)
     {
         string? declared = WorkMode.Of(request);
         string? held = _modes!.Mode;
@@ -141,7 +141,8 @@ public sealed class RequestRouter : IRequestHandler
             }
             return null;
         }
-        if (!string.Equals(declared, held, StringComparison.Ordinal) && !s_modeFree.Contains(request.Op))
+        // A read changes nothing whatever the mode: a reader that never chose one (a second client) is not refused.
+        if (!string.Equals(declared, held, StringComparison.Ordinal) && !s_modeFree.Contains(request.Op) && !readsOnly)
         {
             return ResponseEnvelope.Refuse(request.Id, ErrorCodes.ModeChanged,
                 "the working mode is " + WorkMode.Label(held) + " (set by " + (_modes.Source ?? "?") + "): call again; ask the user before switching back",
@@ -277,24 +278,35 @@ public sealed class RequestRouter : IRequestHandler
         {
             return ResponseEnvelope.Fail(request.Id, ErrorCodes.BadRequest, "unknown op: " + request.Op, SafeTarget(), sw.ElapsedMilliseconds);
         }
+        bool readsOnly = ReadsOnly(handler, request);
         if (_lease is not null && !string.Equals(request.Op, "lease", StringComparison.Ordinal))
         {
-            LeaseResult admitted = _lease.Admit(ClientString(request, "session_id"), ClientString(request, "name"), ClientString(request, "version"),
-                LeaseOp.Pid(request.Client));
-            if (!admitted.Granted)
+            string? session = ClientString(request, "session_id");
+            if (readsOnly)
             {
-                JsonObject? details = admitted.Holder is null ? null : new JsonObject { ["holder"] = LeaseOp.ToJson(admitted.Holder) };
-                return ResponseEnvelope.Refuse(request.Id, ErrorCodes.LeaseHeld, "held by " + (admitted.Holder?.Name ?? "another client"), details,
-                    SafeTarget(), sw.ElapsedMilliseconds);
+                // ADR-004 revision 2026-12-07: a read goes through whoever holds the lease; only the holder's renews it.
+                LeaseResult read = _lease.AdmitRead(session);
+                if (_modes is null && read.Holder is { } h && string.Equals(h.ClientId, session, StringComparison.Ordinal))
+                {
+                    NoteMode(request);
+                }
             }
-            if (_modes is null)
+            else
             {
-                NoteMode(request);
+                LeaseResult admitted = _lease.Admit(session, ClientString(request, "name"), ClientString(request, "version"), LeaseOp.Pid(request.Client));
+                if (!admitted.Granted)
+                {
+                    return LeaseHeld(request.Id, admitted, sw.ElapsedMilliseconds);
+                }
+                if (_modes is null)
+                {
+                    NoteMode(request);
+                }
             }
         }
         if (_modes is not null)
         {
-            ResponseEnvelope? changed = ApplyMode(ref request, sw);
+            ResponseEnvelope? changed = ApplyMode(ref request, sw, readsOnly);
             if (changed is not null)
             {
                 return changed;
@@ -360,6 +372,31 @@ public sealed class RequestRouter : IRequestHandler
             _log.Write("router: " + request.Op + " failed: " + ex);
             return ResponseEnvelope.Fail(request.Id, ErrorCodes.Internal, ex.GetType().Name + ": " + ex.Message, SafeTarget(), sw.ElapsedMilliseconds);
         }
+    }
+
+    /// <summary>Whether the handler says this request only reads; a handler that cannot tell is not trusted with it.</summary>
+    private bool ReadsOnly(IOperationHandler handler, RequestEnvelope request)
+    {
+        try
+        {
+            return handler.ReadsOnly(request);
+        }
+        catch (Exception ex)
+        {
+            _log.Write("router: ReadsOnly of " + request.Op + " failed: " + ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary><c>LEASE_HELD</c> with the holder and <c>retry_after_s</c>, the seconds before its lease ends unless renewed (RIFT-JOR-02).</summary>
+    private ResponseEnvelope LeaseHeld(string? requestId, LeaseResult refused, long elapsedMs)
+    {
+        var details = new JsonObject { ["retry_after_s"] = _lease!.RetryAfterSeconds(refused.Until) };
+        if (refused.Holder is not null)
+        {
+            details["holder"] = LeaseOp.ToJson(refused.Holder);
+        }
+        return ResponseEnvelope.Refuse(requestId, ErrorCodes.LeaseHeld, "held by " + (refused.Holder?.Name ?? "another client"), details, SafeTarget(), elapsedMs);
     }
 
     /// <summary>Builds the response of a finished (or still running) job; used by the <c>job</c> operation too.</summary>

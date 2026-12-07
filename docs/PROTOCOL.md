@@ -1,8 +1,10 @@
-# RIFT wire protocol — version 2.1 (draft)
+# RIFT wire protocol — version 2.2 (draft)
 
-The protocol links the CPython MCP server to the .NET add-in running inside Revit or AutoCAD. It is versioned independently of the software (`"v": "2.1"` in every message). A different major version is refused with `PROTOCOL_MISMATCH`; minor versions are additive.
+The protocol links the CPython MCP server to the .NET add-in running inside Revit or AutoCAD. It is versioned independently of the software (`"v": "2.2"` in every message). A different major version is refused with `PROTOCOL_MISMATCH`; minor versions are additive.
 
 Version 2.1 (2026-10-29, ADR-038) adds a second host and nothing else: AutoCAD writes `instances\acad-<pid>.json` and `acad-<pid>.key` and listens on `\\.\pipe\rift-acad-<pid>`; every discovery record gains `host` (`revit` or `autocad`; a record without it is Revit's) and `host_version`; an AutoCAD record leaves `revit_version` empty; the codes `ACAD_BUSY` (add-in) and `WRONG_HOST` (server) are added. Framing, signatures, lease and envelopes are those of 2.0, and a 2.0 peer is accepted.
+
+Version 2.2 (2026-12-07, ADR-004 revision 2026-12-07) lets a second client read: a request that only reads (`context`, a typed tool declared `# rift-tool: read`, `job` without `cancel`) is admitted whoever holds the lease; it renews the lease of its holder and takes, renews or changes nothing for another client, and it is not refused `MODE_CHANGED` for a mode it did not declare. `LEASE_HELD` adds `result.retry_after_s` (whole seconds before the holder's lease ends unless renewed, 0-60). `context` adds `document.revision` and the same field in each of `documents` (RIFT-JOR-05). Additions only: a 2.0 or 2.1 peer is accepted.
 
 Version 2.0 (2026-10-13, ADR-028) changes nothing but names: the frame magic and the HMAC prefix become `RIFT/1` (version 1.0 used the former product name), the pipe becomes `rift-revit-<pid>` and the data folder `%LOCALAPPDATA%\rift`. A 1.x client looks in another folder for another pipe; a frame header with the old magic is malformed and the connection is closed without a response; a body with `"v": "1.x"` is refused with `PROTOCOL_MISMATCH`. The framing itself is unchanged (hence `/1`).
 
@@ -34,7 +36,7 @@ Test vectors for `mac` and `proof` are shared in `shared/schemas/test-vectors/hm
 
 ## Lease (ADR-004)
 
-`op: "lease"` with `{"client_id": "<name>-<pid>-<start>", "client": {"name": "...", "version": "..."}}` → `{"lease_until_utc": "...", "holder": {"client_id", "name", "version", "since_utc"}}` (60 s) or status `refused`, error `LEASE_HELD`, `result: {"holder": {...}}`. Every other signed request is admitted by the lease through `client.session_id`, which carries the same `client_id`: the holder's lease is renewed; any other client gets `LEASE_HELD` with the holder while the lease is live and the operation is not executed; when nobody holds a live lease the request takes it (labelled with `client.name`/`client.version`), so a client idle past its lease simply takes it back. The client re-leases on its own after 50 s without an answered request. The activity card and the Status button show the holder and since when. Pause revokes the lease.
+`op: "lease"` with `{"client_id": "<name>-<pid>-<start>", "client": {"name": "...", "version": "..."}}` → `{"lease_until_utc": "...", "holder": {"client_id", "name", "version", "since_utc"}}` (60 s) or status `refused`, error `LEASE_HELD`, `result: {"holder": {...}}`. Every other signed request is admitted by the lease through `client.session_id`, which carries the same `client_id`: the holder's lease is renewed; any other client gets `LEASE_HELD` with the holder (`result: {"holder": {...}, "retry_after_s": n}`) while the lease is live and the operation is not executed, unless the request only reads (2.2: `context`, a typed tool declared `# rift-tool: read`, `job` without `cancel`), which goes through without taking or renewing anything; when nobody holds a live lease the request takes it (labelled with `client.name`/`client.version`), so a client idle past its lease simply takes it back. The client re-leases on its own after 50 s without an answered request. The activity card and the Status button show the holder and since when. Pause revokes the lease.
 
 ## Operations (`op` in the body; all signed)
 
@@ -43,7 +45,7 @@ Test vectors for `mac` and `proof` are shared in `shared/schemas/test-vectors/hm
 | `health` | protocol version and pid (unsigned, see framing) | no |
 | `lease` | acquire or renew the single-client lease (`client.pid` declares the caller's process: a lease whose holder exited is free at once); with `release: true`, end the caller's own lease, answer `{released}` (ADR-004) | no |
 | `mode` | `{mode: heimdall|loki}`: sets the working mode the add-in holds (from `choose_mode`); answers `{mode, label, source}` (ADR-037 revision 2026-10-30) | no |
-| `context` | versions, document, open documents, active view, selection, levels, policy, working mode of the caller, coexistence, server state | yes |
+| `context` | versions, document (with `is_modified` and `revision`), open documents, active view, selection, levels, policy, working mode of the caller, coexistence, server state | yes |
 | `compile` | compile a script with the engine, return `ok` or `{line, column, message}`, plus `type: "PolicyError"` when the script policy refused it (ADR-036) | no |
 | `run` | execute a script (`mode: query|modify`, `language`, `dry_run`, `policy`, `expected_document`, `document_path`, `title`, `inputs`, `timeout_s`, `async`) | yes |
 | `job` | state, progress and result of a running or finished job | no |

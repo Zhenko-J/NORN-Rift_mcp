@@ -42,7 +42,8 @@ public sealed class LeaseOp : IOperationHandler
         LeaseResult result = _lease.Acquire(candidate);
         if (!result.Granted)
         {
-            throw new OperationException(ErrorCodes.LeaseHeld, "held by " + result.Holder!.Name, new JsonObject { ["holder"] = ToJson(result.Holder) }, refused: true);
+            throw new OperationException(ErrorCodes.LeaseHeld, "held by " + result.Holder!.Name,
+                new JsonObject { ["holder"] = ToJson(result.Holder), ["retry_after_s"] = _lease.RetryAfterSeconds(result.Until) }, refused: true);
         }
         return new JsonObject { ["lease_until_utc"] = result.Until!.Value.ToString("O"), ["holder"] = ToJson(result.Holder!) };
     }

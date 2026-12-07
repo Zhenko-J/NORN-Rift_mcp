@@ -10164,7 +10164,7 @@
       "inputSchema": {
         "properties": {
           "rooms": {
-            "description": "room ids, numbers or names",
+            "description": "room ids, unique ids, numbers or names",
             "items": {
               "anyOf": [
                 {
@@ -10195,6 +10195,12 @@
             "description": "also list the doors and windows of the bounding walls",
             "title": "Include Openings",
             "type": "boolean"
+          },
+          "max_points": {
+            "default": 64,
+            "description": "a curved segment (not a line) returns points_mm, at most this many points (3-1000)",
+            "title": "Max Points",
+            "type": "integer"
           },
           "expected_document": {
             "anyOf": [

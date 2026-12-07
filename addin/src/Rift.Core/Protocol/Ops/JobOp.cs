@@ -26,6 +26,13 @@ public sealed class JobOp : IOperationHandler
 
     public bool NeedsApiThread => false;
 
+    /// <summary>
+    /// Polling or listing jobs reads (ADR-004 revision 2026-12-07): a reader admitted without the lease must be able to wait
+    /// for its own long read. Cancelling a job is not a read: it stays behind the lease.
+    /// </summary>
+    public bool ReadsOnly(RequestEnvelope request) =>
+        request.Args?["cancel"] is not JsonValue c || !c.TryGetValue(out bool cancel) || !cancel;
+
     public JsonNode? Execute(RequestEnvelope request, IProgress<(int Percent, string Message)> progress, CancellationToken cancellation)
     {
         if (request.Args?["list"] is JsonValue l && l.TryGetValue(out bool list) && list)

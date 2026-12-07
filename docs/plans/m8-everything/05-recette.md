@@ -326,7 +326,7 @@ Points déclarés par le fragment `mep_structure` :
 - [ ] set_rebar_visibility unobscured in a 3D view, presentation first_last on a set.
 - [ ] create_structural_connection generic between a beam and a column.
 - [ ] create_analytical_element member with physical: the association reads back both ways.
-- [ ] create_structural_load point free (no host) and line on an analytical member: kN values read back by list_structural_loads.
+- [ ] create_structural_load point and line on an analytical member: kN values read back by list_structural_loads.
 - [ ] edit_load_cases create_case then create_combination 1.35 G + 1.5 Q: factors read back by get_structural_settings.
 - [ ] create_boundary_condition point at the end of an analytical member (end reference from AnalyticalElement.GetReference with a start/end point selector) and area on an analytical panel.
 - [ ] edit_structural_framing set extensions, release pinned, cope, join_end, attach a column top to a floor and detach it.

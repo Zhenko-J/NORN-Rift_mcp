@@ -101,12 +101,38 @@ def test_refusals_and_errors_become_rift_errors_with_details() -> None:
             "result": {"holder": {"name": "X"}},
         },
     )
+    addin.answer(
+        "run",
+        {
+            "status": "refused",
+            "error": {"code": "LEASE_HELD", "message": "held by X"},
+            "result": {"holder": {"name": "X"}, "retry_after_s": 42},
+        },
+    )
     client = _client(addin)
     with pytest.raises(RiftError) as info:
-        client.call_sync("context")
+        client.call_sync("run")
     assert info.value.code == "LEASE_HELD"
-    assert info.value.details == {"holder": {"name": "X"}}
+    assert info.value.details == {"holder": {"name": "X"}, "retry_after_s": 42}
     assert not client.leased
+
+
+def test_a_read_goes_on_when_another_client_holds_the_lease() -> None:
+    """ADR-004 revision 2026-12-07: the add-in admits a read whoever holds the lease."""
+    addin = FakeAddin()
+    held = {
+        "status": "refused",
+        "error": {"code": "LEASE_HELD", "message": "held by X"},
+        "result": {"holder": {"name": "X"}, "retry_after_s": 30},
+    }
+    addin.answer("lease", dict(held), dict(held))
+    addin.answer("context", {"status": "ok", "result": {"document": None}})
+    client = _client(addin)
+    response = client.call_sync("context")
+    assert response["status"] == "ok"
+    assert not client.leased
+    assert client.holder == {"name": "X"}
+    assert [c["op"] for c in addin.calls] == ["lease", "context"]
 
 
 @pytest.mark.parametrize(

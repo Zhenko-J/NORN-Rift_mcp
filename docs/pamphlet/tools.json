@@ -1,7 +1,7 @@
 {
   "server": "rift",
   "version": "1.0.0",
-  "protocol": "2.1",
+  "protocol": "2.2",
   "current_wave": "M8",
   "waves": [
     {

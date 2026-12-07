@@ -31,6 +31,14 @@ public interface IOperationHandler
     /// Revit ignores it.
     /// </summary>
     bool MayWrite(RequestEnvelope request) => true;
+
+    /// <summary>
+    /// ADR-004 revision 2026-12-07: whether this request only reads, so that the lease admits it whoever holds the lease
+    /// (it renews the holder's lease and never takes one). False unless the handler knows better: unlike
+    /// <see cref="MayWrite"/>, which AutoCAD alone reads, a true answer here lets a second client through, so only a
+    /// handler whose request cannot change a document, a file, the session or a job of another client says true.
+    /// </summary>
+    bool ReadsOnly(RequestEnvelope request) => false;
 }
 
 /// <summary>An error or a refusal with a protocol code; the router turns it into the response envelope.</summary>
