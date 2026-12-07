@@ -30,9 +30,9 @@ pwsh -File setup.ps1
 
 The script prints each step and stops at the first problem with what to do. It:
 
-1. checks the requirements above and that Revit is closed;
+1. checks the requirements above and that Revit is closed (and AutoCAD, when AutoCAD 2026 is installed);
 2. builds the add-in once for every supported Revit year installed on the machine (`dotnet build addin/rift.sln -c "Release R26"`, `"Release R25"`, `"Release R27"`), or for the years given with `-Year 2025,2026`;
-3. installs each year into its own `%APPDATA%\Autodesk\Revit\Addins\<year>\`, after checking every file of every year against that year's `SHA256SUMS.txt` (one mismatch and no year is installed);
+3. installs each year into its own `%APPDATA%\Autodesk\Revit\Addins\<year>\`, after checking every file of every year against that year's `SHA256SUMS.txt` (one mismatch and no year is installed); when AutoCAD 2026 is installed, also deploys the AutoCAD bundle to `%APPDATA%\Autodesk\ApplicationPlugins\RIFT.bundle\` from the same build (`tools\dev-deploy-acad.ps1`, which checks its `SHA256SUMS.txt` too);
 4. sets up the server (`uv sync`);
 5. registers it in Claude Code as `rift` (`claude mcp add … --scope user`), or prints a configuration block when Claude Code is not installed;
 6. checks that the add-in files are in place and that the server starts;
@@ -47,6 +47,7 @@ Useful options:
 | `-Scope local` or `-Scope project` | registers RIFT for this folder only, or in a shared `.mcp.json`, instead of for every project |
 | `-NoRegister` | sets everything up but registers nothing; prints the block for any MCP client |
 | `-SkipAddin` | server only (Revit may stay open) |
+| `-SkipAcad` | leaves the AutoCAD bundle as it is (AutoCAD may stay open) |
 | `-SkipServer` | add-in only |
 
 Running `setup.ps1` again is safe: it rebuilds, reinstalls and registers again.

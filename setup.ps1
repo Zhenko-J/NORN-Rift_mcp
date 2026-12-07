@@ -8,8 +8,11 @@
   administrator rights: the add-in goes to %APPDATA%\Autodesk\Revit\Addins\<year>\, the server stays in server\.venv.
   Safe to run again: it rebuilds, reinstalls and re-registers.
 
-  Steps: 1 checks, 2 build the add-in, 3 install the add-in, 4 set up the server, 5 register in Claude Code,
-  6 verify, 7 next steps.
+  When AutoCAD 2026 is installed, step 3 also deploys the AutoCAD bundle (ADR-038) to
+  %APPDATA%\Autodesk\ApplicationPlugins\RIFT.bundle, from the same build; AutoCAD must then be closed too.
+
+  Steps: 1 checks, 2 build the add-in, 3 install the add-in (Revit, and AutoCAD when present), 4 set up the server,
+  5 register in Claude Code, 6 verify, 7 next steps.
 .PARAMETER Year
   Revit version(s) to install for: 2025, 2026, 2027 (the years of RiftRevitYears in addin\Directory.Build.props). Default:
   every one of them installed on this machine. Each year is built in its own configuration ("Release R25", "Release R26",
@@ -21,6 +24,8 @@
   Runs the checks of step 1 and stops. Changes nothing.
 .PARAMETER SkipAddin
   Does not build or install the add-in (server only; Revit may stay open).
+.PARAMETER SkipAcad
+  Does not deploy the AutoCAD bundle, even when AutoCAD 2026 is installed (AutoCAD may stay open).
 .PARAMETER SkipServer
   Does not set up nor register the server (add-in only).
 .PARAMETER NoRegister
@@ -38,6 +43,7 @@
   pwsh -File setup.ps1 -Year 2025,2026
   pwsh -File setup.ps1 -Scope local
   pwsh -File setup.ps1 -SkipAddin -NoRegister
+  pwsh -File setup.ps1 -SkipAcad
   pwsh -File setup.ps1 -WithPermissions -PermissionProfile session
 #>
 [CmdletBinding()]
@@ -47,6 +53,7 @@ param(
     [ValidateSet('user', 'local', 'project')][string]$Scope = 'user',
     [switch]$CheckOnly,
     [switch]$SkipAddin,
+    [switch]$SkipAcad,
     [switch]$SkipServer,
     [switch]$NoRegister,
     [switch]$WithPermissions,
@@ -75,6 +82,11 @@ function Get-InstalledRevitYears {
 function Get-Configuration([int]$y) { return 'Release R' + ($y % 100).ToString('00') }
 # .NET SDK needed by a year: Revit 2025-2026 run on .NET 8, Revit 2027 on .NET 10 (addin\Directory.Build.props).
 function Get-NeededSdk([int]$y) { if ($y -ge 2027) { return [version]'10.0.100' } else { return [version]'8.0.400' } }
+
+# AutoCAD 2026 is release R25.1 (ADR-038); the bundle is built by every "Release R2x" configuration.
+$acadKey = 'HKLM:\SOFTWARE\Autodesk\AutoCAD\R25.1'
+$acadBundle = Join-Path $env:APPDATA 'Autodesk\ApplicationPlugins\RIFT.bundle'
+$withAcad = (-not $SkipAddin) -and (-not $SkipAcad) -and (Test-Path -LiteralPath $acadKey)
 
 $supportedYears = Get-SupportedYears
 if ($Year) {
@@ -147,6 +159,15 @@ if (-not $SkipAddin -and $buildYears.Count -gt 0) {
         $problems += , @('Revit is running: the add-in cannot be installed while Revit holds its files.', 'Save your work, close Revit, then run setup.ps1 again (or use -SkipAddin to set up the server only).')
     }
     else { Write-Ok 'Revit is closed' }
+
+    if ($withAcad) {
+        if (Get-Process -Name 'acad' -ErrorAction SilentlyContinue) {
+            $problems += , @('AutoCAD is running: the AutoCAD bundle cannot be deployed while AutoCAD holds its files.', 'Save your work, close AutoCAD, then run setup.ps1 again (or use -SkipAcad to leave the AutoCAD bundle as it is).')
+        }
+        else { Write-Ok 'AutoCAD 2026 installed and closed (the AutoCAD bundle is deployed too)' }
+    }
+    elseif ($SkipAcad) { Write-Note 'AutoCAD bundle: skipped (-SkipAcad)' }
+    else { Write-Note 'AutoCAD 2026 not installed: no AutoCAD bundle' }
 }
 
 if (-not $SkipServer) {
@@ -197,6 +218,12 @@ else {
         Stop-Setup ("install.ps1 failed: " + $_.Exception.Message) 'Close Revit and run setup.ps1 again; see INSTALL.md, section Troubleshooting.'
     }
     foreach ($y in $Year) { Write-Ok "files in $env:APPDATA\Autodesk\Revit\Addins\$y\" }
+
+    if ($withAcad) {
+        & pwsh -NoProfile -File (Join-Path $root 'tools\dev-deploy-acad.ps1') -Target $acadBundle
+        if ($LASTEXITCODE -ne 0) { Stop-Setup 'the AutoCAD bundle could not be deployed.' 'Read the message above; close AutoCAD if it is open, or run setup.ps1 again with -SkipAcad.' }
+        Write-Ok "AutoCAD bundle in $acadBundle\"
+    }
 }
 
 # ── 4. server ──────────────────────────────────────────────────────────────────────────────
@@ -240,6 +267,11 @@ if (-not $SkipAddin) {
         if (Test-Path -LiteralPath $manifest) { Write-Ok "add-in manifest present ($manifest)" }
         else { Stop-Setup "the add-in manifest is missing after installation for Revit $y." "Run: pwsh -File install.ps1 -Years $y and read its message." }
     }
+    if ($withAcad) {
+        $package = Join-Path $acadBundle 'PackageContents.xml'
+        if (Test-Path -LiteralPath $package) { Write-Ok "AutoCAD bundle present ($package)" }
+        else { Stop-Setup 'the AutoCAD bundle is missing after deployment.' 'Run: pwsh -File tools\dev-deploy-acad.ps1 and read its message.' }
+    }
 }
 if (-not $SkipServer) {
     & uv run --directory $server --quiet rift-mcp tools --check *> $null
@@ -266,5 +298,8 @@ else {
 Write-Host '    4. When the assistant connects, RIFT asks you in Revit where it may change the model: SANDBOX copies only'
 Write-Host '       (a copy whose file name contains SANDBOX) or the active project, and whether you approve each change.'
 Write-Host '    5. In your MCP client, ask: "Use rift: get_context". Then read INSTALL.md, section "First session".'
+if ($withAcad) {
+    Write-Host '    6. AutoCAD: start AutoCAD 2026, open a drawing and type RIFTSTATUS.'
+}
 Write-Host ''
 Write-Host 'RIFT is installed.' -ForegroundColor Green

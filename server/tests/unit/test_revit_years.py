@@ -10,6 +10,7 @@ against ``%APPDATA%\\Autodesk\\Revit\\Addins``, and ``setup.ps1`` only with ``-C
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -189,6 +190,50 @@ def test_setup_refuses_a_year_it_cannot_build_for(year: str, expected: str) -> N
     run = _pwsh(str(ROOT / "setup.ps1"), "-CheckOnly", "-SkipAddin", "-SkipServer", "-Year", year)
     assert run.returncode == 1
     assert expected in run.stdout + run.stderr
+
+
+# ── the AutoCAD bundle, step 3 of setup.ps1 ────────────────────────────────────────────────────
+
+DEPLOY_ACAD = ROOT / "tools" / "dev-deploy-acad.ps1"
+
+
+def test_setup_deploys_the_autocad_bundle_through_the_deploy_script() -> None:
+    # One copy path for the bundle: setup.ps1 calls the script a developer runs alone.
+    setup = (ROOT / "setup.ps1").read_text("utf-8")
+    assert "tools\\dev-deploy-acad.ps1" in setup
+    assert "[switch]$SkipAcad" in setup
+    assert "AutoCAD\\R25.1" in setup
+
+
+@windows_pwsh
+def test_acad_deploy_refuses_without_a_staged_bundle(tmp_path: Path) -> None:
+    run = _pwsh(
+        str(DEPLOY_ACAD), "-Source", str(tmp_path / "none"), "-Target", str(tmp_path / "out")
+    )
+    assert run.returncode == 1
+    assert "No staged bundle" in run.stdout + run.stderr
+    assert not (tmp_path / "out").exists()
+
+
+@windows_pwsh
+def test_acad_deploy_copies_a_verified_bundle(tmp_path: Path) -> None:
+    source = tmp_path / "RIFT.bundle"
+    rift = source / "Contents" / "rift"
+    rift.mkdir(parents=True)
+    (source / "PackageContents.xml").write_text("<ApplicationPackage/>", "utf-8")
+    (rift / "Rift.AutoCAD.dll").write_bytes(b"not a real assembly")
+    digest = hashlib.sha256(b"not a real assembly").hexdigest()
+    (rift / "SHA256SUMS.txt").write_text(f"{digest}  Rift.AutoCAD.dll\n", "utf-8")
+    target = tmp_path / "ApplicationPlugins" / "RIFT.bundle"
+
+    run = _pwsh(str(DEPLOY_ACAD), "-Source", str(source), "-Target", str(target))
+    if run.returncode == 2:
+        pytest.skip("AutoCAD is running on this machine: the script refuses, as it should")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert (target / "PackageContents.xml").is_file()
+    assert (
+        target / "Contents" / "rift" / "Rift.AutoCAD.dll"
+    ).read_bytes() == b"not a real assembly"
 
 
 # ── the server needs no per-year code ──────────────────────────────────────────────────────────

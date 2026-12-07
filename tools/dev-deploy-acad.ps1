@@ -6,16 +6,23 @@
 .DESCRIPTION
   AutoCAD must be closed: it loads the bundles of ApplicationPlugins at start-up and keeps their DLLs locked, and with
   APPAUTOLOAD it may load a bundle as soon as it appears. The script never closes AutoCAD; it stops and says so.
-  setup.ps1 takes this step over in tranche 8.
+  setup.ps1 runs this script as its AutoCAD step whenever AutoCAD 2026 is installed; run it alone to redeploy a
+  fresh build without touching Revit.
+.PARAMETER Source
+  The staged bundle (default addin\dist\acad-2026\RIFT.bundle, written by any "Release R2x" build).
+.PARAMETER Target
+  Where the bundle goes (default %APPDATA%\Autodesk\ApplicationPlugins\RIFT.bundle). The tests pass a temporary folder.
 .PARAMETER Remove
   Not offered: removing the deployed bundle is left to the user.
 #>
-param()
+param(
+    [string]$Source = (Join-Path (Split-Path -Parent $PSScriptRoot) 'addin\dist\acad-2026\RIFT.bundle'),
+    [string]$Target = (Join-Path $env:APPDATA 'Autodesk\ApplicationPlugins\RIFT.bundle')
+)
 
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent $PSScriptRoot
-$source = Join-Path $repo 'addin\dist\acad-2026\RIFT.bundle'
-$target = Join-Path $env:APPDATA 'Autodesk\ApplicationPlugins\RIFT.bundle'
+$source = $Source
+$target = $Target
 
 if (-not (Test-Path -LiteralPath (Join-Path $source 'PackageContents.xml'))) {
     Write-Host "No staged bundle in $source. Build first: dotnet build addin/rift.sln -c `"Release R26`"" -ForegroundColor Red

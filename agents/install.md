@@ -38,6 +38,8 @@ Expected: `All checks passed (-CheckOnly: nothing was changed).` with exit code 
 
 If the user wants the server only while they keep working in Revit, use `-SkipAddin` and tell them the add-in still has to be installed later with Revit closed.
 
+When AutoCAD 2026 is installed, `setup.ps1` deploys the AutoCAD bundle too and needs AutoCAD closed as well: ask the user to close it, or pass `-SkipAcad` when they keep working in AutoCAD and tell them the bundle was left as it was.
+
 ### 2. Install
 
 ```powershell
