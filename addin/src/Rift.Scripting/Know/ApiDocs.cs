@@ -96,7 +96,14 @@ public sealed class ApiDocs
                 string? id = reader.GetAttribute("name");
                 if (XNode.ReadFrom(reader) is XElement member && id is not null)
                 {
-                    docs.Add(id, member);
+                    try
+                    {
+                        docs.Add(id, member);
+                    }
+                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException)
+                    {
+                        // One malformed entry never costs the others (nor describe_api itself).
+                    }
                 }
                 continue;
             }
@@ -159,8 +166,14 @@ public sealed class ApiDocs
             return;
         }
         int open = rest.IndexOf('(', StringComparison.Ordinal);
+        int close = rest.LastIndexOf(')');
+        if (open >= 0 && close < open)
+        {
+            // A truncated id (RevitAPIIFC.xml of Revit 2026 has two, cut inside their parameter list): skipped.
+            return;
+        }
         string path = open < 0 ? rest : rest[..open];
-        string args = open < 0 ? string.Empty : rest[(open + 1)..rest.LastIndexOf(')')];
+        string args = open < 0 ? string.Empty : rest[(open + 1)..close];
         int dot = path.LastIndexOf('.');
         if (dot <= 0)
         {

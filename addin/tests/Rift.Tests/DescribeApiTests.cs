@@ -175,6 +175,20 @@ public sealed class ApiDocsTests
         using var bad = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(dtd));
         Assert.Throws<System.Xml.XmlException>(() => ApiDocs.Read(bad));
     }
+
+    [Fact]
+    public void A_truncated_member_id_is_skipped_and_the_others_are_kept()
+    {
+        // Revit 2026 installs a RevitAPIIFC.xml with two ids cut inside their parameter list:
+        // played in Revit, describe_api failed on every call until such an entry was skipped.
+        const string xml = "<?xml version=\"1.0\"?><doc><members>"
+            + "<member name=\"M:N.Box.Align(N.Point,N.Vector,N.Vec\"><summary>cut</summary></member>"
+            + "<member name=\"M:N.Box.Open(System.Int32)\"><summary>Opens.</summary></member>"
+            + "<member name=\"M:(\"><summary>odd</summary></member>"
+            + "</members></doc>";
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+        Assert.Equal(1, ApiDocs.Read(stream).Count);
+    }
 }
 
 /// <summary>ADR-043, domain know: <c>describe_api</c>'s answers, checked on the Revit 2026 reference assemblies.</summary>
