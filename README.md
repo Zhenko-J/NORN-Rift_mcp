@@ -752,8 +752,9 @@ Example:
 | `runs\` | Run journals, redacted, kept 14 days (`rift-mcp purge`) |
 | `history\<hash>.jsonl` | Per-document change history (receipts and reasons) |
 | `config.json` | Add-in configuration |
+| `share.json` | Field share of this machine (`rift-mcp share`, ADR-047): shared folder, label, last push |
 
-**Server:** the server has no configuration file. Each tool's `pid` argument picks the Revit instance. The `RIFT_HOME` environment variable changes where the *server* looks for discovery files; it exists for tests, and the add-in always writes under `%LOCALAPPDATA%\rift`.
+**Server:** apart from `share.json`, the server has no configuration file. Each tool's `pid` argument picks the Revit instance. The `RIFT_HOME` environment variable changes where the *server* looks for discovery files; it exists for tests, and the add-in always writes under `%LOCALAPPDATA%\rift`.
 
 ## CLI reference
 
@@ -771,6 +772,8 @@ Example:
 | `schemas [--check\|--write]` | The input schemas as the server advertises them (`docs/pamphlet/schemas.json`) |
 | `purge [--days N]` | Deletes run journals older than N days (all of them by default) |
 | `export-logs [--days N] [--out DIR]` | Zips the logs and journals of the last N days (default 7) for support: add-in logs, run journals, change receipts, `config.json` and the discovery records, user and machine names redacted, `.key` files left out. Written to the Desktop by default; prints the path. Also the `export_logs` tool, so an assistant without a shell can do it. Nothing in the data folder changes (ADR-040). |
+| `share [--dir DIR] [--label NAME] [--off] [--push]` | The field share (ADR-047): once a folder is set (or `RIFT_SHARE_DIR`), the server pushes what changed in the journals of this machine at start and every hour, as the `export-logs` zip, into `DIR\<label or machine id>\`. The folder must exist and be private; it is never created. No option shows the settings; `--push` pushes now. |
+| `field-report --from DIR [--days N] [--out FILE]` | Reads the zips of every machine in a shared folder and groups the last N days (default 7): outcomes per machine, failed runs per reason and title, script errors, Revit failures, guard notes, blocked operations, each with counts and example runs. JSON on stdout, or `--out` a `.json` or `.md` file (the JSON is written beside it). |
 
 `pause` and `resume` exist only to say that pausing is a ribbon command (ADR-029); they exit with code 2.
 
@@ -815,7 +818,7 @@ Start with `rift-mcp doctor`. Every failed call returns `{"ok": false, "error": 
 
 When you open an issue, attach the (redacted) output of `rift-mcp doctor` and, if relevant, the `run_id`. Never post a `.key` file, a discovery file or an unredacted journal.
 
-To have RIFT's behaviour on a machine looked at, run `rift-mcp export-logs` there (or ask its assistant to call `export_logs`) and send the zip privately. It holds the scripts, element and document names of the runs: user and machine names are redacted, project content is not, so never attach it to a public issue.
+To have RIFT's behaviour on a machine looked at, run `rift-mcp export-logs` there (or ask its assistant to call `export_logs`) and send the zip privately; to have it done by itself on every machine, set a private shared folder with `rift-mcp share --dir` and read them all with `rift-mcp field-report`. It holds the scripts, element and document names of the runs: user and machine names are redacted, project content is not, so never attach it to a public issue.
 
 ## Comparison with other Revit MCP servers
 

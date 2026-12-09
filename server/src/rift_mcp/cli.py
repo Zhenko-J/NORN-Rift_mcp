@@ -16,6 +16,10 @@
 - ``purge [--days N]`` — delete run journals older than N days (default: every journal).
 - ``export-logs [--days N] [--out DIR]`` — the logs and journals of the last N days (default 7),
   redacted, in one zip to send for support (``support.py``).
+- ``share [--dir DIR] [--label NAME] [--off] [--push]`` — the field share (ADR-047): the server
+  pushes the new journals of this machine to a shared folder by itself (``share.py``).
+- ``field-report --from DIR [--days N] [--out FILE]`` — the runs of every machine of a shared
+  folder, grouped by outcome, reason, error and Revit failure (``field.py``).
 - ``pause`` / ``resume`` — commanded from the Revit ribbon (ADR-029), not from here.
 """
 
@@ -136,6 +140,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--out", default=None, help="absolute folder of the zip (default: the Desktop)"
     )
 
+    share = sub.add_parser(
+        "share",
+        help="push this machine's journals to a shared folder, by itself (ADR-047); "
+        "no option: show the settings",
+    )
+    share.add_argument("--dir", default=None, help="absolute shared folder (it must exist)")
+    share.add_argument("--label", default=None, help="name of this machine in the share")
+    share.add_argument("--off", action="store_true", help="stop pushing from this machine")
+    share.add_argument("--push", action="store_true", help="push what changed now")
+
+    field_report = sub.add_parser(
+        "field-report", help="group the runs of every machine of a shared folder (ADR-047)"
+    )
+    field_report.add_argument("--from", dest="source", required=True, help="the shared folder")
+    field_report.add_argument("--days", type=int, default=7, help="the last N days (default 7)")
+    field_report.add_argument(
+        "--out", default=None, help="absolute .json or .md file (default: JSON on stdout)"
+    )
+
     sub.add_parser("pause")
     sub.add_parser("resume")
     return parser
@@ -186,6 +209,10 @@ def main(argv: list[str] | None = None) -> int:
         return purge(args.days)
     if args.command == "export-logs":
         return export_logs_command(args.days, args.out)
+    if args.command == "share":
+        return share_command(args.dir, args.label, off=args.off, push_now=args.push)
+    if args.command == "field-report":
+        return field_report_command(args.source, args.days, args.out)
     print(NOT_FROM_CLI.format(name=args.command), file=sys.stderr)
     return 2
 
@@ -397,6 +424,43 @@ def export_logs_command(days: int, out: str | None) -> int:
         print(f"export-logs: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(report, indent=2))
+    return 0
+
+
+def share_command(folder: str | None, label: str | None, *, off: bool, push_now: bool) -> int:
+    """Sets the field share, shows it, or pushes at once (``share.py``)."""
+    from . import share
+
+    if off and folder is not None:
+        print("share: --off and --dir together", file=sys.stderr)
+        return 2
+    try:
+        if folder is not None or label is not None or off:
+            report: dict = {"settings": share.configure(folder, label, off=off)}
+        else:
+            report = {"settings": share.status()}
+        if push_now:
+            report["push"] = share.push(force=True)
+    except (OSError, ValueError) as exc:
+        print(f"share: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2))
+    return 0 if report.get("push", {}).get("ok", True) else 1
+
+
+def field_report_command(source: str, days: int, out: str | None) -> int:
+    """Groups the runs of a field share (``field.py``)."""
+    from . import field
+
+    try:
+        report = field.build(Path(source).expanduser(), days)
+        if out:
+            print(json.dumps({"written": field.write(report, Path(out).expanduser())}, indent=2))
+        else:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+    except (OSError, ValueError) as exc:
+        print(f"field-report: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

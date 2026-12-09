@@ -938,7 +938,10 @@ def annotations(spec: ToolSpec) -> ToolAnnotations:
 
 
 def main_serve(toolsets: frozenset[str] | None = None, on_demand: bool = False) -> int:
+    from .share import start_background
+
     pool = ClientPool()
+    start_background()  # ADR-047: the field share, when this machine has one; never raises
     try:
         build_server(pool, toolsets, on_demand).run(transport="stdio")
     finally:
