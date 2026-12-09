@@ -18,17 +18,18 @@ namespace Rift.Scripting.Know;
 /// <param name="Inherited">Include the members inherited from API base types.</param>
 /// <param name="Limit">Members (or types) per page, 1–500.</param>
 /// <param name="Offset">First member (or type) of the page.</param>
-public sealed record ApiQuery(string Name, string? MemberLike = null, string? MemberKind = null, bool Inherited = true, int Limit = 100, int Offset = 0)
+/// <param name="Docs">The documentation shown: <c>none</c>, <c>summary</c> (default for a type) or <c>full</c> (default for <c>Type.Member</c>).</param>
+public sealed record ApiQuery(string Name, string? MemberLike = null, string? MemberKind = null, bool Inherited = true, int Limit = 100, int Offset = 0, string? Docs = null)
 {
     public const int MaxLimit = 500;
 
-    /// <summary>The query in a request's <c>inputs</c> (<c>name</c>, <c>member_like</c>, <c>member_kind</c>, <c>inherited</c>, <c>limit</c>, <c>offset</c>).</summary>
+    /// <summary>The query in a request's <c>inputs</c> (<c>name</c>, <c>member_like</c>, <c>member_kind</c>, <c>inherited</c>, <c>limit</c>, <c>offset</c>, <c>docs</c>).</summary>
     public static ApiQuery FromInputs(JsonObject? inputs)
     {
         string name = Text(inputs, "name") ?? throw new ArgumentException("name is required: a type, a namespace, or part of a type name");
         bool inherited = inputs?["inherited"] is not JsonValue i || !i.TryGetValue(out bool b) || b;
         return new ApiQuery(name, Text(inputs, "member_like"), Text(inputs, "member_kind"), inherited,
-            Math.Clamp(Number(inputs, "limit") ?? 100, 1, MaxLimit), Math.Max(0, Number(inputs, "offset") ?? 0));
+            Math.Clamp(Number(inputs, "limit") ?? 100, 1, MaxLimit), Math.Max(0, Number(inputs, "offset") ?? 0), Text(inputs, "docs"));
     }
 
     private static string? Text(JsonObject? inputs, string key) =>
@@ -68,11 +69,16 @@ public sealed class ApiCatalog
     private readonly Dictionary<string, List<ApiType>> _byShort;
     private readonly Dictionary<string, List<ApiType>> _byNamespace;
     private readonly HostProfile _profile;
+    private readonly IReadOnlyDictionary<string, ApiDocs> _docs;
 
-    public ApiCatalog(IEnumerable<ApiAssembly> assemblies, HostProfile profile)
+    /// <param name="assemblies">The API assemblies described.</param>
+    /// <param name="profile">The host's script policy.</param>
+    /// <param name="docs">The XML documentation read beside each assembly, by assembly name (<see cref="ApiDocs.Beside"/>); an assembly without one is described without text.</param>
+    public ApiCatalog(IEnumerable<ApiAssembly> assemblies, HostProfile profile, IReadOnlyDictionary<string, ApiDocs>? docs = null)
     {
         ArgumentNullException.ThrowIfNull(assemblies);
         ArgumentNullException.ThrowIfNull(profile);
+        _docs = docs ?? new Dictionary<string, ApiDocs>();
         _assemblies = assemblies.ToArray();
         _byFull = new Dictionary<string, ApiType>(StringComparer.OrdinalIgnoreCase);
         _byShort = new Dictionary<string, List<ApiType>>(StringComparer.OrdinalIgnoreCase);
@@ -95,9 +101,13 @@ public sealed class ApiCatalog
     }
 
     /// <summary>A catalog with the Revit host's policy (<see cref="HostProfile.Revit"/>).</summary>
-    public static ApiCatalog ForRevit(IEnumerable<ApiAssembly> assemblies) => new(assemblies, HostProfile.Revit);
+    public static ApiCatalog ForRevit(IEnumerable<ApiAssembly> assemblies, IReadOnlyDictionary<string, ApiDocs>? docs = null) =>
+        new(assemblies, HostProfile.Revit, docs);
 
     public IReadOnlyList<ApiAssembly> Assemblies => _assemblies;
+
+    /// <summary>The assemblies whose XML documentation was found, by name.</summary>
+    public IReadOnlyDictionary<string, ApiDocs> Docs => _docs;
 
     /// <summary>The names the script policy refuses (Heimdall), events of the loaded API included.</summary>
     public IReadOnlySet<string> Refused => _profile.Refused;
@@ -151,6 +161,7 @@ public sealed class ApiCatalog
         int limit = Math.Clamp(query.Limit, 1, ApiQuery.MaxLimit);
         int offset = Math.Max(0, query.Offset);
         ApiMemberKind? kind = ParseKind(query.MemberKind);
+        _ = ParseDocs(query.Docs);
 
         ApiType? exact = Find(name);
         if (exact is not null)
@@ -187,7 +198,7 @@ public sealed class ApiCatalog
             }
             if (owners.Count == 1)
             {
-                JsonObject one = DescribeType(owners[0], query with { MemberLike = "^" + member + "$", Limit = limit, Offset = offset }, kind);
+                JsonObject one = DescribeType(owners[0], query with { MemberLike = "^" + member + "$", Limit = limit, Offset = offset, Docs = query.Docs ?? "full" }, kind);
                 one["member_like"] = member;
                 one["match"] = "member";
                 if ((int?)one["total"] == 0)
@@ -261,10 +272,13 @@ public sealed class ApiCatalog
         {
             counts[KindName(g.Key)] = g.Count();
         }
+        DocLevel level = ParseDocs(query.Docs);
         var members = new JsonArray();
         foreach ((ApiMember m, ApiType declaredIn) in selected.Skip(query.Offset).Take(query.Limit))
         {
-            members.Add(MemberJson(type, m, declaredIn));
+            JsonObject mj = MemberJson(type, m, declaredIn);
+            AddMemberDoc(mj, m, declaredIn, level);
+            members.Add(mj);
         }
         int next = query.Offset + members.Count;
         var info = new JsonObject
@@ -318,6 +332,15 @@ public sealed class ApiCatalog
         {
             info["heimdall"] = policy;
         }
+        if (level != DocLevel.None && DocsOf(type) is { } typeDocs && typeDocs.ForType(type) is { } td)
+        {
+            AddText(info, "summary", td.Summary);
+            if (level == DocLevel.Full)
+            {
+                AddText(info, "remarks", td.Remarks);
+                AddText(info, "since", td.Since);
+            }
+        }
         return new JsonObject
         {
             ["found"] = true,
@@ -335,7 +358,79 @@ public sealed class ApiCatalog
             ["member_kind"] = kind is null ? null : KindName(kind.Value),
             ["inherited"] = query.Inherited,
             ["api_version"] = _assemblies.FirstOrDefault(a => a.Name == type.Assembly)?.Version,
+            ["docs"] = level == DocLevel.None ? "none"
+                : DocsOf(type) is null ? "unavailable: no XML documentation beside " + type.Assembly + ".dll"
+                : level == DocLevel.Full ? "full" : "summary",
         };
+    }
+
+    /// <summary>How much of the XML documentation an answer carries.</summary>
+    private enum DocLevel
+    {
+        None,
+        Summary,
+        Full,
+    }
+
+    private static DocLevel ParseDocs(string? docs) => (docs ?? "summary").Trim().ToLowerInvariant() switch
+    {
+        "none" or "no" or "false" => DocLevel.None,
+        "summary" or "" => DocLevel.Summary,
+        "full" or "all" => DocLevel.Full,
+        _ => throw new ArgumentException("docs is none, summary or full"),
+    };
+
+    private ApiDocs? DocsOf(ApiType type) => _docs.TryGetValue(type.Assembly, out ApiDocs? d) ? d : null;
+
+    /// <summary>The member's text from the XML documentation: its summary, and with <c>full</c> the rest under <c>doc</c>.</summary>
+    private void AddMemberDoc(JsonObject o, ApiMember m, ApiType declaredIn, DocLevel level)
+    {
+        if (level == DocLevel.None || DocsOf(declaredIn)?.ForMember(declaredIn, m) is not { } doc)
+        {
+            return;
+        }
+        AddText(o, "summary", doc.Summary);
+        if (level != DocLevel.Full)
+        {
+            return;
+        }
+        var full = new JsonObject();
+        if (doc.Parameters.Count > 0)
+        {
+            var ps = new JsonObject();
+            foreach (ApiParameter p in m.Parameters)
+            {
+                if (doc.Parameters.TryGetValue(p.Name, out string? text))
+                {
+                    ps[p.Name] = text;
+                }
+            }
+            if (ps.Count > 0)
+            {
+                full["parameters"] = ps;
+            }
+        }
+        AddText(full, "returns", doc.Returns);
+        if (doc.Exceptions.Count > 0)
+        {
+            full["exceptions"] = new JsonArray(doc.Exceptions
+                .Select(e => (JsonNode?)new JsonObject { ["type"] = e.Type, ["when"] = e.When })
+                .ToArray());
+        }
+        AddText(full, "remarks", doc.Remarks);
+        AddText(full, "since", doc.Since);
+        if (full.Count > 0)
+        {
+            o["doc"] = full;
+        }
+    }
+
+    private static void AddText(JsonObject o, string key, string? text)
+    {
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            o[key] = text;
+        }
     }
 
     private JsonObject MemberJson(ApiType type, ApiMember m, ApiType declaredIn)

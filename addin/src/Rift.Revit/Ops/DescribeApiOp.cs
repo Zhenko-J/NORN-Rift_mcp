@@ -19,7 +19,9 @@ namespace Rift.Revit.Ops;
 /// ADR-043, domain <c>know</c>: <c>api.describe</c>, the add-in side of <c>describe_api</c>. It reads the metadata of the
 /// Revit API assemblies this Revit has loaded (RevitAPI, RevitAPIUI and any other <c>RevitAPI*</c> assembly), so the
 /// answer is always this Revit year's API; nothing is loaded for execution, nothing is invoked, no document is needed and
-/// nothing is changed. Types of any other assembly are not described (<see cref="ApiCatalog"/>).
+/// nothing is changed. Types of any other assembly are not described (<see cref="ApiCatalog"/>). The text of each type and
+/// member (summary, parameters, exceptions, remarks, since) comes from the XML documentation Revit installs beside the
+/// assembly (<see cref="ApiDocs"/>), read on this machine only.
 /// </summary>
 [DiscoveredToolHandler]
 internal sealed class DescribeApiOp : IToolHandler
@@ -70,18 +72,25 @@ internal sealed class DescribeApiOp : IToolHandler
                 return cached.Catalog;
             }
             var assemblies = new List<ApiAssembly>();
+            var docs = new Dictionary<string, ApiDocs>(StringComparer.OrdinalIgnoreCase);
             foreach (string path in paths)
             {
                 try
                 {
-                    assemblies.Add(ApiAssembly.Read(path));
+                    ApiAssembly assembly = ApiAssembly.Read(path);
+                    assemblies.Add(assembly);
+                    // The XML documentation Revit installs beside its API assemblies: read here, never shipped with RIFT.
+                    if (ApiDocs.Beside(path) is { } doc)
+                    {
+                        docs[assembly.Name] = doc;
+                    }
                 }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or BadImageFormatException)
                 {
                     _services.Log.Write("describe_api: cannot read the metadata of " + System.IO.Path.GetFileName(path) + ": " + ex.Message);
                 }
             }
-            var catalog = ApiCatalog.ForRevit(assemblies);
+            var catalog = ApiCatalog.ForRevit(assemblies, docs);
             s_cache = (key, catalog);
             return catalog;
         }

@@ -55,7 +55,12 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
 
         public void Delete(long id) => _guard.Deleted.Add(id);
 
-        public void Fail() => _guard.Failure = true;
+        public void Fail()
+        {
+            _guard.Failure = true;
+            _guard.FailureNotes.Add(new FailureNote("warning", "Highlighted walls overlap.", "walls-overlap-definition", new long[] { 1, 2 }));
+            _guard.FailureNotes.Add(new FailureNote("error", "Can't make extrusion.", null, Array.Empty<long>()));
+        }
 
         public void Save() => _guard.Blocked.Add("save");
 
@@ -103,6 +108,10 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         public ChangeReceipt Changes => ChangeReceipt.From(Added, Modified, Deleted, Added.Count + Modified.Count + Deleted.Count > 0 ? 1 : 0);
 
         public bool FailureRolledBack => Failure;
+
+        public List<FailureNote> FailureNotes { get; } = new();
+
+        public IReadOnlyList<FailureNote> Failures => FailureNotes;
 
         public IReadOnlyList<string> Dialogs { get; } = new List<string>();
 
@@ -531,6 +540,23 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal("revit_failure", r.Result["reason"]!.GetValue<string>());
         Assert.True(r.Result["failures"]!.GetValue<bool>());
         Assert.False(host.Guard.KeepAsked);
+        // What Revit said is in the result (and so in the run's journal), not only that it failed.
+        JsonArray messages = r.Result["failure_messages"]!.AsArray();
+        Assert.Equal(2, messages.Count);
+        Assert.Equal("warning", (string?)messages[0]!["severity"]);
+        Assert.Equal("Highlighted walls overlap.", (string?)messages[0]!["text"]);
+        Assert.Equal("walls-overlap-definition", (string?)messages[0]!["definition_id"]);
+        Assert.Equal(2, messages[0]!["element_ids"]!.AsArray().Count);
+        Assert.Equal("error", (string?)messages[1]!["severity"]);
+        Assert.Null(messages[1]!["element_ids"]);
+    }
+
+    [Fact]
+    public void A_run_without_failure_carries_no_failure_messages()
+    {
+        var host = new Host("sandbox", @"C:\w\PLAN_SANDBOX.rvt");
+        ResponseEnvelope r = Modify(Router(host).Router, "doc.Add(1, 'Views')\nresult = 1\n", new JsonObject { ["dry_run"] = true });
+        Assert.Null(r.Result!["failure_messages"]);
     }
 
     // ── history ──────────────────────────────────────────────────────────────────────────────

@@ -107,19 +107,25 @@ def export_logs(
     now: datetime | None = None,
     user: str | None = None,
     host: str | None = None,
+    since: datetime | None = None,
+    zip_name: str | None = None,
+    source: str | None = None,
 ) -> dict[str, Any]:
-    """Writes ``rift-logs-<utc>.zip`` into ``out_dir`` and returns what it holds."""
+    """Writes ``rift-logs-<utc>.zip`` into ``out_dir`` and returns what it holds.
+
+    ``since`` (the field share, ``share.py``) replaces the ``days`` window by a start time;
+    ``zip_name`` names the file; ``source`` is written into the manifest (the machine label)."""
     if days < 1:
         raise ValueError("days must be 1 or more")
     base = Path(root or data_root())
     now = now or datetime.now(UTC)
-    cutoff = now - timedelta(days=days)
+    cutoff = since if since is not None else now - timedelta(days=days)
     names = _names(user, host)
     target_dir = Path(out_dir) if out_dir else default_out_dir()
     if not target_dir.is_absolute():
         raise ValueError(f"the output folder must be an absolute path: {target_dir}")
     target_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = target_dir / f"rift-logs-{now.strftime('%Y%m%dT%H%M%SZ')}.zip"
+    zip_path = target_dir / (zip_name or f"rift-logs-{now.strftime('%Y%m%dT%H%M%SZ')}.zip")
 
     counts = {"logs": 0, "runs": 0, "history": 0, "instances": 0, "config": 0}
     skipped: list[str] = []
@@ -193,6 +199,8 @@ def export_logs(
             "redaction": {"user": USER_MARK, "machine": HOST_MARK},
             "skipped": skipped,
         }
+        if source:
+            manifest["source"] = source
         add_text(zf, "manifest.json", json.dumps(manifest, indent=2))
 
     return {

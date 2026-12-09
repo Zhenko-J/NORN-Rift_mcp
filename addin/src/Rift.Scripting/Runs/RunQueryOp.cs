@@ -337,6 +337,10 @@ public sealed class RunQueryOp : IOperationHandler
             result["dialogs"] = ToArray(guard.Dialogs);
         }
         result["failures"] = guard.FailureRolledBack;
+        if (guard.Failures is { Count: > 0 } failures)
+        {
+            result["failure_messages"] = FailuresJson(failures);
+        }
         if (report.OtherDocumentsWritten.Count > 0)
         {
             var others = new JsonArray();
@@ -832,6 +836,26 @@ public sealed class RunQueryOp : IOperationHandler
         foreach (FileWrite f in files)
         {
             arr.Add(new JsonObject { ["path"] = f.Path, ["existed"] = f.Existed, ["written"] = f.Written });
+        }
+        return arr;
+    }
+
+    /// <summary>Each failure as the run result and its journal carry it (ADR-010): severity, Revit's text, definition id, elements.</summary>
+    internal static JsonArray FailuresJson(IEnumerable<FailureNote> failures)
+    {
+        var arr = new JsonArray();
+        foreach (FailureNote f in failures)
+        {
+            var o = new JsonObject { ["severity"] = f.Severity, ["text"] = f.Text };
+            if (f.DefinitionId is not null)
+            {
+                o["definition_id"] = f.DefinitionId;
+            }
+            if (f.ElementIds.Count > 0)
+            {
+                o["element_ids"] = new JsonArray(f.ElementIds.Select(id => (JsonNode?)id).ToArray());
+            }
+            arr.Add(o);
         }
         return arr;
     }
