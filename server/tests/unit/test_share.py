@@ -90,6 +90,25 @@ def test_push_is_incremental_and_leaves_keys_out(tmp_path: Path) -> None:
     assert len(list((shared / "pc-a").glob("*.zip"))) == 2
 
 
+def test_a_folder_with_a_variable_is_kept_as_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RIFT_TEST_PROFILE", str(tmp_path))
+    root = tmp_path / "rift"
+    settings = share.configure("%RIFT_TEST_PROFILE%/shared", root=root)
+    assert settings["dir"] == str(tmp_path / "shared") and not settings["from_env"]
+    stored = json.loads((root / share.SHARE_FILE).read_text(encoding="utf-8"))
+    assert stored["dir"] == "%RIFT_TEST_PROFILE%/shared"
+    (tmp_path / "shared").mkdir()
+    _data(root)
+    _run(root, NOW - timedelta(hours=1), "v1", {"outcome": "ok"})
+    assert share.push(root=root, now=NOW)["pushed"]
+    stored = json.loads((root / share.SHARE_FILE).read_text(encoding="utf-8"))
+    assert stored["dir"] == "%RIFT_TEST_PROFILE%/shared"  # a push keeps the variable
+    with pytest.raises(ValueError):
+        share.configure("%RIFT_UNSET_VARIABLE%/x", root=root)
+
+
 def test_machine_id_is_stable_and_hides_the_names() -> None:
     a = share.machine_id("Alice", "PC-ALICE")
     assert a == share.machine_id("alice", "pc-alice") and len(a) == 12

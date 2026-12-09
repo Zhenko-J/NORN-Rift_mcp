@@ -6,7 +6,9 @@ refusals, timeouts) should reach whoever improves RIFT without anyone copying fo
 
 - ``share.json`` in the data folder names the shared folder (``dir``) and, optionally, a
   ``label`` for this machine; the ``RIFT_SHARE_DIR`` environment variable is used when the file
-  names no folder (an installer can set it for every user of a machine).
+  names no folder (an installer can set it for every user of a machine). Either may hold
+  ``%VARIABLE%`` (such as ``%USERPROFILE%``): expanded at each push, written back as given, so
+  one setting serves every user.
 - ``push`` writes the support zip of ``support.export_logs`` (same content, same redaction, never
   the session keys) for what changed since the last push, into ``<dir>/<label or machine id>/``.
   The machine id is the first 12 hex digits of SHA-256(machine name, user name): stable, and
@@ -69,9 +71,8 @@ def load(root: Path | None = None) -> dict[str, Any]:
             data = raw
     except (OSError, ValueError):
         data = {}
-    folder = data.get("dir") if isinstance(data.get("dir"), str) else None
-    if not folder:
-        folder = os.environ.get(ENV_DIR) or None
+    raw_dir = data.get("dir") if isinstance(data.get("dir"), str) and data.get("dir") else None
+    folder = _expand(raw_dir or os.environ.get(ENV_DIR) or None)
     label = data.get("label") if isinstance(data.get("label"), str) else None
     last = data.get("last_push_utc")
     last_dt: datetime | None = None
@@ -80,7 +81,14 @@ def load(root: Path | None = None) -> dict[str, Any]:
             last_dt = datetime.fromisoformat(last.replace("Z", "+00:00"))
         except ValueError:
             last_dt = None
-    return {"dir": folder, "label": label or None, "last_push_utc": last_dt}
+    return {"dir": folder, "dir_raw": raw_dir, "label": label or None, "last_push_utc": last_dt}
+
+
+def _expand(folder: str | None) -> str | None:
+    """``%USERPROFILE%``-style variables and ``~`` expanded: one setting serves every user."""
+    if not folder:
+        return None
+    return str(Path(os.path.expandvars(folder)).expanduser())
 
 
 def _save(root: Path | None, settings: dict[str, Any]) -> None:
@@ -88,7 +96,7 @@ def _save(root: Path | None, settings: dict[str, Any]) -> None:
     base.mkdir(parents=True, exist_ok=True)
     last = settings.get("last_push_utc")
     data = {
-        "dir": settings.get("dir"),
+        "dir": settings.get("dir_raw"),
         "label": settings.get("label"),
         "last_push_utc": last.isoformat() if isinstance(last, datetime) else None,
     }
@@ -112,15 +120,14 @@ def configure(
     root: Path | None = None,
 ) -> dict[str, Any]:
     """Sets (or with ``off`` clears) the shared folder and the label; returns the settings."""
-    settings = load(root)
-    settings["dir"] = _stored_dir(root)  # the environment variable is never written to the file
+    settings = load(root)  # dir_raw: the file's own value, never the environment variable
     if off:
-        settings["dir"] = None
+        settings["dir_raw"] = None
     if folder is not None:
-        path = Path(folder).expanduser()
-        if not path.is_absolute():
+        path = Path(_expand(folder) or "")
+        if not path.is_absolute() or "%" in str(path):
             raise ValueError(f"the shared folder must be an absolute path: {folder}")
-        settings["dir"] = str(path)
+        settings["dir_raw"] = folder.strip()  # kept as given, variables included
         settings["last_push_utc"] = None  # a new folder gets the whole period
     if label is not None:
         settings["label"] = check_label(label) if label.strip() else None
@@ -134,20 +141,11 @@ def status(root: Path | None = None) -> dict[str, Any]:
     last = settings["last_push_utc"]
     return {
         "dir": folder,
-        "from_env": bool(folder) and folder == os.environ.get(ENV_DIR) and not _stored_dir(root),
+        "from_env": bool(folder) and not settings["dir_raw"],
         "reachable": bool(folder) and Path(folder).is_dir(),
         "source": settings["label"] or machine_id(),
         "last_push_utc": last.isoformat() if last else None,
     }
-
-
-def _stored_dir(root: Path | None) -> str | None:
-    try:
-        raw = json.loads((_root(root) / SHARE_FILE).read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
-        return None
-    value = raw.get("dir") if isinstance(raw, dict) else None
-    return value if isinstance(value, str) and value else None
 
 
 def push(
