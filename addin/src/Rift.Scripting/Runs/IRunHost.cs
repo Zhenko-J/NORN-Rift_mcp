@@ -53,6 +53,9 @@ public interface IWriteGuard
     /// <summary>Dialogs the script raised and the guard overrode (ADR-009), for the run result.</summary>
     IReadOnlyList<string> Dialogs { get; }
 
+    /// <summary>The failures Revit raised on the run's commits, warnings included (ADR-010), for the run result and its journal.</summary>
+    IReadOnlyList<FailureNote> Failures => Array.Empty<FailureNote>();
+
     /// <summary>
     /// Other open documents the script committed transactions into, so far (read after the script, before any decision).
     /// Their groups are always rolled back; a run that wrote into another document is never kept (F-R15).
@@ -132,6 +135,21 @@ public sealed record GuardReport(
 
 /// <summary>A document other than the target that a modify run committed transactions into (F-R15).</summary>
 public sealed record OtherDocumentWrite(string Title, int Transactions);
+
+/// <summary>
+/// One failure Revit raised on a commit of the run (ADR-010): its severity (<c>warning</c>, <c>error</c>,
+/// <c>document_corruption</c>), its text as Revit words it, the id of its failure definition (the same for every
+/// occurrence of that failure, so runs can be grouped by it) and the elements Revit names. The guard still deletes the
+/// warnings and rolls the errors back; this only says what they were.
+/// </summary>
+public sealed record FailureNote(string Severity, string Text, string? DefinitionId, IReadOnlyList<long> ElementIds)
+{
+    /// <summary>At most this many failures are kept per run.</summary>
+    public const int MaxPerRun = 20;
+
+    /// <summary>At most this many element ids are kept per failure.</summary>
+    public const int MaxElementIds = 20;
+}
 
 /// <summary>The document a run is aimed at, as seen on the API thread just before the run.</summary>
 /// <param name="Coexistence">Other assistant add-ins loaded in Revit (ADR-019); null when the host cannot tell.</param>

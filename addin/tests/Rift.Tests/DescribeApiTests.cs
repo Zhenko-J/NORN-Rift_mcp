@@ -81,7 +81,99 @@ internal static class RevitReference
         {
             return null;
         }
-        return ApiCatalog.ForRevit(new[] { ApiAssembly.Read(api), ApiAssembly.Read(ui) });
+        var docs = new Dictionary<string, ApiDocs>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string name, string path) in new[] { ("RevitAPI", api), ("RevitAPIUI", ui) })
+        {
+            if (ApiDocs.Beside(path) is { } d)
+            {
+                docs[name] = d;
+            }
+        }
+        return ApiCatalog.ForRevit(new[] { ApiAssembly.Read(api), ApiAssembly.Read(ui) }, docs);
+    }
+}
+
+/// <summary>The XML documentation beside the reference assemblies, joined to <c>describe_api</c>'s answers.</summary>
+public sealed class ApiDocsTests
+{
+    private static ApiCatalog Catalog => RevitReference.Catalog
+        ?? throw new InvalidOperationException("the Revit API reference assemblies are not in the NuGet cache: run dotnet restore addin/rift.sln");
+
+    private static IEnumerable<JsonObject> Members(JsonObject answer) => answer["members"]!.AsArray().Select(n => n!.AsObject());
+
+    [Fact]
+    public void The_reference_package_ships_the_documentation_beside_the_assemblies()
+    {
+        Assert.True(Catalog.Docs.ContainsKey("RevitAPI"), "RevitAPI.xml is beside RevitAPI.dll in the reference package");
+        Assert.True(Catalog.Docs["RevitAPI"].Count > 20000);
+    }
+
+    [Fact]
+    public void Each_overload_of_wall_create_gets_its_own_text_with_parameters_and_exceptions()
+    {
+        JsonObject a = Catalog.Describe(new ApiQuery("Wall.Create"));
+        Assert.Equal("full", (string?)a["docs"]);
+        List<JsonObject> create = Members(a).ToList();
+        Assert.True(create.Count >= 3);
+        Assert.All(create, m => Assert.False(string.IsNullOrWhiteSpace((string?)m["summary"]), "every overload is documented"));
+        JsonObject rectangular = create.Single(m => m["parameters"]!.AsArray().Count == 4
+            && (string?)m["parameters"]![1]!["type"] == "Curve" && (string?)m["parameters"]![3]!["type"] == "bool");
+        Assert.Contains("rectangular", (string?)rectangular["summary"], StringComparison.OrdinalIgnoreCase);
+        JsonObject doc = rectangular["doc"]!.AsObject();
+        Assert.Contains("level", (string?)doc["parameters"]!["levelId"], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(doc["exceptions"]!.AsArray(), e => (string?)e!["type"] == "ModificationOutsideTransactionException");
+        Assert.False(string.IsNullOrWhiteSpace((string?)doc["returns"]));
+    }
+
+    [Fact]
+    public void A_type_answer_carries_summaries_only_unless_full_is_asked()
+    {
+        JsonObject a = Catalog.Describe(new ApiQuery("Wall", MemberLike: "Flipped"));
+        Assert.Equal("summary", (string?)a["docs"]);
+        Assert.False(string.IsNullOrWhiteSpace((string?)a["type"]!["summary"]));
+        JsonObject flipped = Members(a).Single();
+        Assert.False(string.IsNullOrWhiteSpace((string?)flipped["summary"]));
+        Assert.Null(flipped["doc"]);
+        JsonObject none = Catalog.Describe(new ApiQuery("Wall", MemberLike: "Flipped", Docs: "none"));
+        Assert.Equal("none", (string?)none["docs"]);
+        Assert.Null(Members(none).Single()["summary"]);
+        Assert.Throws<ArgumentException>(() => Catalog.Describe(new ApiQuery("Wall", Docs: "everything")));
+    }
+
+    [Fact]
+    public void Generic_ref_and_inherited_members_find_their_text()
+    {
+        // Entity.Set<FieldType>(string, FieldType): a generic parameter in the documentation id.
+        Assert.Contains(Members(Catalog.Describe(new ApiQuery("Autodesk.Revit.DB.ExtensibleStorage.Entity", MemberLike: "Set<*"))),
+            m => !string.IsNullOrWhiteSpace((string?)m["summary"]));
+        // Element.Name, inherited by Wall: the text of the declaring type.
+        JsonObject name = Members(Catalog.Describe(new ApiQuery("Wall", MemberLike: "^Name$"))).Single(m => (string?)m["kind"] == "property");
+        Assert.False(string.IsNullOrWhiteSpace((string?)name["summary"]));
+    }
+
+    [Fact]
+    public void Most_members_of_the_core_types_are_matched()
+    {
+        foreach (string name in new[] { "Document", "Element", "FamilyInstance", "View", "FilteredElementCollector", "Transaction" })
+        {
+            string type = "Autodesk.Revit.DB." + name;
+            List<JsonObject> members = Members(Catalog.Describe(new ApiQuery(type, Inherited: false, Limit: 500))).ToList();
+            int documented = members.Count(m => m["summary"] is not null);
+            Assert.True(documented >= members.Count * 9 / 10, type + ": " + documented + " of " + members.Count + " members documented");
+        }
+    }
+
+    [Fact]
+    public void Documentation_text_is_flattened_and_a_dtd_is_refused()
+    {
+        const string xml = "<?xml version=\"1.0\"?><doc><members>"
+            + "<member name=\"T:N.Box\"><summary>A <see cref=\"T:N.Box\"/> holds\n   <paramref name=\"x\"/> <see langword=\"null\"/>.</summary></member>"
+            + "</members></doc>";
+        using var ok = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+        Assert.Equal(1, ApiDocs.Read(ok).Count);
+        const string dtd = "<?xml version=\"1.0\"?><!DOCTYPE doc [<!ENTITY e \"x\">]><doc><members/></doc>";
+        using var bad = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(dtd));
+        Assert.Throws<System.Xml.XmlException>(() => ApiDocs.Read(bad));
     }
 }
 

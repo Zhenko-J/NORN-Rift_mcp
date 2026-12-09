@@ -3,7 +3,8 @@
 
 * ``describe_api``: the Revit API of the running Revit, read from the metadata of the API
   assemblies it loaded (C# operation ``api.describe``, ``DescribeApiOp``; logic in
-  ``Rift.Scripting/Know``), with what Heimdall refuses to scripts;
+  ``Rift.Scripting/Know``), with what Heimdall refuses to scripts and the text of the XML
+  documentation installed beside them (``ApiDocs``, read on the machine, never shipped);
 * a lint warning (W040) when a script names ``<Type>.<Member>`` the API does not have, from an
   index of the reference assembly shipped with the server (``_know_api_index.json.gz``);
 * ``import_parameters``: parameter values from a CSV or XLSX file, through the typed write path
@@ -105,9 +106,11 @@ FRAGMENT = Fragment(
             "loaded (always this Revit year): a type's kind, base, constructors, every overload "
             "with parameters and return type, properties with get/set, fields, events, enum "
             "values with their integers, and whether Heimdall refuses a member to scripts or the "
-            "guard blocks it in a run; a namespace or a search lists types; a miss suggests close "
-            "names. Only the Revit API assemblies; nothing is invoked. Call it before naming an "
-            "API member you are not sure of in run_query or run_modify.",
+            "guard blocks it in a run; with the text of the XML documentation Revit installs "
+            "beside them (summary; with docs full: parameters, returns, exceptions, remarks, "
+            "since); a namespace or a search lists types; a miss suggests close names. Only the "
+            "Revit API assemblies; nothing is invoked. Call it before naming an API member you "
+            "are not sure of in run_query or run_modify.",
             "api.describe",
             risk="auto",
             read_only=True,
@@ -192,6 +195,13 @@ FRAGMENT = Fragment(
                 ("inherited", bool, True, "include members inherited from API base types"),
                 ("limit", int, 100, "members (or types) per page, 1-500"),
                 ("offset", int, 0, "first member (or type) of the page"),
+                (
+                    "docs",
+                    str | None,
+                    None,
+                    "API documentation shown: none, summary (default) or full (parameters, "
+                    "returns, exceptions, remarks, since; default for 'Type.Member')",
+                ),
             ],
             timeout_s=60,
         ),

@@ -41,6 +41,7 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
     private readonly List<string> _blocked = new();
     private readonly List<string> _notes = new();
     private readonly List<string> _dialogs = new();
+    private readonly List<FailureNote> _failures = new();
     private readonly Dictionary<string, int> _otherWritten = new(StringComparer.Ordinal);
     private readonly OwnedDocuments _owned;
     private List<(object Key, string Title)> _before = new();
@@ -577,6 +578,7 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         {
             return;
         }
+        NoteFailures(fa);
         fa.DeleteAllWarnings();
         if (fa.GetFailureMessages().Count > 0)
         {
@@ -586,6 +588,38 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
             e.SetProcessingResult(FailureProcessingResult.ProceedWithRollBack);
             FailureRolledBack = true;
             _notes.Add("failure_rolled_back");
+        }
+    }
+
+    public IReadOnlyList<FailureNote> Failures => _failures;
+
+    /// <summary>What Revit reported, before the warnings are deleted and the errors rolled back: text, severity, definition, elements.</summary>
+    private void NoteFailures(FailuresAccessor fa)
+    {
+        try
+        {
+            foreach (FailureMessageAccessor m in fa.GetFailureMessages())
+            {
+                if (_failures.Count >= FailureNote.MaxPerRun)
+                {
+                    return;
+                }
+                string severity = m.GetSeverity() switch
+                {
+                    FailureSeverity.Warning => "warning",
+                    FailureSeverity.Error => "error",
+                    FailureSeverity.DocumentCorruption => "document_corruption",
+                    _ => "none",
+                };
+                long[] ids = m.GetFailingElementIds().Take(FailureNote.MaxElementIds).Select(id => id.Value).ToArray();
+                string? definition = m.GetFailureDefinitionId()?.Guid.ToString();
+                _failures.Add(new FailureNote(severity, Rift.Core.Json.Sanitizer.Sanitize(m.GetDescriptionText() ?? string.Empty, 500), definition, ids));
+            }
+        }
+        catch (Autodesk.Revit.Exceptions.ApplicationException ex)
+        {
+            // Reading the messages must never stop the guard from rolling back.
+            _log.Write("failures: cannot read a failure message: " + ex.Message);
         }
     }
 
