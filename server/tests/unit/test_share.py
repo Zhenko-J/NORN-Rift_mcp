@@ -189,7 +189,13 @@ def test_field_report_groups_every_source(tmp_path: Path) -> None:
     out = tmp_path / "report" / "field.md"
     written = field.write(report, out)
     assert written == [str(out), str(out.with_suffix(".json"))]
-    assert "walls-overlap" in out.read_text(encoding="utf-8")
+    text = out.read_text(encoding="utf-8")
+    assert "walls-overlap" in text
+    # Every table has as many separator cells as header cells.
+    rows = text.splitlines()
+    for i, row in enumerate(rows[:-1]):
+        if row.startswith("| ") and rows[i + 1].startswith("|---"):
+            assert row.count(" | ") + 1 == rows[i + 1].count("|---")
 
 
 def test_cli_share_and_field_report(

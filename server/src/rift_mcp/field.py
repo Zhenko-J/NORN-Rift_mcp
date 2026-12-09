@@ -248,7 +248,7 @@ def markdown(report: dict[str, Any]) -> str:
         detail = key == "revit_failures"
         head = "| Count | Key | " + ("Severity | Text | " if detail else "")
         lines.append(head + "Sources | Last seen | Examples |")
-        lines.append("|---" * (6 if detail else 4) + "|")
+        lines.append("|---" * (7 if detail else 5) + "|")
         for g in groups:
             row = f"| {g['count']} | {_cell(g['key'])} | "
             if detail:
