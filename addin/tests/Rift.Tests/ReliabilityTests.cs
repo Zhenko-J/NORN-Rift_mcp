@@ -56,7 +56,9 @@ public sealed class ReliabilityTests : IDisposable
     private const string Catastrophic = "^(a+)+$";
     private const string Victim = "'a' * 40 + '!'";
 
-    private RunResult RunPython(string code, double seconds, ScriptTrust trust = ScriptTrust.Agent)
+    private RunResult RunPython(string code, double seconds, ScriptTrust trust = ScriptTrust.Agent) => RunPython(code, seconds, trust, CancellationToken.None);
+
+    private RunResult RunPython(string code, double seconds, ScriptTrust trust, CancellationToken cancellation)
     {
         CompileResult c = _engine.Compile(code, "<test>", trust);
         Assert.True(c.Ok, c.Message);
@@ -64,7 +66,7 @@ public sealed class ReliabilityTests : IDisposable
         {
             Extras = new Dictionary<string, object?> { ["System"] = new ScriptNamespace("System") },
         };
-        return _engine.Run(c.Script!, context, TimeSpan.FromSeconds(seconds), CancellationToken.None);
+        return _engine.Run(c.Script!, context, TimeSpan.FromSeconds(seconds), cancellation);
     }
 
     [Fact]
@@ -224,6 +226,44 @@ public sealed class ReliabilityTests : IDisposable
         RunResult ok = RunPython("import time\nt = time.monotonic()\ntime.sleep(0.2)\nresult = time.monotonic() - t\n", 10);
         Assert.Null(ok.Error);
         Assert.True(ok.Value!.GetValue<double>() >= 0.19);
+    }
+
+    // ── Loki (ADR-053): time.sleep is sliced in an unrestricted script too ────────────────────────
+
+    [Theory]
+    [InlineData("import time\ntime.sleep(8)\nresult = 1\n")]
+    [InlineData("from time import sleep\nsleep(8)\nresult = 1\n")]
+    [InlineData("import time as t\nt.sleep(8)\nresult = 1\n")]
+    public void Time_sleep_in_Loki_is_cut_by_the_run_timeout(string code)
+    {
+        // T6 recette T-4: in Loki the real time.sleep(600) held Revit's API thread past timeout_s 3.
+        var sw = Stopwatch.StartNew();
+        RunResult r = RunPython(code, 1, ScriptTrust.Unrestricted);
+        Assert.True(r.TimedOut, r.Error?.Message);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(6), sw.Elapsed.ToString());
+    }
+
+    [Fact]
+    public void Time_sleep_in_Loki_is_cut_by_cancel_job()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        var sw = Stopwatch.StartNew();
+        RunResult r = RunPython("import time\ntime.sleep(8)\nresult = 1\n", 120, ScriptTrust.Unrestricted, cts.Token);
+        Assert.True(r.TimedOut, r.Error?.Message);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(6), sw.Elapsed.ToString());
+    }
+
+    [Fact]
+    public void Time_in_Loki_keeps_its_other_functions_and_a_short_sleep_still_sleeps()
+    {
+        RunResult r = RunPython("""
+            import time
+            t = time.monotonic()
+            time.sleep(0.2)
+            result = [time.monotonic() - t >= 0.19, time.time() > 0, time.strftime('%Y') >= '2025', callable(time.perf_counter)]
+            """, 10, ScriptTrust.Unrestricted);
+        Assert.Null(r.Error);
+        Assert.Equal("[true,true,true,true]", r.Value!.ToJsonString());
     }
 
     // ── C# scripts ──────────────────────────────────────────────────────────────────────────
