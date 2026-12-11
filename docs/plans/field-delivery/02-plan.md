@@ -217,7 +217,7 @@ reprises de leurs `scripts/deploy-revit-addin.ps1` : projet, tests, binaires, `r
 
 ### Task 10: Skills Claude prêts pour un poste installé
 
-**Files:** Modify vault `30_Skills/BIM/norn-texture/SKILL.md` et `README.md`, `30_Skills/BIM/norn-trace/SKILL.md`.
+**Files:** Modify vault `norn-texture/SKILL.md` et `README.md`, `norn-trace/SKILL.md`.
 
 - [ ] **Step 1:** `norn-texture` : ajouter « Sur un poste installé par NORN-Setup, lancer les scripts avec
   `%LOCALAPPDATA%\NORN\rift-server\python\python.exe` (pillow, numpy, openpyxl présents) ; sans accès à la
@@ -238,7 +238,7 @@ reprises de leurs `scripts/deploy-revit-addin.ps1` : projet, tests, binaires, `r
   `%DOCUMENTS%\NORN\RIFT-Terrain` (jeton `%DOCUMENTS%` résolu par l'exe, Task 12).
 
 - [ ] **Step 1:** paramètres `-SkipTrace`, `-SkipEdda`, `-SkipTexture`, `-TraceDir`, `-EddaDir`, `-TextureDir`,
-  `-CoreDir`, `-SkillsDir` (défaut : `30_Skills\BIM` du vault, lu par variable `AI_BRAIN` ou paramètre), `-SkipSkills`.
+  `-CoreDir`, `-SkillsDir` (défaut : dossier des skills BIM du vault privé, lu par une variable d'environnement ou paramètre), `-SkipSkills`.
 - [ ] **Step 2:** pour Trace, Edda, Texture : appeler `Deploy-NornBundle.ps1 -Package -OutDir $stagingDir`, ajouter zip
   et meta aux ressources et au résumé.
 - [ ] **Step 3:** après l'installation des dépendances du serveur : `uv pip install --python $pyExe pillow numpy openpyxl`
@@ -283,7 +283,7 @@ reprises de leurs `scripts/deploy-revit-addin.ps1` : projet, tests, binaires, `r
 ### Task 13: Guide de poste et texte pour Claude Desktop (anglais)
 
 **Files:** Create `NORN_Forge/07_Outputs/deliverables/NORN-Setup-Guide.md` (+ PDF généré avec le skill pdf, design
-Z_D01), `NORN_Forge/07_Outputs/deliverables/RIFT-for-Claude-Desktop.md` (= `agents/connect.md` + une ligne « paste
+sobre), `NORN_Forge/07_Outputs/deliverables/RIFT-for-Claude-Desktop.md` (= `agents/connect.md` + une ligne « paste
 this into the instructions of a Claude project »).
 
 - [ ] **Step 1:** guide : sections Requirements, Install, First start, Troubleshooting, contenu de la spec § Guide de

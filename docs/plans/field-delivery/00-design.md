@@ -178,5 +178,5 @@ Livré à côté de l'exe, `NORN-Setup-Guide.md` (et en PDF) :
 
 ## Laissé au constructeur
 - Découpage exact des relectures.
-- Forme des nouvelles lignes de la carte de l'installeur (`Ui.cs`, carte Z_D01).
+- Forme des nouvelles lignes de la carte de l'installeur (`Ui.cs`).
 - Format de paquet par plugin, dans la convention existante de `Program.cs`.
