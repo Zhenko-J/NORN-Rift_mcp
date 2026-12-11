@@ -151,16 +151,22 @@ def test_connect_guide_codes_are_documented_in_readme():
 ### Task 6: Recette dans Revit — bloquée jusqu'à l'accord du mainteneur
 
 **Files:** Modify `docs/plans/m8-everything/recette/{core,reliability,see,know,modelling,editing_annotation_views,settings_schedules_worksharing_documents}.md`,
-`docs/plans/m8-everything/00-status.md`, `docs/plans/field-delivery/01-audit.md`.
+`docs/plans/m8-everything/00-status.md`, `docs/plans/field-delivery/01-audit.md`, `docs/plans/family-authoring/05-recette.md`.
+
+**Liste à jouer : `docs/plans/field-delivery/03-recette-livraison.md`** (revue finale I4) : fichiers M8 ci-dessus,
+recette des familles (les deux sections ajoutées après ADR-050 et R12/R18/R20), politique de script Heimdall,
+`audit_template(_write)`, et chaque doute « à vérifier en recette » de `01-audit.md`, R6 d'abord. Elle fait foi pour
+le Step 3.
 
 - [ ] **Step 0:** attendre que le mainteneur écrive qu'il libère Revit et désigne un projet. Lui demander d'en faire
   une copie nommée avec `SANDBOX` et de l'ouvrir (ou la faire par `save_document_as` sur son accord).
 - [ ] **Step 1:** `get_context` : document actif = la copie SANDBOX, sinon arrêt. Mode : demandé au mainteneur.
 - [ ] **Step 2:** `uv run --directory server rift-mcp selftest --tools` → noter chaque échec en constat `T-n`.
-- [ ] **Step 3:** jouer les points des fichiers de recette listés (pour `settings_schedules_worksharing_documents.md` :
-  nomenclatures et `save_document_as` seulement), un aller-retour `create_family` → `edit_family`, et
-  `audit_template` / `audit_template_write` vers un dossier temporaire. Cocher chaque point : réussi / échec (`T-n`) /
-  limite connue (écrite).
+- [ ] **Step 3:** jouer `03-recette-livraison.md` dans l'ordre : les points des fichiers de recette listés (pour
+  `settings_schedules_worksharing_documents.md` : nomenclatures et `save_document_as` seulement), un aller-retour
+  `create_family` → `edit_family` et tout `family-authoring/05-recette.md` (sections ADR-050 et R12/R18/R20), la
+  politique de script, `audit_template` / `audit_template_write` vers un dossier temporaire, puis les doutes de l'audit
+  (R6 d'abord). Cocher chaque point : réussi / échec (`T-n`) / limite connue (écrite).
 - [ ] **Step 4:** les `T-n` bloquants ou « à corriger » passent par la boucle de Task 4, puis on rejoue le point.
 - [ ] **Step 5:** `00-status.md` de M8 : tranche 11, ce qui est joué ; commit « Recette M8: field delivery scope ».
 

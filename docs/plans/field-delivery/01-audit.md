@@ -53,7 +53,8 @@ Les doutes (relectures 1, 3, 4, 5) passent à l'état « à vérifier en recette
 
 ## Recette
 
-Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier.
+Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier. Les doutes « à vérifier en recette »
+ci-dessous sont listés, avec ce qu'il faut faire et attendre, dans `03-recette-livraison.md` §5 (R6 d'abord).
 
 ## Constats
 
