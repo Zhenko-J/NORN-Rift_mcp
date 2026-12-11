@@ -65,6 +65,7 @@ async def export_elements_csv(
     include_type: bool = True,
     format: str = "csv",
     overwrite: bool = False,
+    raw: bool = False,
     expected_document: str | None = None,
     timeout_s: int = 300,
 ) -> dict[str, Any]:
@@ -138,7 +139,7 @@ async def export_elements_csv(
     ordered = [rows[i] for i in ids]
     path.parent.mkdir(parents=True, exist_ok=True)
     if format == "csv":
-        text = to_csv(header, [[r.get(c) for c in header] for r in ordered])
+        text = to_csv(header, [[r.get(c) for c in header] for r in ordered], raw=raw)
         path.write_text(text, encoding="utf-8-sig", newline="")
     else:
         data = [{c: r.get(c) for c in header} for r in ordered]

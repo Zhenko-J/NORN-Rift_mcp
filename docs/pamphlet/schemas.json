@@ -7446,6 +7446,12 @@
             "title": "Overwrite",
             "type": "boolean"
           },
+          "raw": {
+            "default": false,
+            "description": "keep cells starting with = + - @ as they are (default: ' prefix)",
+            "title": "Raw",
+            "type": "boolean"
+          },
           "expected_document": {
             "anyOf": [
               {
@@ -16019,6 +16025,11 @@
           "overwrite": {
             "default": false,
             "title": "Overwrite",
+            "type": "boolean"
+          },
+          "raw": {
+            "default": false,
+            "title": "Raw",
             "type": "boolean"
           },
           "expected_document": {
