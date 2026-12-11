@@ -73,6 +73,44 @@ public sealed class UiGuardTests
     }
 
     [Fact]
+    public void Cancelling_cancels_even_when_the_bookkeeping_fails()
+    {
+        bool cancelled = false;
+        UiGuard.Cancelling("t", () => throw new InvalidOperationException("list"), () => cancelled = true);
+        Assert.True(cancelled);
+    }
+
+    [Fact]
+    public void Cancelling_cancels_before_out_of_memory_leaves()
+    {
+        bool cancelled = false;
+        Assert.Throws<OutOfMemoryException>(() =>
+            UiGuard.Cancelling("t", () => throw new OutOfMemoryException(), () => cancelled = true));
+        Assert.True(cancelled);
+    }
+
+    [Fact]
+    public void Cancelling_never_throws_when_the_cancel_itself_fails()
+    {
+        UiGuard.Cancelling("t", () => { }, () => throw new InvalidOperationException("cancel"));
+    }
+
+    [Fact]
+    public void FailSafe_blocks_when_the_handler_raises()
+    {
+        bool blocked = false;
+        UiGuard.FailSafe("t", () => throw new NullReferenceException(), () => blocked = true);
+        Assert.True(blocked);
+        blocked = false;
+        UiGuard.FailSafe("t", () => { }, () => blocked = true);
+        Assert.False(blocked);
+        UiGuard.FailSafe("t", () => throw new NullReferenceException(), () => throw new InvalidOperationException());
+        Assert.Throws<OutOfMemoryException>(() =>
+            UiGuard.FailSafe("t", () => throw new OutOfMemoryException(), () => blocked = true));
+        Assert.True(blocked);
+    }
+
+    [Fact]
     public void Run_swallows_and_reports_failure_but_never_out_of_memory()
     {
         Assert.True(UiGuard.Run("test", () => { }));

@@ -499,21 +499,30 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
 #endif
     }
 
+    /// <summary>Fail-safe: whatever the bookkeeping does, the operation is cancelled when Revit lets it be.</summary>
     private void Block(RevitAPIPreEventArgs e, string what)
     {
-        if (!_blocked.Contains(what))
+        Rift.Ui.UiGuard.Cancelling("write guard " + what, () =>
         {
-            _blocked.Add(what);
-        }
-        if (e.Cancellable)
+            if (!_blocked.Contains(what))
+            {
+                _blocked.Add(what);
+            }
+        }, () =>
         {
-            e.Cancel();
-        }
+            if (e.Cancellable)
+            {
+                e.Cancel();
+            }
+        });
     }
 
     private void OnSaving(object? sender, DocumentSavingEventArgs e) => Block(e, "save");
 
-    private void OnSavingAs(object? sender, DocumentSavingAsEventArgs e)
+    private void OnSavingAs(object? sender, DocumentSavingAsEventArgs e) =>
+        Rift.Ui.UiGuard.FailSafe("write guard save_as", () => SavingAs(e), () => Block(e, "save_as"));
+
+    private void SavingAs(DocumentSavingAsEventArgs e)
     {
         Document? doc = SafeDocument(e);
         SaveAsDecision decision = doc is null ? SaveAsDecision.NotOwned : _owned.DecideSaveAs(doc, e.PathName);
@@ -530,7 +539,10 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         Block(e, "save_as");
     }
 
-    private void OnClosing(object? sender, DocumentClosingEventArgs e)
+    private void OnClosing(object? sender, DocumentClosingEventArgs e) =>
+        Rift.Ui.UiGuard.FailSafe("write guard close", () => Closing(e), () => Block(e, "close"));
+
+    private void Closing(DocumentClosingEventArgs e)
     {
         Document? doc = SafeDocument(e);
         if (doc is not null && _owned.MayClose(doc))
@@ -569,9 +581,15 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         {
             Block(e, "export");
         }
-        else if (!_notes.Contains("export_allowed"))
+        else
         {
-            _notes.Add("export_allowed");
+            Rift.Ui.UiGuard.Run("write guard export note", () =>
+            {
+                if (!_notes.Contains("export_allowed"))
+                {
+                    _notes.Add("export_allowed");
+                }
+            });
         }
     }
 
@@ -591,7 +609,27 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         _owned.Note(doc, doc.Title, how);
     }
 
-    private void OnFailuresProcessing(object? sender, FailuresProcessingEventArgs e)
+    private void OnFailuresProcessing(object? sender, FailuresProcessingEventArgs e) =>
+        Rift.Ui.UiGuard.FailSafe("write guard failures", () => FailuresProcessing(e), () =>
+        {
+            // Fail-safe: if the commit cannot be inspected, it is rolled back and the run condemned.
+            bool committing = true;
+            try
+            {
+                committing = e.GetFailuresAccessor().IsTransactionBeingCommitted();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+            }
+            if (committing)
+            {
+                e.SetProcessingResult(FailureProcessingResult.ProceedWithRollBack);
+                FailureRolledBack = true;
+                _notes.Add("failure_rolled_back");
+            }
+        });
+
+    private void FailuresProcessing(FailuresProcessingEventArgs e)
     {
         // ADR-010: warnings are dropped; errors roll the transaction back silently and condemn the whole run.
         FailuresAccessor fa = e.GetFailuresAccessor();
