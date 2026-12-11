@@ -498,7 +498,8 @@ def curve_loop(points):
 
 
 def levels_by_elevation():
-    return sorted(collect(Level), key=lambda l: l.Elevation)
+    # ProjectElevation: the internal Z of the points [x, y, z]; Level.Elevation depends on the level type's Elevation Base
+    return sorted(collect(Level), key=lambda l: l.ProjectElevation)
 
 
 def level(ref=None, z_mm=None):
@@ -510,7 +511,7 @@ def level(ref=None, z_mm=None):
         raise ValueError("the document has no level")
     if z_mm is None:
         raise ValueError("level is required")
-    below = [l for l in ordered if l.Elevation * MM <= float(z_mm) + 0.5]
+    below = [l for l in ordered if l.ProjectElevation * MM <= float(z_mm) + 0.5]
     return below[-1] if below else ordered[0]
 
 

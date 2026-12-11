@@ -15,7 +15,7 @@ if kind not in ("same", "detail", "drafting"):
 def corner(v):
     v = list(v or [])
     if parent.ViewType in PLAN_TYPES:
-        z = parent.GenLevel.Elevation * MM if parent.GenLevel is not None else 0.0
+        z = parent.GenLevel.ProjectElevation * MM if parent.GenLevel is not None else 0.0
         return pt(v, z)
     # to check in Revit: CreateCallout in a section or elevation takes model points lying in the parent's plane
     if len(v) != 3:
