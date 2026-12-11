@@ -585,6 +585,8 @@ Status: accepted 2026-12-11 (field-delivery audit R25, R69, R70). Amends ADR-047
 
 **Consequences.** The shared folder holds failure summaries, not project content, apart from names inside error messages. A run whose detail is needed is fetched by hand with `export_logs`. A change of the fields the report reads must change `RESPONSE_KEYS` in `share.py` too.
 
+**Revision 2026-12-11 (final review I2).** §4 completed: a visible share must be stoppable. `rift-mcp share --off` writes `disabled: true` in `share.json`, which wins over `RIFT_SHARE_DIR` until `rift-mcp share --dir` names a folder again; the user does not have to delete an environment variable.
+
 ## ADR-050 — A family file is written only when the run is kept
 
 Status: accepted 2026-12-11 (field-delivery audit R2, R3, R19, R48, R54). Revises ADR-041 §1 and §2; ADR-041 is otherwise unchanged.
