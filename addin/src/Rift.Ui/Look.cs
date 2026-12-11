@@ -126,7 +126,7 @@ public static class Look
                 }
                 else if (!root.Dispatcher.HasShutdownStarted)
                 {
-                    root.Dispatcher.BeginInvoke(new Action(() => ApplyGlass(root, value)));
+                    root.Dispatcher.BeginInvoke(new Action(() => UiGuard.Run("glass", () => ApplyGlass(root, value))));
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or XamlParseException)
@@ -173,14 +173,14 @@ public static class Look
                 }
                 else
                 {
-                    root.Dispatcher.BeginInvoke(new Action(() => Swap(root, theme)));
+                    root.Dispatcher.BeginInvoke(new Action(() => UiGuard.Run("theme swap", () => Swap(root, theme))));
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or XamlParseException)
             {
             }
         }
-        Changed?.Invoke(theme);
+        UiGuard.Run("theme changed handler", () => Changed?.Invoke(theme));
     }
 
     /// <summary>Replaces the theme dictionary of one root (the second merged dictionary, after the tokens).</summary>

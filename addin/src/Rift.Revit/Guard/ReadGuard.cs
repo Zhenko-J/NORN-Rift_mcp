@@ -246,9 +246,9 @@ internal sealed class ReadGuard : IRunGuard
         }
     }
 
-    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) => NoteOpened(e.Document);
+    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) => Rift.Ui.UiGuard.Run("read guard opened", () => NoteOpened(e.Document));
 
-    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) => NoteOpened(e.Document);
+    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) => Rift.Ui.UiGuard.Run("read guard created", () => NoteOpened(e.Document));
 
     private void NoteOpened(Document? doc)
     {

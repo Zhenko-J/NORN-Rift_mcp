@@ -112,14 +112,17 @@ public abstract class RiftWindow : Window
         _timer = new DispatcherTimer(refresh, DispatcherPriority.Background,
             (sender, _) =>
             {
-                if (!tick.Run(() => Refresh(false)) && sender is DispatcherTimer t)
+                tick.Run(() => Refresh(false));
+                // Backoff while it fails (up to 30 s), the normal pace again on the first success; never stopped.
+                if (sender is DispatcherTimer t)
                 {
-                    UiGuard.StopIfFailed(t, false, GetType().Name);
+                    t.Interval = tick.Interval(refresh);
                 }
             }, Dispatcher);
         Loaded += (_, _) =>
         {
             tick.Run(() => Refresh(true));
+            _timer.Interval = tick.Interval(refresh);
             _timer.Start();
         };
         Closed += (_, _) => _timer.Stop();

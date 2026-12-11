@@ -1,4 +1,5 @@
 // Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
+#pragma warning disable CA2201 // the tests throw OutOfMemoryException on purpose: the guards must let it through
 using System;
 using System.IO;
 
@@ -42,25 +43,42 @@ public sealed class UiGuardTests
         Assert.True(UiGuard.IsIconFailure(caught!), caught!.GetType().FullName);
     }
 
+    private static readonly TimeSpan Normal = TimeSpan.FromSeconds(1);
+
     [Fact]
-    public void Tick_swallows_a_failure_and_stops_after_the_limit()
+    public void Tick_swallows_failures_and_backs_off_up_to_the_cap()
     {
         var tick = new UiGuard.Tick("test");
-        for (int i = 1; i < UiGuard.MaxConsecutiveFailures; i++)
-        {
-            Assert.True(tick.Run(() => throw new InvalidCastException("boom")));
-        }
+        Assert.Equal(Normal, tick.Interval(Normal));
         Assert.False(tick.Run(() => throw new InvalidCastException("boom")));
+        Assert.Equal(TimeSpan.FromSeconds(2), tick.Interval(Normal));
+        Assert.False(tick.Run(() => throw new InvalidCastException("boom")));
+        Assert.Equal(TimeSpan.FromSeconds(4), tick.Interval(Normal));
+        for (int i = 0; i < 20; i++)
+        {
+            tick.Run(() => throw new InvalidCastException("boom"));
+        }
+        Assert.Equal(UiGuard.MaxBackoff, tick.Interval(Normal));
     }
 
     [Fact]
-    public void Tick_resets_the_count_on_success()
+    public void Tick_returns_to_the_normal_pace_on_the_first_success()
     {
         var tick = new UiGuard.Tick("test");
         tick.Run(() => throw new InvalidCastException());
         tick.Run(() => throw new InvalidCastException());
         Assert.True(tick.Run(() => { }));
         Assert.Equal(0, tick.Failures);
-        Assert.True(tick.Run(() => throw new InvalidCastException()));
+        Assert.Equal(Normal, tick.Interval(Normal));
+    }
+
+    [Fact]
+    public void Run_swallows_and_reports_failure_but_never_out_of_memory()
+    {
+        Assert.True(UiGuard.Run("test", () => { }));
+        Assert.False(UiGuard.Run("test", () => throw new InvalidCastException()));
+        Assert.Throws<OutOfMemoryException>(() => UiGuard.Run("test", () => throw new OutOfMemoryException()));
+        var tick = new UiGuard.Tick("test");
+        Assert.Throws<OutOfMemoryException>(() => tick.Run(() => throw new OutOfMemoryException()));
     }
 }

@@ -1,19 +1,19 @@
 // Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 using System;
 using System.IO;
-using System.Windows.Threading;
 using Rift.Core.Logging;
 
 namespace Rift.Ui;
 
 /// <summary>
-/// Guards for callbacks that Revit's dispatcher calls (window timers, icon decoding): an exception escaping one of them
-/// is an unhandled dispatcher exception, which can take Revit down. Never throws.
+/// Guards for callbacks that Revit's dispatcher or events call (window timers, deferred lambdas, icon decoding, document
+/// events): an exception escaping one of them is an unhandled exception in Revit, which can take it down. Never throws,
+/// except <see cref="OutOfMemoryException"/>, which is never swallowed.
 /// </summary>
 public static class UiGuard
 {
-    /// <summary>Consecutive failures after which a guarded timer is stopped.</summary>
-    public const int MaxConsecutiveFailures = 3;
+    /// <summary>Longest wait between two ticks of a timer that keeps failing.</summary>
+    public static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
 
     private static FileLog s_log = FileLog.Null;
 
@@ -21,14 +21,32 @@ public static class UiGuard
     public static void UseLog(FileLog log) => s_log = log ?? FileLog.Null;
 
     /// <summary>Writes a line to the add-in log; never throws.</summary>
-    internal static void Log(string line)
+    public static void Log(string line)
     {
         try
         {
             s_log.Write(line);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+        }
+    }
+
+    /// <summary>
+    /// Runs a callback Revit will call, logging (under <paramref name="name"/>) what it raises instead of letting it out;
+    /// false when it failed.
+    /// </summary>
+    public static bool Run(string name, Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Log("ui: " + name + " failed: " + ex.GetType().Name + ": " + ex.Message);
+            return false;
         }
     }
 
@@ -40,7 +58,7 @@ public static class UiGuard
         ex is InvalidOperationException or NotSupportedException or IOException or ArgumentException
             or FormatException or BadImageFormatException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException;
 
-    /// <summary>Same as <see cref="IsIconFailure"/>, with the log line.</summary>
+    /// <summary>Same as <see cref="IsIconFailure(Exception)"/>, with the log line.</summary>
     internal static bool IsIconFailure(Exception ex, string what)
     {
         bool known = IsIconFailure(ex);
@@ -52,8 +70,8 @@ public static class UiGuard
     }
 
     /// <summary>
-    /// Runs <paramref name="action"/>, logs any exception, and counts consecutive failures; returns false once
-    /// <see cref="MaxConsecutiveFailures"/> is reached (the caller stops its timer).
+    /// Runs a timer's callback under the guard. Failures are logged and counted; <see cref="Interval"/> then doubles the
+    /// wait up to <see cref="MaxBackoff"/> and returns to normal on the first success. The timer is never stopped.
     /// </summary>
     internal sealed class Tick
     {
@@ -64,6 +82,7 @@ public static class UiGuard
 
         public int Failures => _failures;
 
+        /// <summary>True when the callback ran without raising.</summary>
         public bool Run(Action action)
         {
             try
@@ -72,22 +91,23 @@ public static class UiGuard
                 _failures = 0;
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                _failures++;
-                Log("ui: " + _name + " refresh failed (" + _failures + "/" + MaxConsecutiveFailures + "): "
-                    + ex.GetType().Name + ": " + ex.Message);
-                return _failures < MaxConsecutiveFailures;
+                _failures = Math.Min(_failures + 1, 30);
+                Log("ui: " + _name + " refresh failed (" + _failures + " in a row): " + ex.GetType().Name + ": " + ex.Message);
+                return false;
             }
         }
-    }
 
-    internal static void StopIfFailed(DispatcherTimer timer, bool keepGoing, string name)
-    {
-        if (!keepGoing)
+        /// <summary>The wait before the next tick: <paramref name="normal"/>, doubled per failure in a row, at most 30 s.</summary>
+        public TimeSpan Interval(TimeSpan normal)
         {
-            timer.Stop();
-            Log("ui: " + name + " timer stopped after " + MaxConsecutiveFailures + " consecutive failures");
+            if (_failures == 0)
+            {
+                return normal;
+            }
+            double cap = Math.Max(MaxBackoff.TotalMilliseconds, normal.TotalMilliseconds);
+            return TimeSpan.FromMilliseconds(Math.Min(normal.TotalMilliseconds * Math.Pow(2, _failures), cap));
         }
     }
 }

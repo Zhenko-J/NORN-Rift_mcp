@@ -69,4 +69,4 @@ Sur une copie SANDBOX, mode Heimdall :
 1. Laisser la fenêtre Status et la fenêtre d'activité ouvertes une heure pendant le travail normal : Revit ne signale aucune exception, la fenêtre se met à jour ; le journal de l'add-in ne contient aucune ligne `ui: ... refresh failed`, ou au plus une isolée.
 2. Basculer pause / reprise puis Heimdall / Loki une vingtaine de fois de suite (ruban et chat) : les trois LED et l'image du bouton de mode suivent à chaque fois, aucune ligne `ribbon: toggle LEDs failed`.
 3. Passer Revit du thème clair au thème sombre et inversement, fenêtres ouvertes : LED, icônes du ruban et fenêtres suivent, sans ligne `ui:` ou `ribbon:` d'échec.
-4. Si une ligne `ui: ... timer stopped after 3 consecutive failures` apparaît, la fenêtre ne se rafraîchit plus mais Revit reste debout : la rouvrir relance la minuterie ; relever la cause dans la ligne précédente.
+4. Si des lignes `ui: ... refresh failed (n in a row)` apparaissent, la fenêtre se rafraîchit plus lentement (jusqu'à 30 s) mais Revit reste debout, et le rythme normal revient dès que la cause disparaît ; relever la cause dans la ligne.
