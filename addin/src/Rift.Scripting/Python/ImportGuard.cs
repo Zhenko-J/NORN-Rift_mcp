@@ -38,7 +38,9 @@ public sealed record AgentRestrictions(Func<string, string?> Refusal, IReadOnlyL
 /// wherever an assistant's script reaches it; an assistant's <c>time.sleep</c> sleeps in short slices so that the
 /// cooperative timeout still stops it. ADR-052: in Loki too, <c>import re</c> gives the timed module and the
 /// <c>System.Text.RegularExpressions.Regex</c> the script imports or reads from <c>System</c> is <see cref="TimedRegex"/>
-/// (the rest of Loki's modules and namespaces are the real ones).
+/// (the rest of Loki's modules and namespaces are the real ones). ADR-053: in Loki (and in shipped scripts) too,
+/// <c>import time</c> gives the real module's names with a sliced <c>sleep</c>, so that the run's timeout and
+/// <c>cancel_job</c> stop a waiting script.
 /// </para>
 /// </summary>
 public static class ImportGuard
@@ -273,6 +275,24 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
         facade = loki(real_import('System'), ('System',))
     copies = {}
     timed = [None]
+    sliced = {}
+
+    def _sliced_time(module):
+        # ADR-053: outside Heimdall too (Loki, shipped scripts), `time` is the real module except that sleep is sliced,
+        # so that the run's timeout and cancel_job still stop a script waiting in time.sleep.
+        key = id(module)
+        if key not in sliced:
+            copy = _types.ModuleType('time')
+            for attr in dir(module):
+                if attr.startswith('_') and attr not in ('__name__', '__doc__', '__all__'):
+                    continue
+                try:
+                    real_setattr(copy, attr, real_getattr(module, attr))
+                except AttributeError:
+                    pass
+            real_setattr(copy, 'sleep', cooperative_sleep(real_getattr(module, 'sleep'), real_getattr(module, 'monotonic')))
+            sliced[key] = copy
+        return sliced[key]
 
     def _timed():
         if timed[0] is None:
@@ -344,6 +364,8 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
             return loki(module, path if fromlist else ('System',))
         if agent and name.split('.')[0] != 'Autodesk':
             return _copy(module)
+        if name == 'time':
+            return _sliced_time(module)
         return module
 
     def _source(source):
