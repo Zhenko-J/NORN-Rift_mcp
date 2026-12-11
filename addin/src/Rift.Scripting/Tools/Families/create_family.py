@@ -56,8 +56,7 @@ with F.family_tx(fdoc, "create_family: build"):
 out["types"] = F.types(fdoc)
 out["parameters"] = F.parameters(fdoc)
 if do_flex:
-    with F.family_tx(fdoc, "create_family: flex"):
-        out["flex"] = F.flex(fdoc)
+    out["flex"] = F.flex(fdoc)   # its own transactions, always rolled back (R18)
     failed = dict((k, v) for k, v in out["flex"].items() if v != "ok")
     if failed:
         raise ValueError("the family does not flex: %s" % "; ".join("%s: %s" % (k, ", ".join(v)) for k, v in failed.items()))

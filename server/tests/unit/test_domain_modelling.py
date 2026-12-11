@@ -78,7 +78,12 @@ def test_edit_scopes_are_cancelled_in_a_finally() -> None:
     for name, scope in scopes:
         text = (SCRIPTS / f"{name}.py").read_text(encoding="utf-8")
         body = text[text.index(f"= {scope}(") :]
-        assert body.index("try:") < body.index("with tx(") < body.index(".Commit(pre)")
+        # R12: the scope commits through commit_scope, which raises unless Revit answers Committed.
+        assert (
+            body.index("try:")
+            < body.index("with tx(")
+            < body.index(f'commit_scope(scope, pre, "{name}")')
+        )
         assert "finally:" in body and "scope.Cancel()" in body.split("finally:", 1)[1]
 
 

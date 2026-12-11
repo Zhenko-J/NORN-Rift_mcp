@@ -55,3 +55,9 @@ Rien n'a été joué dans Revit (Revit appartient à l'utilisateur pendant le ch
 1. `create_parts {elements: [mur]}` puis `divide` par un niveau et une ligne esquissée : pièces listées.
 2. `create_assembly {elements: [...], name: "ASM-01"}` : noter si le nom s'applique avant validation ou si l'avertissement renvoie vers `rename_family_type` ; garder.
 3. `create_assembly_views {assembly, views: [3d, elevation_front, part_list], sheet: true}` : vues et feuille créées ; sur un assemblage non gardé, refus lisible.
+
+### 10. Transaction annulée par Revit (audit field-delivery R12, 2026-12-11 ; rien de joué dans Revit)
+1. Un outil `with tx(...)` dont la validation provoque une erreur Revit (ex. `create_wall` dont la courbe chevauche exactement un mur existant de même type, ou une jointure impossible) : la réponse est une erreur « Revit rolled back the transaction 'rift: …' (status RolledBack) … » avec `failure_messages` dans le reçu, `outcome` non gardé, `reason: revit_failure` ; plus aucun reçu qui annonce l'élément.
+2. `create_stairs` avec une volée trop courte pour la hauteur (ou un palier impossible) : erreur « Revit rolled back the transaction 'create_stairs' » qui cite le message Revit relevé par `WarningsRemover.errors` ; plus d'`AttributeError` sur `stairs.GetStairsRuns()`.
+3. `edit_wall_profile set` avec un contour ouvert ou qui se recoupe : même forme d'erreur (« 'edit_wall_profile' ») avec le message de Revit.
+4. Vérifier que `EditScope.Commit(pre)` rend bien `TransactionStatus` (et non `None`) dans les trois années : sinon le test de statut lève à tort ; le noter.

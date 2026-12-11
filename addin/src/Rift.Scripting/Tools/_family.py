@@ -146,19 +146,34 @@ def open_family(project, family_or_path):
     return project.EditFamily(family)
 
 
+def _started(status, name):
+    if status != TransactionStatus.Started:
+        raise ValueError("Revit did not start the transaction '%s' in the family (status %s): nothing was changed" % (name, status))
+
+
+def _committed(status, name):
+    # R12: a RolledBack status is not an exception. Saving or loading the family after it would ship an empty family.
+    if status != TransactionStatus.Committed:
+        raise ValueError("Revit rolled back the transaction '%s' in the family (status %s): an error Revit reported at "
+                         "commit undid its changes (see failure_messages in the answer); the family was not built as "
+                         "asked" % (name, status))
+
+
 class family_tx(object):
-    """with family_tx(fdoc, 'what'): one transaction in the family document, rolled back on error."""
+    """with family_tx(fdoc, 'what'): one transaction in the family document, rolled back on error. Raises ValueError
+    when Revit does not start it or rolls it back at commit (R12)."""
 
     def __init__(self, fdoc, what):
-        self.t = Transaction(fdoc, "rift: " + what)
+        self.name = "rift: " + what
+        self.t = Transaction(fdoc, self.name)
 
     def __enter__(self):
-        self.t.Start()
+        _started(self.t.Start(), self.name)
         return self.t
 
     def __exit__(self, kind, value, tb):
         if kind is None:
-            self.t.Commit()
+            _committed(self.t.Commit(), self.name)
         elif self.t.HasStarted() and not self.t.HasEnded():
             self.t.RollBack()
         return False
@@ -758,17 +773,46 @@ def set_subcategory(fdoc, element, ref):
     p.Set(sub.Id)
 
 
-def visibility(fdoc, element, plan=True, front_back=True, left_right=True, coarse=True, medium=True, fine=True, when_cut=True):
-    """Where a solid or line shows: views and detail levels."""
-    s = FamilyElementVisibilitySettings()
-    s.IsShownInTopBottom = bool(plan)
-    s.IsShownInFrontBack = bool(front_back)
-    s.IsShownInLeftRight = bool(left_right)
+def _view_specific(element):
+    """Symbolic lines (and other view-specific family elements) take FamilyElementVisibilityType.ViewSpecific."""
+    if isinstance(element, SymbolicCurve):
+        return True
+    try:
+        return bool(element.ViewSpecific)
+    except Exception:
+        return False
+
+
+def visibility(fdoc, element, plan=True, front_back=True, left_right=True, coarse=True, medium=True, fine=True, when_cut=True,
+               only_when_cut=False):
+    """Where a family element shows (Revit's Visibility Settings dialog), set with FamilyElementVisibility and the
+    element's SetVisibility (solids, voids' forms, model and symbolic lines, model text, imports).
+    A model element (solid, model line): plan (Plan/RCP), front_back, left_right, the detail levels, and `when_cut`
+    = "When cut in Plan/RCP (if category permits)" (IsShownInPlanRCPCut: shown when the cut plane of a plan passes
+    through the instance; meaningful only for categories cut in the family). A view-specific element (symbolic line):
+    the detail levels, and `only_when_cut` = "Only when instance is cut" (IsShownOnlyWhenCut); plan, front_back,
+    left_right and when_cut do not apply to it. Returns what was set."""
+    if not hasattr(element, "SetVisibility"):
+        raise ValueError("this element has no visibility settings (solids, forms, model and symbolic lines, model text "
+                         "and imports have them)")
+    view_specific = _view_specific(element)
+    kind = FamilyElementVisibilityType.ViewSpecific if view_specific else FamilyElementVisibilityType.Model
+    s = FamilyElementVisibility(kind)
     s.IsShownInCoarse = bool(coarse)
     s.IsShownInMedium = bool(medium)
     s.IsShownInFine = bool(fine)
-    s.IsShownWhenCut = bool(when_cut)
+    out = {"type": "view_specific" if view_specific else "model", "coarse": bool(coarse), "medium": bool(medium), "fine": bool(fine)}
+    if view_specific:
+        s.IsShownOnlyWhenCut = bool(only_when_cut)
+        out["only_when_cut"] = bool(only_when_cut)
+    else:
+        s.IsShownInTopBottom = bool(plan)
+        s.IsShownInFrontBack = bool(front_back)
+        s.IsShownInLeftRight = bool(left_right)
+        s.IsShownInPlanRCPCut = bool(when_cut)
+        out.update({"plan": bool(plan), "front_back": bool(front_back), "left_right": bool(left_right), "when_cut": bool(when_cut)})
     element.SetVisibility(s)
+    return out
 
 
 def family_settings(fdoc, work_plane_based=None, always_vertical=None, shared=None, room_calculation_point=None, cut_with_voids=None):
@@ -958,21 +1002,80 @@ def nest(fdoc, path, type_name=None, at_mm=(0, 0, 0), on="ref_level", shared=Non
     return inst
 
 
+def _first_line(e):
+    s = str(e)
+    return s.splitlines()[0] if s else "an error with no message"
+
+
+def _flex_errors(accessor, errors):
+    """The failures preprocessor of one flex transaction (R18): the errors Revit reports at commit (unsatisfied
+    constraints, a dimension that cannot take a value) are noted, then the transaction is rolled back silently
+    (failures cleared after the rollback, so neither the user nor the write guard has to handle them)."""
+    for f in accessor.GetFailureMessages():
+        if f.GetSeverity() != FailureSeverity.Warning:
+            errors.append(f.GetDescriptionText() or "an error Revit did not describe")
+    if not errors:
+        return FailureProcessingResult.Continue
+    options = accessor.GetFailureHandlingOptions()
+    options.SetClearAfterRollback(True)
+    accessor.SetFailureHandlingOptions(options)
+    return FailureProcessingResult.ProceedWithRollBack
+
+
+def _FlexFailures():
+    """IFailuresPreprocessor built when needed (the Revit API is absent from the engine of the tests)."""
+    class FlexFailures(IFailuresPreprocessor):
+        def __init__(self):
+            self.errors = []
+
+        def PreprocessFailures(self, accessor):
+            return _flex_errors(accessor, self.errors)
+
+    return FlexFailures()
+
+
 def flex(fdoc):
-    """Applies every type in turn and regenerates: {type: 'ok' | [messages]}. A family that fails here is not loaded."""
+    """Applies every type in turn, each in its own transaction committed under a failures preprocessor, inside a
+    transaction group that is always rolled back: the flex keeps nothing. {type: 'ok' | [messages]}: the messages are
+    the errors Revit reports when it commits the type (R18: unsatisfied constraints show at commit, not at
+    Regenerate()). Called outside any open transaction of the family. A family that fails here is not loaded."""
+    if fdoc.IsModifiable:
+        raise ValueError("F.flex opens and rolls back its own transactions: call it outside a transaction of the family "
+                         "(create_family and edit_family flex after the body)")
     fm = fdoc.FamilyManager
     out = {}
-    current = fm.CurrentType
-    for t in list(fm.Types):
-        try:
-            fm.CurrentType = t
-            fdoc.Regenerate()
-            out[t.Name] = "ok"
-        except Exception as e:
-            out[t.Name] = [str(e).splitlines()[0] if str(e) else type(e).__name__]
-    if current is not None:
-        fm.CurrentType = current
-        fdoc.Regenerate()
+    group = TransactionGroup(fdoc, "rift: flex")
+    if group.Start() != TransactionStatus.Started:
+        raise ValueError("Revit did not start the flex of the family")
+    try:
+        for t in list(fm.Types):
+            name = t.Name
+            pre = _FlexFailures()
+            tr = Transaction(fdoc, "rift: flex " + name)
+            options = tr.GetFailureHandlingOptions()
+            options.SetFailuresPreprocessor(pre)
+            tr.SetFailureHandlingOptions(options)
+            if tr.Start() != TransactionStatus.Started:
+                out[name] = ["Revit did not start the transaction to apply this type"]
+                continue
+            try:
+                fm.CurrentType = t
+                fdoc.Regenerate()
+            except Exception as e:
+                if tr.HasStarted() and not tr.HasEnded():
+                    tr.RollBack()
+                out[name] = pre.errors[:10] + [_first_line(e)]
+                continue
+            status = tr.Commit()
+            if pre.errors:
+                out[name] = pre.errors[:10]
+            elif status != TransactionStatus.Committed:
+                out[name] = ["Revit rolled back this type (status %s)" % status]
+            else:
+                out[name] = "ok"
+    finally:
+        if group.HasStarted() and not group.HasEnded():
+            group.RollBack()
     return out
 
 
