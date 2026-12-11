@@ -334,6 +334,22 @@ async def test_removing_curtain_grid_segments_asks_adding_lines_does_not() -> No
     assert m.needs_agreement("tool", {"name": "batch", "inputs": {"items": [item]}}) is True
 
 
+@pytest.mark.parametrize(("operation", "asks"), [("add", False), ("set", False), ("remove", True)])
+async def test_set_mep_insulation_asks_only_when_it_removes(operation: str, asks: bool) -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    dry = _tool("set_mep_insulation", True, element_ids=[5], operation=operation)
+    state.after("tool", dry, DOC, _dry("set_mep_insulation"))
+    keep = {**dry, "dry_run": False}
+    if asks:
+        with pytest.raises(RiftError) as ask:
+            await state.before("tool", keep, DOC)
+        assert ask.value.code == "CONFIRM_IN_CHAT"
+    else:
+        await state.before("tool", keep, DOC)
+    item = {"tool": "set_mep_insulation", "inputs": {"element_ids": [5], "operation": operation}}
+    assert m.needs_agreement("tool", {"name": "batch", "inputs": {"items": [item]}}) is asks
+
+
 async def test_the_question_names_up_to_ten_deleted_ids() -> None:
     state = m.ModeState(mode=m.HEIMDALL)
     samples = [{"id": 100 + i, "category": "(deleted)", "kind": "deleted"} for i in range(12)]

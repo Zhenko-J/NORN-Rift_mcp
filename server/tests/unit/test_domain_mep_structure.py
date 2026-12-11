@@ -34,8 +34,10 @@ READS = {
     "get_analytical_model",
     "get_structural_settings",
 }
-DELETES = {"set_mep_insulation", "convert_mep_placeholders", "set_routing_preference"}
+DELETES = {"convert_mep_placeholders", "set_routing_preference"}
+# ADR-051: set_mep_insulation asks only when it removes (mode.REMOVING_ARGUMENTS).
 OVERWRITES = {
+    "set_mep_insulation",
     "edit_circuit",
     "set_mep_size",
     "edit_mep_system_type",

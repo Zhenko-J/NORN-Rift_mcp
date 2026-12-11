@@ -217,8 +217,8 @@ FRAGMENT = Fragment(
             "mep",
             "Add, change (type, thickness) or remove the insulation of ducts, pipes and their "
             "fittings, or the lining of ducts. Removing deletes the insulation or lining "
-            "elements.",
-            deletes=True,
+            "elements (Heimdall asks first; ADR-051).",
+            overwrites=True,
         ),
         write(
             "create_mep_flex",
@@ -738,7 +738,8 @@ FRAGMENT = Fragment(
             ("column_end", Literal["top", "base"], "top", "attach/detach: column end"),
         ],
     },
-    deletes=frozenset({"set_mep_insulation", "convert_mep_placeholders", "set_routing_preference"}),
+    # ADR-051: set_mep_insulation asks only when it removes (mode.REMOVING_ARGUMENTS).
+    deletes=frozenset({"convert_mep_placeholders", "set_routing_preference"}),
     selftest=(
         SelftestCheck("electrical_settings", _electrical_settings),
         SelftestCheck("structural_settings", _structural_settings),

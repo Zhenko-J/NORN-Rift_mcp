@@ -4578,7 +4578,7 @@
       "origin": [
         "rift"
       ],
-      "description": "Add, change (type, thickness) or remove the insulation of ducts, pipes and their fittings, or the lining of ducts. Removing deletes the insulation or lining elements."
+      "description": "Add, change (type, thickness) or remove the insulation of ducts, pipes and their fittings, or the lining of ducts. Removing deletes the insulation or lining elements (Heimdall asks first; ADR-051)."
     },
     {
       "name": "create_mep_flex",

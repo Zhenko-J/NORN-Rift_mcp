@@ -1,4 +1,4 @@
-# rift-tool: write deletes
+# rift-tool: write
 # Add, change (type, thickness) or remove the insulation of ducts, pipes and their fittings, or the lining of ducts
 # (DuctInsulation, PipeInsulation, DuctLining; M8). Removing deletes the insulation or lining elements, never their host.
 # inputs: element_ids, operation (add | set | remove), kind=insulation | lining, type, thickness_mm, limit_listed

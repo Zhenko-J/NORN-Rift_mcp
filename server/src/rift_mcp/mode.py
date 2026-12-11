@@ -407,6 +407,7 @@ def needs_agreement(op: str, args: dict[str, Any]) -> bool:
 #: ADR-051: typed tools whose argument asks for a removal (tool → argument → values).
 REMOVING_ARGUMENTS: dict[str, tuple[str, frozenset[str]]] = {
     "edit_curtain_grid": ("operation", frozenset({"remove_segments"})),
+    "set_mep_insulation": ("operation", frozenset({"remove"})),
 }
 
 #: ADR-051: tools that run code written by the assistant; their dry-run receipt decides whether
