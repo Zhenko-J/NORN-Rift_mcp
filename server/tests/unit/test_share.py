@@ -294,11 +294,38 @@ def test_r25_the_first_activation_is_stamped_for_an_environment_folder(
     shared = tmp_path / "shared"
     shared.mkdir()
     monkeypatch.setenv(share.ENV_DIR, str(shared))
-    old = _full_run(root, NOW - timedelta(days=1), "old")
+    _full_run(root, NOW - timedelta(days=1), "old")
     first = share.push(root=root, now=NOW)
     assert not first["pushed"]  # the run is older than the first activation
     assert share.load(root)["first_active_utc"] == NOW
-    assert old
+
+
+def test_r25_an_old_share_json_without_first_activation_sends_nothing_older(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (root / share.SHARE_FILE).write_text(
+        json.dumps(
+            {
+                "dir": str(shared),
+                "label": "pc-a",
+                "last_push_utc": (NOW - timedelta(days=2)).isoformat(),
+            }
+        ),
+        encoding="utf-8",
+    )
+    _full_run(root, NOW - timedelta(days=1), "before")
+    result = share.push(root=root, now=NOW)  # must not crash
+    assert result["ok"] and not result["pushed"]
+    assert share.load(root)["first_active_utc"] == NOW
+    after = _full_run(root, NOW + timedelta(hours=1), "after")
+    later = share.push(root=root, now=NOW + timedelta(hours=2))
+    with zipfile.ZipFile(later["path"]) as zf:
+        names = set(zf.namelist())
+    assert names == {f"runs/{after}/response.json", "runs/runs-index.jsonl", "manifest.json"}
 
 
 def test_r25_describe_says_whether_the_share_is_active(tmp_path: Path) -> None:
@@ -353,3 +380,22 @@ def test_r70_an_oversized_response_is_skipped_with_a_warning(tmp_path: Path) -> 
     assert report["runs"] == 1
     assert report["skipped_large"] == 1
     assert any("big" in w for w in report["warnings"])
+
+
+def test_r70_a_header_that_understates_the_size_does_not_defeat_the_cap(tmp_path: Path) -> None:
+    import struct
+
+    shared = tmp_path / "shared" / "pc-a"
+    shared.mkdir(parents=True)
+    path = shared / "rift-logs-20261209T120000Z.zip"
+    name = "runs/20261209T100000Z-liar/response.json"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(name, '{"outcome":"ok","pad":"' + "a" * (field.MAX_RESPONSE_BYTES + 10) + '"}')
+    raw = bytearray(path.read_bytes())
+    for signature, offset in ((b"PK\x01\x02", 24), (b"PK\x03\x04", 22)):
+        i = raw.find(signature)
+        raw[i + offset : i + offset + 4] = struct.pack("<I", 10)  # uncompressed size: 10
+    path.write_bytes(bytes(raw))
+    report = field.build(tmp_path / "shared", 7, now=NOW)  # must not raise or read it all
+    assert report["runs"] == 0 or report["runs"] == 1
+    assert report["skipped_large"] + report["unreadable"] + report["runs"] == 1

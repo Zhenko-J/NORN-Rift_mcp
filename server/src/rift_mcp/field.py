@@ -155,12 +155,14 @@ def build(share: str | Path, days: int = 7, *, now: datetime | None = None) -> d
             if zf is None:
                 zf = open_zips[path] = zipfile.ZipFile(path)
             try:
-                if zf.getinfo(name).file_size > MAX_RESPONSE_BYTES:
+                with zf.open(name) as handle:  # bounded: the header's size is not trusted
+                    data = handle.read(MAX_RESPONSE_BYTES + 1)
+                if len(data) > MAX_RESPONSE_BYTES:
                     skipped_large += 1
                     warnings.append(f"{source}/{folder}: response.json over 8 MB, skipped")
                     continue
-                response = json.loads(zf.read(name).decode("utf-8", errors="replace"))
-            except (KeyError, ValueError, OSError):
+                response = json.loads(data.decode("utf-8", errors="replace"))
+            except (KeyError, ValueError, OSError, zipfile.BadZipFile):
                 unreadable += 1
                 continue
             if not isinstance(response, dict):
