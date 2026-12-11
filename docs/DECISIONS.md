@@ -598,3 +598,17 @@ Status: accepted 2026-12-11 (field-delivery audit R2, R3, R19, R48, R54). Revise
 4. **A family loads under the name asked for.** `rift_family.load(fdoc, project, ..., name=)`: when the document's title is not `name`, it is first saved to a temporary file of the run named `<name>.rfa` (`_ctx.Files.Scratch`, allowed in a dry run, deleted at the end, never in `files`), so the dry run and the run load the same name. After loading, a family that existed under another name, or a reload that returned nothing, is an error: the run keeps nothing.
 
 **Consequences.** A family tool's result says `file: {written: false, staged: true}` from the script; the run's `files` is the truth. A `run_modify` script that called `SaveAs` on an owned document straight to its declared path must call `rift_family.save_as` instead (lint W006 says so). A kept run whose move fails is still kept in the model, with the file reported unwritten. Not played in Revit when written: the save-as to a staging path while the target's group is open, the title of a family document after it, and `Close(false)` before the move are part of the T6 acceptance.
+
+## ADR-051 — Heimdall asks before keeping assistant code whose dry run deletes
+
+Status: accepted 2026-12-11 (field-delivery audit R8). Completes ADR-037 §3; ADR-037 is otherwise unchanged.
+
+**Context.** ADR-037 asks the user before keeping a change that deletes, but the server knew deletions only by tool name (`DELETES`, a `batch` holding one). A `run_modify` script or a baked command whose dry run deleted elements was kept without a question. The dry-run receipt counts every id Revit reports deleted (`GetDeletedElementIds`), Revit's own cascades included: `edit_wall_profile` always deletes the old sketch lines, `change_element_type` may replace curtain wall parts, `set_mep_size` and `connect_mep_elements` replace fittings, a family reload replaces its symbols. Reading the receipt for every tool would make Heimdall ask during ordinary modelling.
+
+**Decision.**
+1. **Assistant code is judged by its receipt.** Keeping `run` in modify mode (`run_modify`), `run_baked_tool` (`baked.run`), or a `batch` holding one of them, asks the user's agreement (the client's form, or `CONFIRM_IN_CHAT` and `confirm_change`) when the dry-run receipt counts `deleted > 0` (a total or a per-category map).
+2. **Typed tools are judged by what they are asked to do.** A typed tool asks when its name is in `DELETES` (as before) or when an argument asks for a removal (`REMOVING_ARGUMENTS` in `mode.py`: `edit_curtain_grid` with `operation: remove_segments`; `set_mep_insulation` is in `DELETES` and asks for every operation). In a `batch` each item is judged the same way. A typed tool's receipt alone never asks.
+3. **The question shows what goes.** It says the change deletes, gives the dry-run counts and up to ten deleted ids from the receipt's samples.
+4. Loki asks nothing; `for_each_document` keeps its one agreement, which pre-approves each file's keep.
+
+**Consequences.** A new typed tool that removes something by argument adds its rule to `REMOVING_ARGUMENTS`; a new tool that runs assistant code joins `ASSISTANT_CODE`. A typed tool that deletes user elements as a side effect without saying so in its arguments is not caught: such a tool belongs in `DELETES`. Not played in Revit when written (recette `reliability.md` §7).

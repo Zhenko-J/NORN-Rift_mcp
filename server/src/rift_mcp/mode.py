@@ -7,8 +7,9 @@ of Heimdall live here, at the one place every request goes through (:meth:`Revit
 
 * **dry run first** — a change is kept (``dry_run: false``) only when the same change (same op, same
   arguments, same document) was dry-run in the last 30 minutes, otherwise ``DRY_RUN_FIRST``;
-* **agreement before deleting** — a tool that deletes, a batch holding one, any change whose dry
-  run deleted elements (``run_modify`` included, audit R8), ``close_document`` and
+* **agreement before deleting** — a tool that deletes (by name, or by an argument that removes),
+  a batch holding one, assistant code (``run_modify``, ``run_baked_tool``) whose dry run deleted
+  elements (ADR-051), ``close_document`` and
   ``sync_with_central`` need the user's yes: through the client's form (MCP elicitation) when it has
   one, otherwise ``CONFIRM_IN_CHAT`` with a token that :func:`ModeState.confirm` accepts once the
   assistant has asked the user in the chat.
@@ -157,9 +158,9 @@ class ModeState:
                     {"tool": name},
                 )
         large = self._large.get(fp)
-        # Audit R8: a dry run that deleted elements asks like delete_elements, whatever the tool
-        # (run_modify, a batch, any typed write); the question then says it deletes.
-        deletes = deleted_count(self._receipts.get(fp)) > 0
+        # Audit R8, ADR-051: code written by the assistant whose dry run deleted elements asks
+        # like delete_elements; a typed tool's receipt alone never does (Revit cascades).
+        deletes = runs_assistant_code(op, args) and deleted_count(self._receipts.get(fp)) > 0
         if keeps(op, args) and (
             needs_agreement(op, args) or deletes or self._overwrites.get(fp) or large
         ):
@@ -325,6 +326,9 @@ class ModeState:
         receipt = self._receipts.get(fp)
         if receipt:
             question += " Dry run: " + _summary(receipt) + "."
+            ids = deleted_ids(receipt)
+            if ids:
+                question += " First deleted ids: " + ", ".join(ids) + "."
         answer = await self._ask(question)
         if answer is True:
             return
@@ -393,8 +397,51 @@ def needs_agreement(op: str, args: dict[str, Any]) -> bool:
         return True  # ADR-041 §3: saving over an existing file
     if name == "batch":
         items = (args.get("inputs") or {}).get("items") or []
-        return any(isinstance(i, dict) and i.get("tool") in DELETES for i in items)
-    return False
+        return any(
+            isinstance(i, dict) and _removes(str(i.get("tool") or ""), i.get("inputs"))
+            for i in items
+        )
+    return _removes(name, args.get("inputs"))
+
+
+#: ADR-051: typed tools whose argument asks for a removal (tool → argument → values).
+REMOVING_ARGUMENTS: dict[str, tuple[str, frozenset[str]]] = {
+    "edit_curtain_grid": ("operation", frozenset({"remove_segments"})),
+}
+
+#: ADR-051: tools that run code written by the assistant; their dry-run receipt decides whether
+#: keeping them deletes (typed tools are judged by name and arguments only).
+ASSISTANT_CODE = frozenset({"baked.run", "run_baked_tool", "run", "run_modify"})
+
+
+def _removes(name: str, inputs: Any) -> bool:
+    """A typed tool that deletes by name, or by an argument that asks for a removal."""
+    if name in DELETES:
+        return True
+    rule = REMOVING_ARGUMENTS.get(name)
+    return bool(rule and isinstance(inputs, dict) and inputs.get(rule[0]) in rule[1])
+
+
+def runs_assistant_code(op: str, args: dict[str, Any]) -> bool:
+    """``run`` in modify mode, ``run_baked_tool``, or a batch holding one of them (ADR-051)."""
+    if op == "run":
+        return True
+    name = str(args.get("name") or "")
+    if name == "batch":
+        items = (args.get("inputs") or {}).get("items") or []
+        return any(isinstance(i, dict) and i.get("tool") in ASSISTANT_CODE for i in items)
+    return op == "tool" and name in ASSISTANT_CODE
+
+
+def deleted_ids(changes: Any, limit: int = 10) -> list[str]:
+    """The first deleted element ids among the receipt's samples (at most ``limit``)."""
+    samples = changes.get("samples") if isinstance(changes, dict) else None
+    ids = [
+        str(s.get("id"))
+        for s in samples or []
+        if isinstance(s, dict) and s.get("kind") == "deleted" and s.get("id") is not None
+    ]
+    return ids[:limit]
 
 
 def overwrites(result: dict[str, Any]) -> list[str]:

@@ -54,12 +54,12 @@ Revit juste ouvert (aucun mode tenu, bouton `mode` du ruban sur « no mode »), 
 3. A appelle `choose_mode heimdall` : ruban sur Heimdall (« set by » le nom de A). B relit en Loki : la lecture passe, le ruban reste Heimdall ; une écriture de B répond `LEASE_HELD`, un `choose_mode loki` de B aussi.
 4. A, le serveur redémarré avec son mode retenu après un redémarrage de Revit : sa première écriture (dry run) fixe le mode sur l'add-in ; ses lectures avant cette écriture ne le fixent pas.
 
-### 7. Heimdall demande avant de garder un `run_modify` qui supprime (audit R8)
+### 7. Heimdall demande avant de garder du code de l'assistant qui supprime (audit R8, ADR-051)
 
 Sur une copie SANDBOX, mode Heimdall :
 
-1. `run_modify` qui supprime deux lignes de détail (`doc.Delete(...)`), en dry run : reçu `deleted: 2`. Le même appel avec `dry_run: false` : formulaire du client (« … deletes or cannot be undone from Revit. Go ahead? Dry run: 0 added, 0 modified, 2 deleted ») ou `CONFIRM_IN_CHAT` avec un jeton ; rien n'est gardé avant `confirm_change`. Après l'accord : gardé, une entrée d'annulation `Agent: …`.
-2. Un `run_modify` qui ne fait que renommer (reçu `deleted: 0`) est gardé après son dry run sans question.
-3. Un `batch` d'outils qui ne suppriment pas, dont le dry run compte des suppressions (par exemple un `change_element_type` qui fait disparaître des éléments hébergés) : la garde demande aussi.
-4. Noter les outils typés courants dont le reçu compte des suppressions sans que l'utilisateur en attende (éléments internes de Revit) : ils demandent maintenant l'accord en Heimdall ; à signaler s'ils sont fréquents.
+1. `run_modify` qui supprime deux lignes de détail (`doc.Delete(...)`), en dry run : reçu `deleted: 2`. Le même appel avec `dry_run: false` : formulaire du client (« … deletes or cannot be undone from Revit. Go ahead? Dry run: 0 added, 0 modified, 2 deleted. First deleted ids: … ») ou `CONFIRM_IN_CHAT` avec un jeton ; les ids cités sont bien ceux des deux lignes ; rien n'est gardé avant `confirm_change`. Après l'accord : gardé, une entrée d'annulation `Agent: …`.
+2. Un `run_modify` qui ne fait que renommer (reçu `deleted: 0`) est gardé après son dry run sans question. Même essai avec une commande figée (`run_baked_tool`) qui supprime : la garde demande.
+3. `edit_curtain_grid {operation: remove_segments}` : demande l'accord ; `add_grid_lines` : gardé sans question.
+4. Outils typés dont le reçu compte des suppressions dues à Revit, **sans** question attendue : `edit_wall_profile` (anciennes lignes d'esquisse), `change_element_type` sur un mur-rideau, `set_mep_size` / `connect_mep_elements` (raccords remplacés), `edit_family` qui recharge une famille ; seul ou dans un `batch`. Relever un outil typé qui supprime des éléments de l'utilisateur sans le dire par son nom ou ses arguments : il doit entrer dans `DELETES` ou `REMOVING_ARGUMENTS`.
 5. Mode Loki : le même `run_modify` est gardé à la première demande, sans question.
