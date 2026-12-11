@@ -575,9 +575,11 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         }
     }
 
-    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) => NoteOpened(e.Document, OwnedHow.Opened);
+    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) =>
+        Rift.Ui.UiGuard.Run("write guard opened", () => NoteOpened(e.Document, OwnedHow.Opened));
 
-    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) => NoteOpened(e.Document, OwnedHow.Created);
+    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) =>
+        Rift.Ui.UiGuard.Run("write guard created", () => NoteOpened(e.Document, OwnedHow.Created));
 
     private void NoteOpened(Document? doc, OwnedHow how)
     {

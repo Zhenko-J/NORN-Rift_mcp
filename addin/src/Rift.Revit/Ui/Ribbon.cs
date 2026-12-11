@@ -252,7 +252,7 @@ internal static partial class Ribbon
             toggle.LargeImage = LedIcon.Render(state, theme, 32, s_scale);
             toggle.Image = LedIcon.Render(state, theme, 16, s_scale);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Called from Build (the buttons after it must still be created), SetPaused and the theme event: never throws.
             s_log.Write("ribbon: toggle LEDs failed: " + ex.GetType().Name + ": " + ex.Message);
