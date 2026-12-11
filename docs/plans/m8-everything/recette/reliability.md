@@ -63,3 +63,10 @@ Sur une copie SANDBOX, mode Heimdall :
 3. `edit_curtain_grid {operation: remove_segments}` : demande l'accord ; `add_grid_lines` : gardé sans question.
 4. Outils typés dont le reçu compte des suppressions dues à Revit, **sans** question attendue : `edit_wall_profile` (anciennes lignes d'esquisse), `change_element_type` sur un mur-rideau, `set_mep_size` / `connect_mep_elements` (raccords remplacés), `edit_family` qui recharge une famille ; seul ou dans un `batch`. Relever un outil typé qui supprime des éléments de l'utilisateur sans le dire par son nom ou ses arguments : il doit entrer dans `DELETES` ou `REMOVING_ARGUMENTS`.
 5. Mode Loki : le même `run_modify` est gardé à la première demande, sans question.
+
+### 8. L'interface ne fait jamais tomber Revit (audit R23, R24)
+
+1. Laisser la fenêtre Status et la fenêtre d'activité ouvertes une heure pendant le travail normal : Revit ne signale aucune exception, la fenêtre se met à jour ; le journal de l'add-in ne contient aucune ligne `ui: ... refresh failed`, ou au plus une isolée.
+2. Basculer pause / reprise puis Heimdall / Loki une vingtaine de fois de suite (ruban et chat) : les trois LED et l'image du bouton de mode suivent à chaque fois, aucune ligne `ribbon: toggle LEDs failed`.
+3. Passer Revit du thème clair au thème sombre et inversement, fenêtres ouvertes : LED, icônes du ruban et fenêtres suivent, sans ligne `ui:` ou `ribbon:` d'échec.
+4. Si une ligne `ui: ... timer stopped after 3 consecutive failures` apparaît, la fenêtre ne se rafraîchit plus mais Revit reste debout : la rouvrir relance la minuterie ; relever la cause dans la ligne précédente.
