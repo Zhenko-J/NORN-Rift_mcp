@@ -502,6 +502,32 @@ result = [t, f(3), g(4), string.capwords('a b'), len('__main__'), '_x_']
     }
 
     [Fact]
+    public void Final_review_I1_a_syntax_error_in_exec_code_is_reported_with_its_line_not_as_policy()
+    {
+        // A family body runs through exec(str(body)): a typo must come back as a syntax error with its line,
+        // not as "the policy could not analyse this script".
+        RunResult r = Run("exec('a = 1\\nb = 2\\nx = (\\n')\n");
+        Assert.NotNull(r.Error);
+        Assert.DoesNotContain(PythonPolicy.Unanalysable, r.Error!.Message, StringComparison.Ordinal);
+        Assert.Contains("SyntaxError", r.Error.Type + " " + r.Error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Final_review_I1_exec_code_that_compiles_but_cannot_be_analysed_is_still_refused()
+    {
+        // Fail closed stays: code built from a string that compiles but that the policy cannot analyse is refused.
+        using var engine = new IronPythonEngine(Array.Empty<System.Reflection.Assembly>(), Path.Combine(AppContext.BaseDirectory, "lib"))
+        {
+            PolicyParser = (e, src) => src.StartsWith("y = 2", StringComparison.Ordinal) ? null : ExceptNarrower.Parse(e, src),
+        };
+        CompileResult c = engine.Compile("exec('y = 2')\nresult = 1\n", "<test>");
+        Assert.True(c.Ok, c.Message);
+        RunResult r = engine.Run(c.Script!, Context(), TimeSpan.FromSeconds(30), CancellationToken.None);
+        Assert.NotNull(r.Error);
+        Assert.Contains(PythonPolicy.Unanalysable, r.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Shipped_scripts_keep_the_real_system()
     {
         RunResult r = Run("import System.IO as IO\nresult = IO.Path.GetFileName('C:/a/b.txt')\n", ScriptTrust.Shipped);

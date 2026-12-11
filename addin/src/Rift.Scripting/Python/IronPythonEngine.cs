@@ -410,10 +410,16 @@ _sys.modules[_name] = _m
         // ADR-036: an assistant's script. Code built from strings is checked like the script itself.
         string CheckAndNarrow(string source)
         {
-            // A string the policy cannot analyse is refused too (fail closed), syntax error or not.
+            // A string the policy cannot analyse is refused too (fail closed) when it compiles all the same; when it does
+            // not compile, its syntax error (with its line) is the answer, as for the script itself (final review I1).
             IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, refusedNames, _profile, PolicyParser);
             if (violations.Count > 0)
             {
+                if (violations.Count == 1 && violations[0].Reason == PythonPolicy.Unanalysable)
+                {
+                    // Compiled only, never run: a SyntaxErrorException propagates to the exec that built the string.
+                    _engine.CreateScriptSourceFromString(source, SourceCodeKind.Statements).Compile();
+                }
                 throw new ArgumentException(PythonPolicy.Message(violations));
             }
             return ExceptNarrower.Narrow(_engine, source);
