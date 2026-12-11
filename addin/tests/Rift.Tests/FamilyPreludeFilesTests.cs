@@ -57,6 +57,7 @@ public sealed class FamilyPreludeFilesTests : IDisposable
     private const string Fakes = @"
 import rift_family as F
 log = []
+written = []
 class Opts(object):
     OverwriteExistingFile = None
     Compact = None
@@ -80,6 +81,10 @@ class FDoc(object):
     def __init__(self, title):
         self.Title = title
     def SaveAs(self, path, opts):
+        # Like Revit: an existing file is replaced only with OverwriteExistingFile.
+        if path in written and not opts.OverwriteExistingFile:
+            raise Exception('The file already exists: ' + path)
+        written.append(path)
         log.append('SaveAs ' + path + ' overwrite=' + str(opts.OverwriteExistingFile))
         self.Title = path.split('\\')[-1]
     def LoadFamily(self, project, opts):
@@ -120,9 +125,21 @@ F._LoadOptions = lambda a, b: None
         Assert.Null(r.Error);
         Assert.Equal(new[] { "stage " + Lib + "\\Table.rfa True" }, files.Calls);
         JsonArray value = r.Value!.AsArray();
-        Assert.Equal("SaveAs " + Stage + "\\1\\Table.rfa overwrite=False", value[0]![0]!.GetValue<string>());
+        // The staging file lives in the run's own folder: replacing it is always safe (the target is decided by the guard).
+        Assert.Equal("SaveAs " + Stage + "\\1\\Table.rfa overwrite=True", value[0]![0]!.GetValue<string>());
         Assert.False(value[1]!.GetValue<bool>());
         Assert.True(value[2]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void A_second_save_to_the_same_target_replaces_the_staged_file()
+    {
+        string target = Lib + "\\Table.rfa";
+        (RunResult r, RecordingFiles files) = Run(
+            "d = FDoc('Family1')\nF.save_as(d, r'" + target + "')\nF.save_as(d, r'" + target + "', overwrite=True)\nresult = log\n", dryRun: false);
+        Assert.Null(r.Error);
+        Assert.Equal(new[] { "stage " + target + " False", "stage " + target + " True" }, files.Calls);
+        Assert.Equal(2, r.Value!.AsArray().Count);
     }
 
     // ── R19: a dry run announces the file to the receipt ───────────────────────────────────────

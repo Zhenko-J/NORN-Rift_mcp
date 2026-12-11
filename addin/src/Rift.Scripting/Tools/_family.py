@@ -998,7 +998,9 @@ def save_as(fdoc, path, overwrite=False):
         raise ValueError("this run cannot save a file (no write guard): save in run_modify or a family tool")
     staged = files.Stage(path, bool(overwrite))
     opts = SaveAsOptions()
-    opts.OverwriteExistingFile = False
+    # The staging file is in the run's own folder: a second save to the same target replaces it. Whether the target
+    # itself may be replaced was decided above and by Stage.
+    opts.OverwriteExistingFile = True
     opts.Compact = True
     fdoc.SaveAs(staged, opts)
     return {"path": path, "existed": existed, "written": False, "staged": True}
