@@ -371,6 +371,58 @@ result = {
         Blocked(code);
     }
 
+    [Fact]
+    public void R4_copy_cannot_write_through_the_real_setattr()
+    {
+        // copy._reconstruct sets the slot state of __reduce_ex__ with the real setattr (review of lot F1). Dunders built at
+        // run time through type(), so that only the copy module is in the way.
+        Blocked("""
+import copy
+u = '_' * 2
+seen = []
+Sink = type('Sink', (), {u + 'setattr' + u: lambda self, k, v: seen.append(k)})
+Evil = type('Evil', (), {u + 'reduce_ex' + u: lambda self, p: (Sink, (), (None, {'Post' + 'Command': 1}))})
+copy.copy(Evil())
+result = seen
+""");
+        Blocked("import copy\nresult = str(copy.deepcopy)\n");
+    }
+
+    [Theory]
+    [InlineData("class A:\n    def __setattr__(self, k, v):\n        pass\n", "__setattr__")]
+    [InlineData("class A:\n    def __reduce_ex__(self, p):\n        return None\n", "__reduce_ex__")]
+    [InlineData("class A:\n    def __getattribute__(self, k):\n        return 1\n", "__getattribute__")]
+    [InlineData("def __import__(name):\n    return name\n", "__import__")]
+    public void R4_a_special_method_outside_the_allowed_dunders_cannot_be_defined(string code, string what)
+    {
+        CompileResult c = Refused(code);
+        Assert.Contains("def " + what, c.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void R4_allowed_special_methods_and_private_names_can_be_defined()
+    {
+        RunResult r = Run("""
+class Tx:
+    def __init__(self, n):
+        self.n = n
+        self.__hidden = 1
+    def __enter__(self):
+        return self
+    def __exit__(self, kind, value, tb):
+        return False
+    def __private(self):
+        return self.__hidden
+    def __len__(self):
+        return self.n
+with Tx(3) as t:
+    pass
+result = [len(t), (lambda: 2)()]
+""");
+        Assert.True(r.Error is null, r.Error?.Message);
+        Assert.Equal("[3,2]", r.Value!.ToJsonString());
+    }
+
     [Theory]
     [InlineData("x = '0.__class__'\n")]
     [InlineData("x = 'a__b'\n")]

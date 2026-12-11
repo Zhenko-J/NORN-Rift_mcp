@@ -102,11 +102,14 @@ public static class ImportGuard
     /// A copied function keeps the module's real globals, so one that reads an attribute named by a string with the real
     /// <c>getattr</c>, or evaluates a string with the real <c>eval</c>, bypasses the guarded builtins (field-delivery audit
     /// R4): <c>string.Formatter</c> (<c>get_field</c>), <c>typing.get_type_hints</c> (string annotations),
-    /// <c>functools.update_wrapper</c> and <c>wraps</c> (attribute names in <c>assigned</c>/<c>updated</c>).
+    /// <c>functools.update_wrapper</c> and <c>wraps</c> (attribute names in <c>assigned</c>/<c>updated</c>), <c>copy.copy</c>
+    /// and <c>deepcopy</c> (the state returned by <c>__reduce_ex__</c> is written with the real <c>setattr</c>).
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string[]> ModuleDenied = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["codecs"] = new[] { "open", "EncodedFile" },
+        // copy._reconstruct writes the slot state of __reduce_ex__ with the real setattr (and __dict__.update).
+        ["copy"] = new[] { "copy", "deepcopy" },
         ["functools"] = new[] { "update_wrapper", "wraps" },
         ["operator"] = new[] { "attrgetter", "methodcaller" },
         ["string"] = new[] { "Formatter" },

@@ -153,6 +153,14 @@ public static class PythonPolicy
             return true;
         }
 
+        public override bool Walk(FunctionDefinition node)
+        {
+            // R4 follow-up: a special method is defined by `def`, whose name is no NameExpression; only the allowed dunders
+            // (__init__, __enter__, __exit__...) may be defined. Lambdas and generator expressions carry compiler names.
+            Name(node.StartIndex, node.Name, "def " + node.Name);
+            return true;
+        }
+
         public override bool Walk(FromImportStatement node)
         {
             foreach (string name in node.Names ?? Array.Empty<string>())
