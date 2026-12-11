@@ -332,6 +332,8 @@ result = {
             return;
         }
         RunResult r = _engine.Run(c.Script!, Context(), TimeSpan.FromSeconds(30), CancellationToken.None);
+        // A timeout is an error too, but it proves nothing about the policy: say so instead of passing or blaming the policy.
+        Assert.False(r.TimedOut, "the run timed out before the policy could be judged (slow machine?): " + r.Error?.Message);
         Assert.True(r.Error is not null, "the script ran and returned " + r.Value?.ToJsonString());
         Assert.Null(r.Value);
     }

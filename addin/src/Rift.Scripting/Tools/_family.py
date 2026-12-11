@@ -1010,9 +1010,12 @@ def _first_line(e):
 def _flex_errors(accessor, errors):
     """The failures preprocessor of one flex transaction (R18): the errors Revit reports at commit (unsatisfied
     constraints, a dimension that cannot take a value) are noted, then the transaction is rolled back silently
-    (failures cleared after the rollback, so neither the user nor the write guard has to handle them)."""
+    (failures cleared after the rollback, so neither the user nor the write guard has to handle them). Warnings are
+    deleted here: the flex is rolled back anyway, so they must not reach the guard and the answer's failures."""
     for f in accessor.GetFailureMessages():
-        if f.GetSeverity() != FailureSeverity.Warning:
+        if f.GetSeverity() == FailureSeverity.Warning:
+            accessor.DeleteWarning(f)
+        else:
             errors.append(f.GetDescriptionText() or "an error Revit did not describe")
     if not errors:
         return FailureProcessingResult.Continue
