@@ -58,9 +58,10 @@ public sealed class StagingDisk : IStagingDisk
             throw new IOException("the target exists");
         }
         string sibling = destination + ".rift-" + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-        File.Copy(source, sibling, overwrite: false);
         try
         {
+            // A copy that fails half-way may leave a partial sibling: it is cleaned like a failed rename.
+            File.Copy(source, sibling, overwrite: false);
             File.Move(sibling, destination, overwrite);
         }
         catch
@@ -84,9 +85,9 @@ public sealed class StagingDisk : IStagingDisk
         {
             File.Delete(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best effort: the staged copy stays beside the target with a .tmp name; the target itself is untouched.
+            // Best effort, never masking the failure of the move itself: the staged copy stays beside the target with a .tmp name; the target itself is untouched.
         }
     }
 }

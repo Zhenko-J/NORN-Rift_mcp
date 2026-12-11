@@ -278,8 +278,9 @@ public sealed class OwnedDocuments : IRunFiles
             {
                 _disk.DeleteDirectory(_stagingRoot);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                // Whatever the disk throws (IO, access, security, path), the run's answer still comes back, with a note.
                 notes.Add("staging_cleanup_failed");
             }
         }
@@ -305,8 +306,9 @@ public sealed class OwnedDocuments : IRunFiles
         {
             _disk.Move(s.Path, s.Target, overwrite: now);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Any failure (IO, access, security, path) leaves the file unwritten; the other files and the cleanup go on.
             notes.Add("file_move_failed");
             return;
         }

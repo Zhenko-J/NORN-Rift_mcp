@@ -29,6 +29,11 @@ public sealed class StagedFilesTests
 
         public bool FailMoves { get; set; }
 
+        /// <summary>Thrown by Move or DeleteDirectory, whatever its type (a disk can throw more than IOException).</summary>
+        public Exception? MoveThrows { get; set; }
+
+        public Exception? DeleteThrows { get; set; }
+
         public bool Exists(string path) => Files.ContainsKey(path);
 
         public void CreateDirectory(string path)
@@ -37,6 +42,10 @@ public sealed class StagedFilesTests
 
         public void Move(string source, string destination, bool overwrite)
         {
+            if (MoveThrows is not null)
+            {
+                throw MoveThrows;
+            }
             if (FailMoves || (!overwrite && Files.ContainsKey(destination)))
             {
                 throw new IOException("move refused");
@@ -47,6 +56,10 @@ public sealed class StagedFilesTests
 
         public void DeleteDirectory(string path)
         {
+            if (DeleteThrows is not null)
+            {
+                throw DeleteThrows;
+            }
             Deleted.Add(path);
             foreach (string f in Files.Keys.Where(k => k.StartsWith(path + "\\", StringComparison.OrdinalIgnoreCase)).ToList())
             {
@@ -167,6 +180,26 @@ public sealed class StagedFilesTests
     }
 
     [Fact]
+    public void A_security_error_while_moving_is_a_note_and_the_staging_folder_still_goes()
+    {
+        (OwnedDocuments owned, FakeDisk disk) = Make();
+        RevitSavesAs(owned, disk, owned.Stage(Table, overwrite: false));
+        disk.MoveThrows = new System.Security.SecurityException("denied");
+        Assert.Equal(new[] { "file_move_failed" }, owned.Settle(kept: true));
+        Assert.False(Assert.Single(owned.Files).Written);
+        Assert.Contains(Root, disk.Deleted);
+    }
+
+    [Fact]
+    public void A_staging_folder_that_cannot_be_deleted_for_any_reason_is_a_guard_note()
+    {
+        (OwnedDocuments owned, FakeDisk disk) = Make();
+        owned.Stage(Table, overwrite: false);
+        disk.DeleteThrows = new System.Security.SecurityException("denied");
+        Assert.Equal(new[] { "staging_cleanup_failed" }, owned.Settle(kept: false));
+    }
+
+    [Fact]
     public void Staging_refuses_an_undeclared_path_a_dry_run_and_an_existing_file_without_overwrite()
     {
         (OwnedDocuments owned, FakeDisk disk) = Make();
@@ -228,6 +261,31 @@ public sealed class StagedFilesTests
             Assert.Equal("original", File.ReadAllText(to));
             disk.Move(from, to, overwrite: true);
             Assert.Equal("new", File.ReadAllText(to));
+            Assert.Equal(new[] { "Table.rfa", "staged.rfa" }, Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_copy_that_fails_leaves_no_temporary_file_beside_the_target()
+    {
+        // A partial copy cannot be provoked here; a copy that fails (unreadable source) goes through the same cleanup.
+        string dir = Path.Combine(Path.GetTempPath(), "rift-test-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string from = Path.Combine(dir, "staged.rfa");
+            string to = Path.Combine(dir, "Table.rfa");
+            File.WriteAllText(from, "new");
+            File.WriteAllText(to, "original");
+            using (new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.ThrowsAny<IOException>(() => new StagingDisk().Move(from, to, overwrite: true));
+            }
+            Assert.Equal("original", File.ReadAllText(to));
             Assert.Equal(new[] { "Table.rfa", "staged.rfa" }, Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal));
         }
         finally
