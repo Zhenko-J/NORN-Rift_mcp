@@ -607,7 +607,7 @@ Status: accepted 2026-12-11 (field-delivery audit R8). Completes ADR-037 §3; AD
 
 **Decision.**
 1. **Assistant code is judged by its receipt.** Keeping `run` in modify mode (`run_modify`), `run_baked_tool` (`baked.run`), or a `batch` holding one of them, asks the user's agreement (the client's form, or `CONFIRM_IN_CHAT` and `confirm_change`) when the dry-run receipt counts `deleted > 0` (a total or a per-category map).
-2. **Typed tools are judged by what they are asked to do.** A typed tool asks when its name is in `DELETES` (as before) or when an argument asks for a removal (`REMOVING_ARGUMENTS` in `mode.py`: `edit_curtain_grid` with `operation: remove_segments`; `set_mep_insulation` is in `DELETES` and asks for every operation). In a `batch` each item is judged the same way. A typed tool's receipt alone never asks.
+2. **Typed tools are judged by what they are asked to do.** A typed tool asks when its name is in `DELETES` (as before) or when an argument asks for a removal (`REMOVING_ARGUMENTS` in `mode.py`: `edit_curtain_grid` with `operation: remove_segments`, `set_mep_insulation` with `operation: remove`; the latter left `DELETES` and its script header is `# rift-tool: write`, so adding or changing insulation asks nothing). In a `batch` each item is judged the same way. A typed tool's receipt alone never asks.
 3. **The question shows what goes.** It says the change deletes, gives the dry-run counts and up to ten deleted ids from the receipt's samples.
 4. Loki asks nothing; `for_each_document` keeps its one agreement, which pre-approves each file's keep.
 
