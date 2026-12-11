@@ -85,7 +85,7 @@ with tx("create_room"):
         # PlanTopology needs an open transaction even to read; circuits are counted before anything is created.
         topo = doc.get_PlanTopology(lv, ph)
         free = []
-        z = lv.Elevation + 1.0
+        z = lv.ProjectElevation + 1.0
         for c in topo.Circuits:
             if kind == "room":
                 if c.IsRoomLocated:

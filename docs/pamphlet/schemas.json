@@ -8945,7 +8945,7 @@
       "inputSchema": {
         "properties": {
           "elevation_mm": {
-            "description": "elevation, mm",
+            "description": "elevation, mm, in project coordinates (the Z of the points [x, y, z])",
             "title": "Elevation Mm",
             "type": "number"
           },
@@ -8981,8 +8981,24 @@
               }
             ],
             "default": null,
-            "description": "view template applied to the plans created",
+            "description": "view template applied to the floor plan created",
             "title": "Plan Template"
+          },
+          "ceiling_template": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "view template applied to the ceiling plan created",
+            "title": "Ceiling Template"
           },
           "expected_document": {
             "description": "path or title of the document to change",

@@ -94,7 +94,7 @@ def measure_dir(el):
     if isinstance(el, Level):
         if abs(VD.Z) > 0.5:
             raise ValueError("level %s is dimensioned in a section or elevation, not in view '%s'" % (el.Name, v.Name))
-        return XYZ.BasisZ, XYZ(v.Origin.X, v.Origin.Y, el.Elevation)
+        return XYZ.BasisZ, XYZ(v.Origin.X, v.Origin.Y, el.ProjectElevation)
     if isinstance(el, ReferencePlane):
         return el.Normal, el.BubbleEnd.Add(el.FreeEnd).Multiply(0.5)
     if isinstance(el, FamilyInstance) and isinstance(el.Location, LocationPoint):

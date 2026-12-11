@@ -30,10 +30,16 @@ PAGE: list[tuple[str, Any, Any, str]] = [
 
 M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     "create_level": [
-        ("elevation_mm", float, REQUIRED, "elevation, mm"),
+        (
+            "elevation_mm",
+            float,
+            REQUIRED,
+            "elevation, mm, in project coordinates (the Z of the points [x, y, z])",
+        ),
         ("name", str | None, None, "level name (default: Revit's next name)"),
         ("view_plans", bool, True, "also create the floor plan and ceiling plan of the level"),
-        ("plan_template", Ref | None, None, "view template applied to the plans created"),
+        ("plan_template", Ref | None, None, "view template applied to the floor plan created"),
+        ("ceiling_template", Ref | None, None, "view template applied to the ceiling plan created"),
     ],
     "create_grid": [
         ("from_mm", Point, REQUIRED, "start point [x, y, z] mm"),
