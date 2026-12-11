@@ -74,6 +74,11 @@ public static class CSharpPolicy
         "op_Equality", "op_Inequality",
     };
 
+    private static readonly HashSet<string> s_delegateTypes = new(StringComparer.Ordinal) { "System.Delegate", "System.MulticastDelegate" };
+
+    /// <summary>Members of <see cref="Delegate"/> refused to scripts: creation by name, late-bound call, the method behind it.</summary>
+    private static readonly HashSet<string> s_delegateMembers = new(StringComparer.Ordinal) { "CreateDelegate", "DynamicInvoke", "Method" };
+
     public static IReadOnlyList<CSharpViolation> CheckSyntax(SyntaxNode body, int lineOffset)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -204,6 +209,12 @@ public static class CSharpPolicy
         if (owner?.ToDisplayString() == "System.Type" && !s_typeMembers.Contains(symbol.Name))
         {
             return "reflection is not allowed (System.Type." + symbol.Name + ")";
+        }
+        // Field-delivery audit R5: Delegate.CreateDelegate(type, target, "PostCommand") binds a refused member named only in a
+        // string; DynamicInvoke and Method are reflection too (aligned on PythonPolicy.ReflectionMembers).
+        if (owner is not null && s_delegateTypes.Contains(owner.ToDisplayString()) && s_delegateMembers.Contains(symbol.Name))
+        {
+            return "reflection is not allowed (" + owner.ToDisplayString() + "." + symbol.Name + ")";
         }
         if (RegexRefusal(symbol, owner) is { } regex)
         {

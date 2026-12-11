@@ -75,6 +75,29 @@ public sealed class CSharpEngineTests : IClassFixture<CSharpEngineTests.Fixture>
         Assert.Contains(reason, c.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    // Field-delivery audit R5: a delegate bound by name reaches a refused member (PostCommand) whose name is only a string.
+    [InlineData("object target = new object(); var post = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), target, \"PostCommand\"); return null;")]
+    [InlineData("object target = new object(); var post = (Action<int>)System.Delegate.CreateDelegate(typeof(Action<int>), target, \"PostCommand\", false); return null;")]
+    [InlineData("var post = (Action)MulticastDelegate.CreateDelegate(typeof(Action), typeof(string), \"Intern\"); return null;")]
+    [InlineData("Func<int> f = () => 1; return f.DynamicInvoke();")]
+    [InlineData("Func<int> f = () => 1; Delegate d = f; return d.DynamicInvoke();")]
+    [InlineData("Func<int> f = () => 1; return f.Method.Name;")]
+    public void R5_delegate_creation_by_name_is_refused(string source)
+    {
+        CompileResult c = _engine.Compile(source, "<agent-script>");
+        Assert.False(c.Ok, "compiled: " + source);
+        Assert.Contains("Delegate", c.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void R5_ordinary_delegates_still_work()
+    {
+        RunResult r = Run("Func<int, int> f = x => x * 2; Func<int, int> g = f; return g(3) + g.Invoke(1);");
+        Assert.True(r.Error is null, r.Error?.Message);
+        Assert.Equal(8, r.Value!.GetValue<long>());
+    }
+
     [Fact]
     public void An_unrestricted_script_may_start_a_program_and_read_files()
     {
