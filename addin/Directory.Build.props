@@ -11,7 +11,9 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
-    <Version>1.0.0</Version>
+    <!-- 1.0.2: second test build of design I (1.0.1 installed on 2026-12-10; very light Sable, kit icons; CHANGELOG "-design-i"). -->
+    <!-- 1.0.3: third test build of design I (2026-12-11): shared opacity icon and flyout (Glass, %LOCALAPPDATA%\NORN\design.json), glossy resin (D glossy). -->
+    <Version>1.0.3</Version>
     <Company>Zhenko-J</Company>
     <Authors>Zhenko-J</Authors>
     <Copyright>Copyright 2026 Zhenko-J. Apache-2.0.</Copyright>

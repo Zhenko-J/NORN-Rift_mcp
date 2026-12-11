@@ -1,0 +1,185 @@
+<!--
+  Design I · Theme.Sable.xaml: roles of the Sable theme. SAME KEYS as Theme.Noir.xaml.
+  Values generated from the primitives of tokens.xaml (same source as tokens.css).
+  In Revit: Sable when UIThemeManager.CurrentTheme = UITheme.Light [TO CHECK per version, Revit 2024+].
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+  <Color x:Key="Color.Surface0">#FFF2EDE3</Color> <!-- splash -->
+  <Color x:Key="Color.Surface1">#FFFAF7F0</Color> <!-- application background (board) -->
+  <Color x:Key="Color.Surface2">#FFFDFBF7</Color> <!-- raised opaque surface, glass fallback (Tier < 2) -->
+  <Color x:Key="Color.Surface3">#FFF2EDE3</Color> <!-- field, hover, selected row -->
+  <Color x:Key="Color.Bed">#FFE8E1D4</Color> <!-- bed under the blurred plan -->
+  <Color x:Key="Color.Glass1">#66FAF7F0</Color> <!-- blade: hover, selection. NO text -->
+  <Color x:Key="Color.Glass2">#94FAF7F0</Color> <!-- thin plate: rails, icon holders. NO text -->
+  <Color x:Key="Color.Glass3">#D1FAF7F0</Color> <!-- plate: neutral text (text-1..3) -->
+  <Color x:Key="Color.Glass4">#EBFDFBF7</Color> <!-- slab: tables, status text -->
+  <Color x:Key="Color.GlassEdge">#2E1F1F1F</Color> <!-- 1 px outline -->
+  <Color x:Key="Color.GlassSpecular">#F2F8F6F0</Color> <!-- 1 px top edge -->
+  <Color x:Key="Color.Text1">#FF1F1F1F</Color> <!-- main text -->
+  <Color x:Key="Color.Text2">#FF45423C</Color> <!-- secondary text -->
+  <Color x:Key="Color.Text3">#FF58544C</Color> <!-- caption, dimension, folio -->
+  <Color x:Key="Color.TextInverse">#FFF8F6F0</Color> <!-- text on an inverted segment -->
+  <Color x:Key="Color.Line1">#1F1F1F1F</Color> <!-- row rule -->
+  <Color x:Key="Color.Line2">#FF776E5F</Color> <!-- control outline (≥ 3:1 on every surface) -->
+  <Color x:Key="Color.Accent">#FFF2C200</Color> <!-- ONE action per view: flat fill -->
+  <Color x:Key="Color.AccentInk">#FF1F1F1F</Color> <!-- text on the accent -->
+  <Color x:Key="Color.AccentHover">#FFE0B400</Color> <!-- accent hover -->
+  <Color x:Key="Color.StatusOk">#FF0E6577</Color> <!-- ● compliant, connected -->
+  <Color x:Key="Color.StatusWarn">#FF8A4300</Color> <!-- ▲ to adjust, paused -->
+  <Color x:Key="Color.StatusDanger">#FFA61E3D</Color> <!-- ✕ missing, approval awaited -->
+  <Color x:Key="Color.StatusInfo">#FF3B4A9A</Color> <!-- ■ information, read -->
+  <Color x:Key="Color.LedOff">#241F1F1F</Color> <!-- LED segment off -->
+  <Color x:Key="Color.ResinDeep">#FFF2EDE3</Color> <!-- bottom of the interface resin block (top = surface-2) -->
+
+  <SolidColorBrush x:Key="Brush.Surface0" Color="{StaticResource Color.Surface0}"/>
+  <SolidColorBrush x:Key="Brush.Surface1" Color="{StaticResource Color.Surface1}"/>
+  <SolidColorBrush x:Key="Brush.Surface2" Color="{StaticResource Color.Surface2}"/>
+  <SolidColorBrush x:Key="Brush.Surface3" Color="{StaticResource Color.Surface3}"/>
+  <SolidColorBrush x:Key="Brush.Bed" Color="{StaticResource Color.Bed}"/>
+  <SolidColorBrush x:Key="Brush.Glass1" Color="{StaticResource Color.Glass1}"/>
+  <SolidColorBrush x:Key="Brush.Glass2" Color="{StaticResource Color.Glass2}"/>
+  <SolidColorBrush x:Key="Brush.Glass3" Color="{StaticResource Color.Glass3}"/>
+  <SolidColorBrush x:Key="Brush.Glass4" Color="{StaticResource Color.Glass4}"/>
+  <SolidColorBrush x:Key="Brush.GlassEdge" Color="{StaticResource Color.GlassEdge}"/>
+  <SolidColorBrush x:Key="Brush.GlassSpecular" Color="{StaticResource Color.GlassSpecular}"/>
+  <SolidColorBrush x:Key="Brush.Text1" Color="{StaticResource Color.Text1}"/>
+  <SolidColorBrush x:Key="Brush.Text2" Color="{StaticResource Color.Text2}"/>
+  <SolidColorBrush x:Key="Brush.Text3" Color="{StaticResource Color.Text3}"/>
+  <SolidColorBrush x:Key="Brush.TextInverse" Color="{StaticResource Color.TextInverse}"/>
+  <SolidColorBrush x:Key="Brush.Line1" Color="{StaticResource Color.Line1}"/>
+  <SolidColorBrush x:Key="Brush.Line2" Color="{StaticResource Color.Line2}"/>
+  <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}"/>
+  <SolidColorBrush x:Key="Brush.AccentInk" Color="{StaticResource Color.AccentInk}"/>
+  <SolidColorBrush x:Key="Brush.AccentHover" Color="{StaticResource Color.AccentHover}"/>
+  <SolidColorBrush x:Key="Brush.StatusOk" Color="{StaticResource Color.StatusOk}"/>
+  <SolidColorBrush x:Key="Brush.StatusWarn" Color="{StaticResource Color.StatusWarn}"/>
+  <SolidColorBrush x:Key="Brush.StatusDanger" Color="{StaticResource Color.StatusDanger}"/>
+  <SolidColorBrush x:Key="Brush.StatusInfo" Color="{StaticResource Color.StatusInfo}"/>
+  <SolidColorBrush x:Key="Brush.LedOff" Color="{StaticResource Color.LedOff}"/>
+  <SolidColorBrush x:Key="Brush.ResinDeep" Color="{StaticResource Color.ResinDeep}"/>
+
+  <!-- Glossy resin of design I (D glossy, 2026-12-11), ported from NORN Core's Theme.Sable.xaml:
+       surface-2 to resin-deep, sharp specular band, faint depth, no drop shadow. Glass sets its Opacity. -->
+    <DrawingBrush x:Key="Brush.Resin" Stretch="Fill">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="{StaticResource Color.Surface2}" Offset="0" />
+                            <GradientStop Color="{StaticResource Color.ResinDeep}" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.4,0.3" GradientOrigin="0.4,0.3" RadiusX="0.95" RadiusY="0.95">
+                            <GradientStop Color="#00FFFFFF" Offset="0.6" />
+                            <GradientStop Color="#0D8A7A5C" Offset="1" />
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#008A7A5C" Offset="0.8" />
+                            <GradientStop Color="#0A8A7A5C" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0.86 C0.3,0.83 0.68,0.85 1,0.9 V0.93 C0.68,0.88 0.3,0.87 0,0.89 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#008A7A5C" Offset="0" />
+                            <GradientStop Color="#128A7A5C" Offset="0.45" />
+                            <GradientStop Color="#0A8A7A5C" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 H1 V0.035 C0.72,0.03 0.34,0.04 0,0.06 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.4">
+                            <GradientStop Color="#FFFFFFFF" Offset="0" />
+                            <GradientStop Color="#CCFFFFFF" Offset="0.5" />
+                            <GradientStop Color="#80FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0.06 C0.34,0.04 0.72,0.03 1,0.035 V0.042 C0.72,0.037 0.34,0.047 0,0.067 Z">
+                    <GeometryDrawing.Brush>
+                        <SolidColorBrush Color="#1F8A7A5C" />
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <!-- Resin rim: a continuous edge all round, white at the top left, warm sand towards the bottom right (on a light
+         theme the lit edge shows as white against a darker sand edge). -->
+    <LinearGradientBrush x:Key="Brush.ResinRim" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FFFFFFFF" Offset="0" />
+        <GradientStop Color="{StaticResource Color.GlassEdge}" Offset="0.3" />
+        <!-- 1 px dispersion fringe, very discreet: warm then cool where the edge turns (D glossy). -->
+        <GradientStop Color="#2BE08A3C" Offset="0.47" />
+        <GradientStop Color="#2B3C8FB0" Offset="0.53" />
+        <GradientStop Color="{StaticResource Color.GlassEdge}" Offset="0.7" />
+        <GradientStop Color="#598A7A5C" Offset="1" />
+    </LinearGradientBrush>
+    <!-- Body of a plain window: application surface fading to the bed (the blurred plan is optional and omitted). -->
+    <!-- Relief as the resin blocks, lighter: white sheen at the top, sand shade at the edges and the bottom, a bevel
+         band on the top edge. -->
+    <DrawingBrush x:Key="Brush.WindowBody" Stretch="Fill">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="{StaticResource Color.Surface1}" Offset="0" />
+                            <GradientStop Color="{StaticResource Color.Bed}" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.4,0.25" GradientOrigin="0.4,0.25" RadiusX="0.95" RadiusY="0.95">
+                            <GradientStop Color="#4DFFFFFF" Offset="0" />
+                            <GradientStop Color="#00FFFFFF" Offset="0.55" />
+                            <GradientStop Color="#0F8A7A5C" Offset="1" />
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#008A7A5C" Offset="0.7" />
+                            <GradientStop Color="#148A7A5C" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 H1 V0.025 H0 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#CCFFFFFF" Offset="0" />
+                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <!-- Margin over 4.5:1 that Glass adds when it computes the opacity of the blocks from the flat colours, for the
+         relief drawn in Brush.Resin. Sable: the sand shade and the counter-reflection darken under text: larger margin. Checked on renders by RIFT's GlassTests. -->
+    <sys:Double x:Key="Glass.ContrastMargin">0.5</sys:Double>
+    <!-- Band under the opacity control and the cross: replaced by Glass (≥ 82 % with the body). -->
+    <SolidColorBrush x:Key="Brush.WindowBand" Color="Transparent" />
+    <!-- Veil under a text sitting straight on the body (NORN Core's NornTextVeil; unused by RIFT): replaced by Glass, transparent at 100 %. -->
+    <SolidColorBrush x:Key="Brush.TextVeil" Color="Transparent" />
+
+  <!-- Top edge of the glass (WPF: a second 1 px Border) -->
+  <LinearGradientBrush x:Key="Brush.GlassSheen" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#73FFFFFF" Offset="0"/>
+    <GradientStop Color="#00FFFFFF" Offset="0.4"/>
+  </LinearGradientBrush>
+</ResourceDictionary>

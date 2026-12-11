@@ -1,0 +1,175 @@
+<!--
+  RIFT, design I: implicit styles of the stock controls the windows use, reading only the roles of the theme (DynamicResource).
+  Not part of the design reference; merged after tokens.xaml and the theme by Look.Attach. Read with XamlReader.Parse (no BAML).
+  ScrollBar: a thin thumb in the control line, no arrows, no track colour (the system scroll bar is light on Noir).
+  Opacity slider and drop, glossy yellow (2026-12-11): keyed styles and brushes read by Kit.Lu.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style TargetType="ScrollBar">
+    <Setter Property="Width" Value="8"/>
+    <Setter Property="MinWidth" Value="8"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Track x:Name="PART_Track" IsDirectionReversed="True">
+            <Track.Thumb>
+              <Thumb>
+                <Thumb.Template>
+                  <ControlTemplate TargetType="Thumb">
+                    <Border CornerRadius="3" Margin="2,0,0,0" Background="{DynamicResource Brush.Line2}"/>
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track.Thumb>
+          </Track>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style TargetType="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text1}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassEdge}"/>
+    <Setter Property="FontFamily" Value="{DynamicResource Font.Ui}"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <!-- Opacity control (2026-12-11), ported from NORN Core's Lu.xaml: thin resin rail, round resin thumb, the drop.
+       Used by Kit.Lu.GlassButton; the shared value is Glass (%LOCALAPPDATA%\NORN\design.json). -->
+  <Style x:Key="Lu.SliderFill" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Grid Background="Transparent">
+            <Border Height="4" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Brush.Text2}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Lu.SliderRest" TargetType="RepeatButton" BasedOn="{StaticResource Lu.SliderFill}">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Grid Background="Transparent" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Lu.SliderThumb" TargetType="Thumb">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Thumb">
+          <Grid>
+            <Ellipse x:Name="Focus" Margin="-3" Stroke="{DynamicResource Brush.Text1}" StrokeThickness="2" Visibility="Collapsed" />
+            <Ellipse Fill="{DynamicResource Brush.Surface2}" Stroke="{DynamicResource Brush.Line2}" StrokeThickness="1" />
+            <Ellipse Margin="1" Stroke="{DynamicResource Brush.ResinRim}" StrokeThickness="1" />
+            <Ellipse Margin="3,2,3,7" Fill="#59FFFFFF" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource AncestorType=Slider}}" Value="True">
+              <Setter TargetName="Focus" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Thin resin rail: 4 px, LED-off fill, resin rim. Arrows ±1, Page Up / Down ±10, click jumps to the point. -->
+  <Style x:Key="Lu.GlassSlider" TargetType="Slider">
+    <Setter Property="Height" Value="20" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="SmallChange" Value="1" />
+    <Setter Property="LargeChange" Value="10" />
+    <Setter Property="TickFrequency" Value="1" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Grid Background="Transparent">
+            <Border Height="4" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Brush.LedOff}"
+                BorderBrush="{DynamicResource Brush.ResinRim}" BorderThickness="1" />
+            <Track x:Name="PART_Track">
+              <Track.DecreaseRepeatButton>
+                <RepeatButton Style="{StaticResource Lu.SliderFill}" Command="Slider.DecreaseLarge" />
+              </Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton>
+                <RepeatButton Style="{StaticResource Lu.SliderRest}" Command="Slider.IncreaseLarge" />
+              </Track.IncreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb Style="{StaticResource Lu.SliderThumb}" />
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The drop: 16 px icon (flat kit, no yellow) on a 30 px disc like the close cross, half filled. -->
+  <Style x:Key="Lu.GlassToggle" TargetType="ToggleButton">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Grid>
+            <Ellipse x:Name="Disc" Fill="{DynamicResource Brush.Glass1}" Stroke="{DynamicResource Brush.Line1}" StrokeThickness="1" />
+            <Ellipse x:Name="Focus" Margin="-3" Stroke="{DynamicResource Brush.Text1}" StrokeThickness="2" Visibility="Collapsed" />
+            <Path x:Name="Drop" Width="12" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+               Data="M5,0.5 C5,0.5 0.7,5.6 0.7,8.9 A4.3,4.3 0 0 0 9.3,8.9 C9.3,5.6 5,0.5 5,0.5 Z"
+               Stroke="{DynamicResource Brush.Text2}" StrokeThickness="1.3" StrokeLineJoin="Round">
+              <Path.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                  <GradientStop Color="Transparent" Offset="0.55" />
+                  <GradientStop Color="{DynamicResource Color.Text2}" Offset="0.55" />
+                </LinearGradientBrush>
+              </Path.Fill>
+            </Path>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource Brush.Surface3}" />
+              <Setter TargetName="Drop" Property="Stroke" Value="{DynamicResource Brush.Text1}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource Brush.Surface3}" />
+              <Setter TargetName="Drop" Property="Stroke" Value="{DynamicResource Brush.Text1}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Focus" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- Glossy yellow action (D glossy): sharp white band on the upper half, warm shade at the bottom, a bright edge. -->
+  <LinearGradientBrush x:Key="Brush.AccentGloss" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#99FFFFFF" Offset="0" />
+    <GradientStop Color="#40FFFFFF" Offset="0.44" />
+    <GradientStop Color="#00FFFFFF" Offset="0.45" />
+    <GradientStop Color="#00A06E00" Offset="0.78" />
+    <GradientStop Color="#2EA06E00" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="Brush.AccentGlossRim" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#F2FFFFFF" Offset="0" />
+    <GradientStop Color="#66FFFFFF" Offset="0.35" />
+    <GradientStop Color="#1AFFFFFF" Offset="0.75" />
+    <GradientStop Color="#33A06E00" Offset="1" />
+  </LinearGradientBrush>
+</ResourceDictionary>

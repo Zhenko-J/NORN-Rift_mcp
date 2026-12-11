@@ -48,3 +48,9 @@ paths = [
   '''^LICENSE$''',
   '''^THIRD_PARTY\.md$''',
 ]
+# WPF resource keys (Brush.Surface1, P.Framboise300...) look like API keys to the
+# generic-api-key rule. Only an exact key name is allowed: a real secret never
+# has this shape.
+regexes = [
+  '''^(?:Brush|Color|P)\.[A-Za-z]+[0-9]{1,4}$''',
+]

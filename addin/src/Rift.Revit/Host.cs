@@ -75,6 +75,7 @@ public sealed class Host : IDisposable, IUiHost
     private InstanceInfo? _info;
     private string _version = "?";
     private string? _lastRefusal;
+    private volatile string? _document;
     private long _lastUnauthorizedCardTicks = long.MinValue / 2;
 
     /// <param name="bootstrapPath">Path of <c>Rift.Addin.dll</c>, which holds the ribbon commands (ADR-029 §1).</param>
@@ -109,6 +110,38 @@ public sealed class Host : IDisposable, IUiHost
         {
             _log.Write("activity card unavailable: " + ex);
             _card = null;
+        }
+
+        try
+        {
+            // Design I: the panel names the document shown in Revit; its title is kept as text, read by the panel's timer.
+            app.ViewActivated += (_, e) =>
+            {
+                try
+                {
+                    _document = e.Document?.Title;
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Autodesk.Revit.Exceptions.ApplicationException)
+                {
+                }
+            };
+            app.ControlledApplication.DocumentClosing += (_, e) =>
+            {
+                try
+                {
+                    if (e.Document is not null && string.Equals(e.Document.Title, _document, StringComparison.Ordinal))
+                    {
+                        _document = null;
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Autodesk.Revit.Exceptions.ApplicationException)
+                {
+                }
+            };
+        }
+        catch (Exception ex)
+        {
+            _log.Write("document title events unavailable: " + ex);
         }
 
         try
@@ -261,6 +294,15 @@ public sealed class Host : IDisposable, IUiHost
         // Ten consecutive authentication failures rotate the secret (ADR-002/003): the discovery file follows the new
         // generation so that a client re-reading it knows the key file changed.
         _secrets.Rotated += OnRotated;
+        // Design I: the ribbon's state button goes from off to connected once the server listens.
+        try
+        {
+            Ribbon.SetPaused(false, null);
+        }
+        catch (Exception ex)
+        {
+            _log.Write("ribbon state not shown: " + ex.Message);
+        }
         _log.Write("listening on \\\\.\\pipe\\" + _listener.PipeName + " discovery=" + path + " purged=" + purged.ToString(CultureInfo.InvariantCulture));
     }
 
@@ -382,7 +424,7 @@ public sealed class Host : IDisposable, IUiHost
         return new StatusSnapshot(_version, pause is { State: ServerState.Paused }, pause?.SinceUtc, _listener?.PipeName, _listener?.Served ?? 0,
             holder is null ? null : holder.Name + " " + holder.Version, holder?.Since, _lease?.Until, _secrets?.Generation ?? 0, _lastRefusal,
             EngineLine(), _card?.Enabled ?? _config.ActivityCard, _log.Path, coexistence,
-            _modes.Mode is { } mode ? WorkMode.Label(mode) + " · set by " + _modes.Source : null);
+            _modes.Mode is { } mode ? WorkMode.Label(mode) + " · set by " + _modes.Source : null, _document);
     }
 
     ActivitySnapshot IUiHost.Activity() => _activity.Snapshot();
@@ -390,6 +432,17 @@ public sealed class Host : IDisposable, IUiHost
     void IUiHost.OpenTools() => Invoke("tools.open", null);
 
     void IUiHost.TogglePause() => Invoke("server.toggle", null);
+
+    void IUiHost.OpenHistory() => Invoke("history.open", null);
+
+    /// <summary>The panel's Heimdall | Loki switch: same effect as the ribbon's mode button (the ribbon follows Changed).</summary>
+    void IUiHost.SetMode(string mode)
+    {
+        if (WorkMode.Parse(mode) is { } valid)
+        {
+            _modes.Set(valid, "Revit");
+        }
+    }
 
     /// <summary>The owner of a window: the command's Revit main window, else the one seen at start-up.</summary>
     private IntPtr Owner(object? arg)

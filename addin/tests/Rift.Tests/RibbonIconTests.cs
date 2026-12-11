@@ -140,7 +140,9 @@ public sealed class RibbonIconTests
             Assert.Matches(@"public sealed class " + command + @"\s*:\s*(IExternalCommand|RelayCommand|IExternalCommandAvailability)\b", bootstrap);
         }
         int buttons = Regex.Count(ribbon, "new PushButtonData\\(");
-        int images = Regex.Count(ribbon, @"^\s*SetImages\(\w+, Icons\.\w+, [\w.]+\);", RegexOptions.Multiline);
+        // A line pictogram, or (design I, 2026-12-10) a kit image with its line pictogram as the fallback.
+        int images = Regex.Count(ribbon, @"^\s*SetImages\(\w+, Icons\.\w+, [\w.]+\);", RegexOptions.Multiline)
+            + Regex.Count(ribbon, @"^\s*SetKitImages\(\w+, [^;]*Icons\.\w+[^;]*\);", RegexOptions.Multiline);
         Assert.Equal(buttons, images);
         Assert.DoesNotContain("BuildRibbon", bootstrap, StringComparison.Ordinal);
     }

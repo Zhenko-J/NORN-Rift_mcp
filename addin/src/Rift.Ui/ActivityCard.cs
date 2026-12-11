@@ -11,14 +11,16 @@ using System.Windows.Threading;
 
 using Rift.Core;
 using Rift.Core.Logging;
+using Rift.Ui.Kit;
 
 namespace Rift.Ui;
 
 /// <summary>
-/// The in-Revit activity card (ADR-023, UI gate 1): a small non-modal WPF window built in code (no XAML, no BAML lookup
-/// from the isolated load context), owned by Revit's main window, never activated, updated in place, hidden by a timer.
-/// Z_D01 card: paper <c>#EAE9E6</c>, 20 px corners, Consolas, one pastille, a micro-label, a lower-case aside; the code
-/// and the message only on failure. No numeral (accepted exception, gate 1). Never script text, never model data.
+/// The in-Revit activity card (ADR-023, UI gate 1): a small non-modal WPF window built in code (no compiled XAML, no BAML
+/// lookup from the isolated load context), owned by Revit's main window, never activated, updated in place, hidden by a
+/// timer. Design I: one resin block in the theme of Revit's interface (<see cref="Look"/>), Space Mono, the status as a
+/// form and a colour, a caption, a lower-case aside; the code and the message only on failure. No shadow and no
+/// <c>Effect</c>. Never script text, never model data.
 /// </summary>
 public sealed partial class ActivityCard : IDisposable
 {
@@ -27,7 +29,7 @@ public sealed partial class ActivityCard : IDisposable
     internal const int WsExToolWindow = 0x00000080;
 
     private readonly Window _window;
-    private readonly Ellipse _pastille;
+    private readonly Border _mark;
     private readonly TextBlock _label;
     private readonly TextBlock _aside;
     private readonly TextBlock _code;
@@ -40,43 +42,28 @@ public sealed partial class ActivityCard : IDisposable
     {
         _log = log;
         _owner = revitMainWindow;
-        _pastille = new Ellipse
-        {
-            Width = Theme.Size.Pastille,
-            Height = Theme.Size.Pastille,
-            StrokeThickness = Theme.Size.StrokeWidth,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _label = Text(Theme.Size.Label, Theme.Palette.Quiet);
+        _mark = new Border { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+        _label = Lu.Text(string.Empty, Lu.Text3, Lu.FsLabel, display: true, wrap: false);
         _label.Margin = new Thickness(10, 0, 0, 0);
         _label.VerticalAlignment = VerticalAlignment.Center;
         var head = new StackPanel { Orientation = Orientation.Horizontal };
-        head.Children.Add(_pastille);
+        head.Children.Add(_mark);
         head.Children.Add(_label);
 
-        _aside = Text(Theme.Size.Body, Theme.Palette.Ink);
+        _aside = Lu.Text(string.Empty, Lu.Text1, 14);
         _aside.Margin = new Thickness(0, 10, 0, 0);
-        _aside.TextWrapping = TextWrapping.Wrap;
-        _code = Text(Theme.Size.Label, Theme.Palette.Quiet);
+        _code = Lu.Text(string.Empty, Lu.Text3, Lu.FsLabel, display: true, wrap: false);
         _code.Margin = new Thickness(0, 10, 0, 0);
-        _message = Text(Theme.Size.BodySmall, Theme.Palette.SubInk);
+        _message = Lu.Text(string.Empty, Lu.Text2, 12);
         _message.Margin = new Thickness(0, 4, 0, 0);
-        _message.TextWrapping = TextWrapping.Wrap;
 
         var stack = new StackPanel();
         stack.Children.Add(head);
         stack.Children.Add(_aside);
         stack.Children.Add(_code);
         stack.Children.Add(_message);
-        var card = new Border
-        {
-            Background = Theme.Brush(Theme.Palette.Card),
-            CornerRadius = new CornerRadius(Theme.Radius.Panel),
-            Padding = new Thickness(Theme.Pad.Compact),
-            Margin = new Thickness(Theme.ShadowMargin),
-            Effect = Theme.CardShadow(),
-            Child = stack,
-        };
+        Border card = Lu.Resin(stack);
+        card.Margin = new Thickness(CardMargin);
         _window = new Window
         {
             WindowStyle = WindowStyle.None,
@@ -93,6 +80,7 @@ public sealed partial class ActivityCard : IDisposable
             Content = card,
             Title = Brand.Product + " activity",
         };
+        Look.Attach(_window);
         _window.SourceInitialized += (_, _) => ApplyNoActivate();
         _hide = new DispatcherTimer(DispatcherPriority.Background, _window.Dispatcher) { Interval = TimeSpan.FromSeconds(6) };
         _hide.Tick += (_, _) => Hide();
@@ -104,7 +92,11 @@ public sealed partial class ActivityCard : IDisposable
     /// <summary>For the tests: the window, the pastille and the texts as last shown.</summary>
     internal Window Window => _window;
 
-    internal Ellipse Pastille => _pastille;
+    /// <summary>The status form now shown (circle, square, cross or triangle).</summary>
+    internal Shape Pastille => (Shape)_mark.Child;
+
+    /// <summary>Room left around the block inside the transparent window (no shadow to keep: design I has none).</summary>
+    public const double CardMargin = 6;
 
     internal string Shown => _label.Text + "\n" + _aside.Text + "\n" + _code.Text + "\n" + _message.Text;
 
@@ -167,15 +159,7 @@ public sealed partial class ActivityCard : IDisposable
     /// <summary>Puts <paramref name="content"/> in place without showing the window (used by <see cref="Show"/> and the tests).</summary>
     internal void Fill(CardContent content)
     {
-        (Color fill, Color stroke) = content.State switch
-        {
-            PastilleState.Running => (Theme.Palette.Accent, Theme.Palette.Accent),
-            PastilleState.Failed => (Theme.Palette.Failure, Theme.Palette.Failure),
-            PastilleState.Paused => (Colors.Transparent, Theme.Palette.Stroke),
-            _ => (Theme.Palette.Ink, Theme.Palette.Ink),
-        };
-        _pastille.Fill = content.State == PastilleState.Paused ? Brushes.Transparent : Theme.Brush(fill);
-        _pastille.Stroke = Theme.Brush(stroke);
+        _mark.Child = Lu.Status(content.State, 14);
         _label.Text = (Brand.Product + " · " + content.Label).ToUpper(CultureInfo.InvariantCulture);
         _aside.Text = content.Aside;
         bool failed = content.Code is not null;
@@ -191,14 +175,6 @@ public sealed partial class ActivityCard : IDisposable
         IntPtr hwnd = new WindowInteropHelper(_window).EnsureHandle();
         return GetWindowLongW(hwnd, GwlExStyle);
     }
-
-    private static TextBlock Text(double size, Color ink) => new()
-    {
-        FontFamily = Theme.Mono,
-        FontSize = size,
-        Foreground = Theme.Brush(ink),
-        TextWrapping = TextWrapping.NoWrap,
-    };
 
     private void Place()
     {
