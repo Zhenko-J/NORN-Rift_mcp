@@ -225,8 +225,10 @@ async def test_a_batch_holding_a_deletion_needs_the_agreement() -> None:
     assert m.needs_agreement("tool", {"name": "batch", "inputs": {"items": items[:1]}}) is False
 
 
-# Field-delivery audit R8: a dry run that announces deletions asks before the keep,
-# whatever the tool: run_modify, a batch of non-deleting tools, any typed write.
+# Field-delivery audit R8 (ADR-051): a dry run of code written by the assistant (run_modify,
+# run_baked_tool, a batch holding one) that announces deletions asks before the keep; a typed
+# tool asks by its name (DELETES) or by an argument that removes (edit_curtain_grid
+# remove_segments), never by its receipt alone (Revit cascades: old sketch lines, fittings).
 
 
 def _modify(dry_run: bool) -> dict[str, Any]:
@@ -279,14 +281,70 @@ async def test_a_run_modify_that_deletes_nothing_is_kept_without_asking() -> Non
     await state.before("run", _modify(False), DOC)
 
 
-async def test_a_batch_whose_dry_run_deletes_asks_even_without_a_deleting_tool() -> None:
+async def test_a_typed_tool_whose_receipt_counts_deletions_does_not_ask() -> None:
+    # edit_wall_profile always deletes the old sketch lines: a Revit cascade, not a deletion.
+    state = m.ModeState(mode=m.HEIMDALL)
+    dry = _tool("edit_wall_profile", True, wall=5, profile_mm=[[0, 0], [1000, 0], [0, 1000]])
+    state.after("tool", dry, DOC, _dry("edit_wall_profile"))
+    await state.before("tool", {**dry, "dry_run": False}, DOC)
+
+
+async def test_a_batch_of_typed_tools_whose_receipt_counts_deletions_does_not_ask() -> None:
     state = m.ModeState(mode=m.HEIMDALL)
     items = [{"tool": "change_element_type", "inputs": {"elements": [1], "type": 7}}]
+    dry = {"name": "batch", "inputs": {"items": items}, "dry_run": True}
+    state.after("tool", dry, DOC, _dry("batch"))
+    await state.before("tool", {**dry, "dry_run": False}, DOC)
+
+
+async def test_a_batch_holding_a_run_modify_that_deletes_asks() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    items = [
+        {"tool": "rename_family_type", "inputs": {"type": 5, "new_name": "B"}},
+        {"tool": "run_modify", "inputs": {"script": "doc.Delete(ids)"}},
+    ]
     dry = {"name": "batch", "inputs": {"items": items}, "dry_run": True}
     state.after("tool", dry, DOC, _dry("batch"))
     with pytest.raises(RiftError) as ask:
         await state.before("tool", {**dry, "dry_run": False}, DOC)
     assert ask.value.code == "CONFIRM_IN_CHAT"
+
+
+async def test_a_baked_tool_run_that_deletes_asks() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    dry = {"name": "baked.run", "inputs": {"name": "clean"}, "dry_run": True, "timeout_s": 120}
+    state.after("tool", dry, DOC, _run_dry(4))
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", {**dry, "dry_run": False}, DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+    assert "4 deleted" in ask.value.message
+
+
+async def test_removing_curtain_grid_segments_asks_adding_lines_does_not() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    remove = _tool("edit_curtain_grid", True, wall=9, operation="remove_segments", segments=[1])
+    state.after("tool", remove, DOC, _dry("edit_curtain_grid", 0))
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", {**remove, "dry_run": False}, DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+    add = _tool("edit_curtain_grid", True, wall=9, operation="add_grid_lines", positions_mm=[500])
+    state.after("tool", add, DOC, _dry("edit_curtain_grid", 0))
+    await state.before("tool", {**add, "dry_run": False}, DOC)
+    item = {"tool": "edit_curtain_grid", "inputs": {"wall": 9, "operation": "remove_segments"}}
+    assert m.needs_agreement("tool", {"name": "batch", "inputs": {"items": [item]}}) is True
+
+
+async def test_the_question_names_up_to_ten_deleted_ids() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    samples = [{"id": 100 + i, "category": "(deleted)", "kind": "deleted"} for i in range(12)]
+    samples.insert(0, {"id": 7, "category": "Walls", "kind": "modified"})
+    response = _run_dry(12)
+    response["result"]["changes"]["samples"] = samples
+    state.after("run", _modify(True), DOC, response)
+    with pytest.raises(RiftError) as ask:
+        await state.before("run", _modify(False), DOC)
+    assert "deleted ids: 100, 101, 102, 103, 104, 105, 106, 107, 108, 109" in ask.value.message
+    assert "110" not in ask.value.message and " 7," not in ask.value.message
 
 
 async def test_a_preapproved_keep_that_deletes_asks_nothing_more() -> None:
