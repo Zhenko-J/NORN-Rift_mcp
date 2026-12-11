@@ -509,6 +509,26 @@ async def test_every_typed_tool_is_played_once_and_no_write_can_be_kept() -> Non
     assert report.to_dict()["summary"]["failed"] == 1
 
 
+async def test_list_keynotes_is_skipped_on_a_model_without_a_keynote_table() -> None:
+    # Recette T6, T-3: a project with no (loaded) keynote table is not a failure of the tool.
+    class NoKeynotes(FakeRevit):
+        async def call(self, op: str, args: dict[str, Any] | None = None, **kw: Any) -> dict:
+            if op == "tool" and (args or {}).get("name") == "list_keynotes":
+                raise RiftError("SCRIPT_ERROR", "the document has no keynote table")
+            out = await super().call(op, args, **kw)
+            if op == "run":
+                out["result"]["result"]["keynote_table"] = None
+            return out
+
+    report = await st.selftest_tools(NoKeynotes(), only=["list_keynotes"], stamp="1")
+    check = next(c for c in report.checks if c.name == "list_keynotes")
+    assert check.status == "skipped", check
+    assert "no keynote_table" in check.detail
+
+    played = await st.selftest_tools(FakeRevit(), only=["list_keynotes"], stamp="1")
+    assert next(c for c in played.checks if c.name == "list_keynotes").status == "ok"
+
+
 async def test_a_receipt_that_says_committed_fails_the_tool() -> None:
     revit = FakeRevit()
     revit.commit = True
