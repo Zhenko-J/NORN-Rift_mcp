@@ -20,11 +20,19 @@ public sealed class ModeGateTests
     /// <summary>A pipe-thread op that records the mode its request carried.</summary>
     private sealed class Echo : IOperationHandler
     {
-        public Echo(string op) => Op = op;
+        private readonly bool _reads;
+
+        public Echo(string op, bool reads = false)
+        {
+            Op = op;
+            _reads = reads;
+        }
 
         public string Op { get; }
 
         public bool NeedsApiThread => false;
+
+        public bool ReadsOnly(RequestEnvelope request) => _reads;
 
         public string? Seen { get; private set; }
 
@@ -120,5 +128,77 @@ public sealed class ModeGateTests
         Assert.Equal(WorkMode.Loki, _modes.Toggle("Revit"));
         Assert.Equal(WorkMode.Heimdall, _modes.Toggle("Revit"));
         Assert.False(_modes.Set(WorkMode.Heimdall, "chat"));
+    }
+
+    // R7: the mode is adopted only from a request that holds the write lease, never from a read.
+
+    private static ResponseEnvelope SendAs(RequestRouter router, string session, string op, string? mode, JsonObject? args = null)
+    {
+        var body = new JsonObject
+        {
+            ["v"] = "2.0", ["id"] = "m", ["op"] = op, ["timeout_s"] = 10, ["args"] = args ?? new JsonObject(),
+            ["client"] = new JsonObject { ["session_id"] = session, ["name"] = session, ["mode"] = mode },
+        };
+        return router.Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
+    }
+
+    private (RequestRouter Router, ModeGate Modes, Echo Write, Echo Read) Leased()
+    {
+        var modes = new ModeGate();
+        var write = new Echo("run");
+        var read = new Echo("context", reads: true);
+        var router = new RequestRouter(new IOperationHandler[] { write, read, new ModeOp(modes) }, new JobTable(TimeSpan.FromMinutes(1)),
+            new NoRunner(), () => new TargetInfo(1, 1, null), FileLog.Null, lease: new Rift.Core.Lease.LeaseManager(TimeSpan.FromMinutes(1)), modes: modes);
+        return (router, modes, write, read);
+    }
+
+    [Fact]
+    public void A_read_from_a_second_client_never_sets_the_mode_and_is_served_without_its_own()
+    {
+        (RequestRouter router, ModeGate modes, Echo _, Echo read) = Leased();
+        Assert.Equal("ok", SendAs(router, "holder", "run", null).Status);
+
+        ResponseEnvelope r = SendAs(router, "reader", "context", WorkMode.Loki);
+        Assert.Equal("ok", r.Status);
+        Assert.Null(modes.Mode);
+        Assert.Null(read.Seen);
+        Assert.Null(r.Target!.Mode);
+    }
+
+    [Fact]
+    public void The_holder_s_first_write_sets_the_mode_and_a_second_client_in_loki_cannot_change_it()
+    {
+        (RequestRouter router, ModeGate modes, Echo write, Echo read) = Leased();
+        Assert.Equal("ok", SendAs(router, "holder", "run", WorkMode.Heimdall).Status);
+        Assert.Equal(WorkMode.Heimdall, modes.Mode);
+
+        Assert.Equal("ok", SendAs(router, "reader", "context", WorkMode.Loki).Status);
+        Assert.Equal(WorkMode.Heimdall, read.Seen);
+        Assert.Equal(ErrorCodes.LeaseHeld, SendAs(router, "reader", "run", WorkMode.Loki).Error!.Code);
+        Assert.Equal(ErrorCodes.LeaseHeld, SendAs(router, "reader", "mode", WorkMode.Loki, new JsonObject { ["mode"] = WorkMode.Loki }).Error!.Code);
+        Assert.Equal(WorkMode.Heimdall, modes.Mode);
+        Assert.Equal(WorkMode.Heimdall, write.Seen);
+    }
+
+    [Fact]
+    public void The_holder_s_read_keeps_its_own_mode_but_does_not_set_it()
+    {
+        (RequestRouter router, ModeGate modes, Echo _, Echo read) = Leased();
+        Assert.Equal("ok", SendAs(router, "holder", "run", null).Status);
+
+        Assert.Equal("ok", SendAs(router, "holder", "context", WorkMode.Heimdall).Status);
+        Assert.Null(modes.Mode);
+        Assert.Equal(WorkMode.Heimdall, read.Seen);
+    }
+
+    [Fact]
+    public void Without_a_lease_a_read_does_not_set_the_mode_either()
+    {
+        var modes = new ModeGate();
+        var read = new Echo("context", reads: true);
+        var router = new RequestRouter(new IOperationHandler[] { read, new ModeOp(modes) }, new JobTable(TimeSpan.FromMinutes(1)),
+            new NoRunner(), () => new TargetInfo(1, 1, null), FileLog.Null, modes: modes);
+        Assert.Equal("ok", SendAs(router, "any", "context", WorkMode.Loki).Status);
+        Assert.Null(modes.Mode);
     }
 }
