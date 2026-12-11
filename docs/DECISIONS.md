@@ -569,3 +569,18 @@ Status: accepted 2026-12-11 (field-delivery audit R4). Amends ADR-036 (F-R2).
 4. **Loki is unchanged**: an unrestricted script gets the real modules.
 
 **Consequences.** A Heimdall script loses `string.Formatter`, `typing.get_type_hints`, `functools.wraps`, `functools.update_wrapper`, `copy.copy` and `copy.deepcopy` (`list(x)`, `dict(x)` or a JSON round trip copy plain data) (decorators still work; `lru_cache` keeps its own `update_wrapper`), and a literal like `'____'` or a name with a double underscore must be built. This is still a guard rail, not a proof (SECURITY.md): another module function with real globals that parses a string would be a new bridge, so a module added to the subset is read for this first.
+
+## ADR-049 — The field share pushes only what the field report reads
+
+Status: accepted 2026-12-11 (field-delivery audit R25, R69, R70). Amends ADR-047 §2.
+
+**Context.** ADR-047 had each machine push the whole ADR-040 zip every hour: script, request and result of every run, change histories, logs and `config.json`, redacted only for the user and machine names, with the first push covering 14 days. `field-report` reads `runs/*/response.json` and nothing else. A remote team would have sent project content to a shared folder without anyone choosing it.
+
+**Decision.**
+1. **The push holds what the report reads**: `runs/<run>/response.json` reduced to `outcome`, `title`, `reason`, `error`, `failure_messages`, `guard_notes` and `blocked` (so no `result` and no written values), the index lines of those runs, and a `manifest.json`. User and machine names stay redacted. Logs are not pushed (the report does not read them).
+2. **`script.py`, `request.json`, `result.json`, `history/`, logs and `config.json` stay on the machine.** They leave only through the manual `export_logs` / `rift-mcp export-logs`, unchanged.
+3. **Nothing older than the first activation is pushed.** `share.json` keeps `first_active_utc`: set when `rift-mcp share --dir` names a folder, cleared by `--off`, and set at the first push when the folder comes from `RIFT_SHARE_DIR`. A push starts no earlier than that date; the 14-day first push of ADR-047 no longer applies.
+4. **The share is visible.** `rift-mcp serve` prints one line on stderr when the share is active, with the folder, and `get_context` returns `server.share: {active, dir}`.
+5. **`field-report` reads `response.json` up to 8 MB** once unpacked; a larger entry is skipped with a warning in the report.
+
+**Consequences.** The shared folder holds failure summaries, not project content, apart from names inside error messages. A run whose detail is needed is fetched by hand with `export_logs`. A change of the fields the report reads must change `RESPONSE_KEYS` in `share.py` too.

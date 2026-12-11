@@ -29,12 +29,14 @@ import os
 import socket
 import sys
 import threading
+import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .discovery import data_root
-from .support import export_logs
+from .support import _names, _run_started, redact
 
 SHARE_FILE = "share.json"
 ENV_DIR = "RIFT_SHARE_DIR"
@@ -74,14 +76,22 @@ def load(root: Path | None = None) -> dict[str, Any]:
     raw_dir = data.get("dir") if isinstance(data.get("dir"), str) and data.get("dir") else None
     folder = _expand(raw_dir or os.environ.get(ENV_DIR) or None)
     label = data.get("label") if isinstance(data.get("label"), str) else None
-    last = data.get("last_push_utc")
-    last_dt: datetime | None = None
-    if isinstance(last, str):
-        try:
-            last_dt = datetime.fromisoformat(last.replace("Z", "+00:00"))
-        except ValueError:
-            last_dt = None
-    return {"dir": folder, "dir_raw": raw_dir, "label": label or None, "last_push_utc": last_dt}
+    return {
+        "dir": folder,
+        "dir_raw": raw_dir,
+        "label": label or None,
+        "last_push_utc": _when(data.get("last_push_utc")),
+        "first_active_utc": _when(data.get("first_active_utc")),
+    }
+
+
+def _when(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 def _expand(folder: str | None) -> str | None:
@@ -95,10 +105,12 @@ def _save(root: Path | None, settings: dict[str, Any]) -> None:
     base = _root(root)
     base.mkdir(parents=True, exist_ok=True)
     last = settings.get("last_push_utc")
+    first = settings.get("first_active_utc")
     data = {
         "dir": settings.get("dir_raw"),
         "label": settings.get("label"),
         "last_push_utc": last.isoformat() if isinstance(last, datetime) else None,
+        "first_active_utc": first.isoformat() if isinstance(first, datetime) else None,
     }
     tmp = base / (SHARE_FILE + f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -118,17 +130,21 @@ def configure(
     *,
     off: bool = False,
     root: Path | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Sets (or with ``off`` clears) the shared folder and the label; returns the settings."""
+    """Sets (or with ``off`` clears) the shared folder and the label; returns the settings.
+    Setting a folder stamps the first activation: nothing older is ever pushed (ADR-049)."""
     settings = load(root)  # dir_raw: the file's own value, never the environment variable
     if off:
         settings["dir_raw"] = None
+        settings["first_active_utc"] = None
     if folder is not None:
         path = Path(_expand(folder) or "")
         if not path.is_absolute() or "%" in str(path):
             raise ValueError(f"the shared folder must be an absolute path: {folder}")
         settings["dir_raw"] = folder.strip()  # kept as given, variables included
-        settings["last_push_utc"] = None  # a new folder gets the whole period
+        settings["last_push_utc"] = None
+        settings["first_active_utc"] = now or datetime.now(UTC)
     if label is not None:
         settings["label"] = check_label(label) if label.strip() else None
     _save(root, settings)
@@ -146,6 +162,98 @@ def status(root: Path | None = None) -> dict[str, Any]:
         "source": settings["label"] or machine_id(),
         "last_push_utc": last.isoformat() if last else None,
     }
+
+
+#: What ``field.build`` reads of a response.json; nothing else is pushed (ADR-049).
+RESPONSE_KEYS = (
+    "outcome",
+    "title",
+    "reason",
+    "error",
+    "failure_messages",
+    "guard_notes",
+    "blocked",
+)
+
+
+def _slim_response(text: str) -> str | None:
+    """The response reduced to the fields the field report reads: no ``result``, no written
+    values. None when it is not a JSON object."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    return json.dumps({k: data[k] for k in RESPONSE_KEYS if k in data}, ensure_ascii=False)
+
+
+def _write_field_zip(
+    path: Path,
+    *,
+    root: Path | None,
+    now: datetime,
+    since: datetime,
+    source: str,
+    user: str | None,
+    host: str | None,
+) -> dict[str, int]:
+    """Writes the field zip: ``runs/<run>/response.json`` (slim), the matching index lines and a
+    manifest. Scripts, requests, results, histories, logs and config stay on the machine (they
+    leave only through the manual ``export_logs``)."""
+    base = _root(root)
+    names = _names(user, host)
+    runs = base / "runs"
+    kept_folders: set[str] = set()
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        if runs.is_dir():
+            for folder in sorted(p for p in runs.iterdir() if p.is_dir()):
+                response = folder / "response.json"
+                started = _run_started(folder.name)
+                if started is None or started < since or not response.is_file():
+                    continue
+                try:
+                    slim = _slim_response(
+                        response.read_text(encoding="utf-8-sig", errors="replace")
+                    )
+                except OSError:
+                    continue
+                if slim is None:
+                    continue
+                zf.writestr(f"runs/{folder.name}/response.json", redact(slim, names))
+                kept_folders.add(folder.name)
+            index = runs / "runs-index.jsonl"
+            lines: list[str] = []
+            if index.is_file() and kept_folders:
+                for line in index.read_text(encoding="utf-8", errors="replace").splitlines():
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("folder") in kept_folders:
+                        lines.append(line)
+            if lines:
+                zf.writestr("runs/runs-index.jsonl", redact("\n".join(lines) + "\n", names))
+        manifest = {
+            "kind": "rift-field-share",
+            "exported_utc": now.isoformat(),
+            "since_utc": since.isoformat(),
+            "source": source,
+            "rift_mcp": __version__,
+            "counts": {"runs": len(kept_folders)},
+            "fields": list(RESPONSE_KEYS),
+        }
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+    return {"runs": len(kept_folders)}
+
+
+def describe(root: Path | None = None) -> dict[str, Any]:
+    """``{active, dir}`` for ``get_context``: is the field share pushing, and to which folder."""
+    try:
+        folder = load(root)["dir"]
+    except Exception:  # noqa: BLE001
+        folder = None
+    return {"active": bool(folder), "dir": folder}
 
 
 def push(
@@ -178,26 +286,23 @@ def push(
     last = settings["last_push_utc"]
     if not force and last is not None and now - last < MIN_INTERVAL:
         return {"ok": True, "pushed": False, "reason": "pushed less than 15 minutes ago"}
+    first_active = settings["first_active_utc"]
+    if first_active is None:  # a folder set by the environment: active from this first push
+        first_active = settings["first_active_utc"] = now
+        _save(root, settings)
     since = (last - OVERLAP) if last is not None else now - timedelta(days=FIRST_PUSH_DAYS)
+    since = max(since, first_active)  # nothing older than the first activation leaves the machine
     source = settings["label"] or machine_id(user, host)
     target = share / source
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
     final = target / f"rift-logs-{stamp}.zip"
     part_name = f"rift-logs-{stamp}.zip.part"
-    report = export_logs(
-        FIRST_PUSH_DAYS,
-        target,
-        root=root,
-        now=now,
-        user=user,
-        host=host,
-        since=since,
-        zip_name=part_name,
-        source=source,
+    target.mkdir(parents=True, exist_ok=True)
+    part = target / part_name
+    counts = _write_field_zip(
+        part, root=root, now=now, since=since, source=source, user=user, host=host
     )
-    part = Path(report["path"])
-    counts = report["counts"]
-    if not (counts["logs"] or counts["runs"] or counts["history"]):
+    if not counts["runs"]:
         part.unlink(missing_ok=True)  # the zip this call has just written, nothing else
         settings["last_push_utc"] = now
         _save(root, settings)
@@ -213,6 +318,7 @@ def push(
         "since_utc": since.isoformat(),
         "source": source,
         "counts": counts,
+        "first_active_utc": first_active.isoformat(),
     }
 
 
@@ -230,8 +336,14 @@ def push_quietly() -> None:
 def start_background(stop: threading.Event | None = None) -> threading.Thread | None:
     """Pushes now and every hour in a daemon thread; does nothing when no folder is set."""
     try:
-        if not load()["dir"]:
+        folder = load()["dir"]
+        if not folder:
             return None
+        print(
+            f"rift-mcp share: the field share is active, pushing to {folder} "
+            "(response summaries only; rift-mcp share --off stops it)",
+            file=sys.stderr,
+        )
     except Exception:  # noqa: BLE001
         return None
     stop = stop or threading.Event()

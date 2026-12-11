@@ -76,13 +76,32 @@ def safe_file_name(name: str) -> str:
     return cleaned[:120] or "schedule"
 
 
-def to_csv(columns: list[Any], rows: list[list[Any]], delimiter: str = ",") -> str:
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _cell(value: Any, raw: bool) -> str:
+    """One cell as text; unless ``raw``, a cell a spreadsheet would read as a formula (it starts
+    with ``= + - @``, a tab or a carriage return) gets a leading apostrophe. A plain number
+    (``-5``, ``+1.5``) is not a formula and is kept."""
+    text = "" if value is None else str(value)
+    if raw or not text.startswith(_FORMULA_START):
+        return text
+    try:
+        float(text)
+        return text
+    except ValueError:
+        return "'" + text
+
+
+def to_csv(
+    columns: list[Any], rows: list[list[Any]], delimiter: str = ",", raw: bool = False
+) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=delimiter, lineterminator="\r\n")
     if columns:
-        writer.writerow(["" if c is None else str(c) for c in columns])
+        writer.writerow([_cell(c, raw) for c in columns])
     for row in rows:
-        writer.writerow(["" if c is None else str(c) for c in row])
+        writer.writerow([_cell(c, raw) for c in row])
     return buffer.getvalue()
 
 
@@ -93,6 +112,7 @@ async def export_schedule_csv(
     *,
     delimiter: str = ",",
     overwrite: bool = False,
+    raw: bool = False,
     expected_document: str | None = None,
     timeout_s: int = 120,
     read_ref: Callable[[str], dict[str, Any]] = read_result_ref,
@@ -128,7 +148,7 @@ async def export_schedule_csv(
             "FILE_EXISTS", f"{path} exists; pass overwrite true to replace it", {"path": str(path)}
         )
     root.mkdir(parents=True, exist_ok=True)
-    path.write_text(to_csv(columns, rows, delimiter), encoding="utf-8-sig", newline="")
+    path.write_text(to_csv(columns, rows, delimiter, raw), encoding="utf-8-sig", newline="")
     return {
         "ok": True,
         "path": str(path),
