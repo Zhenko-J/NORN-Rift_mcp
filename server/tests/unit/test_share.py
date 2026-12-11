@@ -399,3 +399,37 @@ def test_r70_a_header_that_understates_the_size_does_not_defeat_the_cap(tmp_path
     report = field.build(tmp_path / "shared", 7, now=NOW)  # must not raise or read it all
     assert report["runs"] == 0 or report["runs"] == 1
     assert report["skipped_large"] + report["unreadable"] + report["runs"] == 1
+
+
+def test_final_review_i2_off_stops_a_share_set_by_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    monkeypatch.setenv(share.ENV_DIR, str(shared))
+    assert share.describe(root)["active"]
+    settings = share.configure(off=True, root=root)
+    assert settings["dir"] is None and settings["disabled"]
+    assert not share.describe(root)["active"]
+    _full_run(root, NOW + timedelta(hours=1), "after-off")
+    result = share.push(root=root, now=NOW + timedelta(hours=2))
+    assert not result["pushed"]
+    assert not list(shared.rglob("*.zip"))
+    # --dir turns it back on.
+    share.configure(str(shared), root=root, now=NOW)
+    assert share.describe(root)["active"]
+    assert not share.load(root)["disabled"]
+
+
+def test_final_review_i2_off_survives_a_push_and_reload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "rift"
+    monkeypatch.setenv(share.ENV_DIR, str(tmp_path))
+    share.configure(off=True, root=root)
+    stored = json.loads((root / share.SHARE_FILE).read_text(encoding="utf-8"))
+    assert stored["disabled"] is True
+    share.configure(label="pc-a", root=root)  # another setting keeps it off
+    assert share.load(root)["dir"] is None

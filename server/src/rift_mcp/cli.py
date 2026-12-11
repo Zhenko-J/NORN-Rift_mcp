@@ -147,7 +147,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     share.add_argument("--dir", default=None, help="absolute shared folder (it must exist)")
     share.add_argument("--label", default=None, help="name of this machine in the share")
-    share.add_argument("--off", action="store_true", help="stop pushing from this machine")
+    share.add_argument(
+        "--off",
+        action="store_true",
+        help="stop pushing from this machine, RIFT_SHARE_DIR included, until --dir",
+    )
     share.add_argument("--push", action="store_true", help="push what changed now")
 
     field_report = sub.add_parser(

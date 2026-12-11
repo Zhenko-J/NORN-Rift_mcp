@@ -6,7 +6,8 @@ refusals, timeouts) should reach whoever improves RIFT without anyone copying fo
 
 - ``share.json`` in the data folder names the shared folder (``dir``) and, optionally, a
   ``label`` for this machine; the ``RIFT_SHARE_DIR`` environment variable is used when the file
-  names no folder (an installer can set it for every user of a machine). Either may hold
+  names no folder (an installer can set it for every user of a machine); ``share --off`` writes
+  ``disabled`` in the file, which stops the variable too until ``share --dir``. Either may hold
   ``%VARIABLE%`` (such as ``%USERPROFILE%``): expanded at each push, written back as given, so
   one setting serves every user.
 - ``push`` writes the support zip of ``support.export_logs`` (same content, same redaction, never
@@ -74,11 +75,14 @@ def load(root: Path | None = None) -> dict[str, Any]:
     except (OSError, ValueError):
         data = {}
     raw_dir = data.get("dir") if isinstance(data.get("dir"), str) and data.get("dir") else None
-    folder = _expand(raw_dir or os.environ.get(ENV_DIR) or None)
+    # ``--off`` writes ``disabled``: it wins over the environment variable (final review I2).
+    disabled = data.get("disabled") is True
+    folder = None if disabled else _expand(raw_dir or os.environ.get(ENV_DIR) or None)
     label = data.get("label") if isinstance(data.get("label"), str) else None
     return {
         "dir": folder,
         "dir_raw": raw_dir,
+        "disabled": disabled,
         "label": label or None,
         "last_push_utc": _when(data.get("last_push_utc")),
         "first_active_utc": _when(data.get("first_active_utc")),
@@ -108,6 +112,7 @@ def _save(root: Path | None, settings: dict[str, Any]) -> None:
     first = settings.get("first_active_utc")
     data = {
         "dir": settings.get("dir_raw"),
+        "disabled": bool(settings.get("disabled")),
         "label": settings.get("label"),
         "last_push_utc": last.isoformat() if isinstance(last, datetime) else None,
         "first_active_utc": first.isoformat() if isinstance(first, datetime) else None,
@@ -133,12 +138,16 @@ def configure(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Sets (or with ``off`` clears) the shared folder and the label; returns the settings.
-    Setting a folder stamps the first activation: nothing older is ever pushed (ADR-049)."""
+    Setting a folder stamps the first activation: nothing older is ever pushed (ADR-049).
+    ``off`` also stops a folder set by ``RIFT_SHARE_DIR`` (``disabled`` in the file) until a
+    folder is set again."""
     settings = load(root)  # dir_raw: the file's own value, never the environment variable
     if off:
         settings["dir_raw"] = None
         settings["first_active_utc"] = None
+        settings["disabled"] = True
     if folder is not None:
+        settings["disabled"] = False
         path = Path(_expand(folder) or "")
         if not path.is_absolute() or "%" in str(path):
             raise ValueError(f"the shared folder must be an absolute path: {folder}")
@@ -158,6 +167,7 @@ def status(root: Path | None = None) -> dict[str, Any]:
     return {
         "dir": folder,
         "from_env": bool(folder) and not settings["dir_raw"],
+        "disabled": settings["disabled"],
         "reachable": bool(folder) and Path(folder).is_dir(),
         "source": settings["label"] or machine_id(),
         "last_push_utc": last.isoformat() if last else None,
