@@ -61,16 +61,25 @@ public static class PythonPolicy
     /// <summary>The reason given when the policy cannot analyse a script (fail closed).</summary>
     public const string Unanalysable = "the policy could not analyse this script";
 
-    /// <summary>Checks <paramref name="source"/> with <paramref name="engine"/>'s parser; empty when it is allowed or does not parse.</summary>
-    public static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused, HostProfile? profile = null)
+    /// <summary>
+    /// Checks <paramref name="source"/> with <paramref name="engine"/>'s parser; empty when it is allowed. A source the
+    /// parser cannot analyse gives one violation, <see cref="Unanalysable"/> (fail closed: the caller decides whether it is a
+    /// plain syntax error).
+    /// </summary>
+    public static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused, HostProfile? profile = null) =>
+        Check(engine, source, refused, profile, ExceptNarrower.Parse);
+
+    internal static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused, HostProfile? profile,
+        Func<ScriptEngine, string, PythonAst?> parse)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(refused);
-        PythonAst? ast = ExceptNarrower.Parse(engine, source);
+        ArgumentNullException.ThrowIfNull(parse);
+        PythonAst? ast = parse(engine, source);
         if (ast is null)
         {
-            return Array.Empty<PythonViolation>();
+            return new[] { new PythonViolation(1, "script", Unanalysable) };
         }
         var walker = new PolicyWalker(source, refused, profile);
         ast.Walk(walker);
