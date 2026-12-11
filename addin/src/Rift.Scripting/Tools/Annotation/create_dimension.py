@@ -111,9 +111,9 @@ if explicit:
     for r in explicit:
         if not isinstance(r, dict) or r.get("id") is None:
             raise ValueError("each reference is {id, kind, index?}, not %r" % (r,))
-        rk = r.get("kind", "center")
-        if rk not in ("center", "face", "grid", "level", "point"):
-            raise ValueError("reference kind must be center, face, grid, level or point, not '%s'" % rk)
+        rk = r.get("kind", "auto")
+        if rk not in ("auto", "center", "face", "grid", "level", "point"):
+            raise ValueError("reference kind must be auto, center, face, grid, level or point, not '%s'" % rk)
         entries.append((element(r.get("id")), rk, r.get("index")))
 else:
     for i in element_ids:
@@ -241,6 +241,6 @@ with tx("create_dimension"):
         values = [round(dim.Value * MM, 1) if dim.Value is not None else None]
     if all(x is None or abs(x) < 1e-6 for x in values):
         raise ValueError("the dimension measures nothing in view '%s' (references not visible, or parallel to the line)" % v.Name)
-result = {"id": iid(dim.Id), "view": v.Name, "kind": kind, "reference": mode, "type": name_of(dim_type) if dim_type is not None else None,
+result = {"id": iid(dim.Id), "view": v.Name, "kind": kind, "reference": None if explicit else mode, "type": name_of(dim_type) if dim_type is not None else None,
           "references": refs.Size, "elements": used, "values_mm": values, "total_mm": round(sum(x for x in values if x), 1),
           "line_mm": [pt_mm(dim_line.GetEndPoint(0)), pt_mm(dim_line.GetEndPoint(1))]}

@@ -11434,7 +11434,7 @@
               }
             ],
             "default": null,
-            "description": "[{id, kind: center|face|grid|level|point, index?}] explicit references instead of element_ids",
+            "description": "[{id, kind: auto|center|face|grid|level|point, index?; kind defaults to auto: a wall by its faces, anything else by its centre}] explicit references instead of element_ids",
             "title": "References"
           },
           "kind": {
