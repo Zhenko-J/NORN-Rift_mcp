@@ -16,6 +16,14 @@
     <EmbeddedResource Include="..\..\..\docs\pamphlet\tools.json" LogicalName="Rift.Ui.tools.json" Link="tools.json" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Design I (ADR-029 revision 2026-12-10): the theme dictionaries and the icon kit are embedded resources, read with
+         XamlReader.Parse and a PNG decoder on the resource stream. Never compiled to BAML, never reached through pack://
+         (unsafe in the isolated load context, ADR-023). -->
+    <Page Remove="Design\*.xaml" />
+    <EmbeddedResource Include="Design\*.xaml" LogicalName="Rift.Ui.Design.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Design\Icons\*.png" LogicalName="Rift.Ui.Icons.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Rift.Tests" />
   </ItemGroup>
 </Project>

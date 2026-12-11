@@ -48,11 +48,11 @@ internal static class Icons
     /// <summary>Lucide "inbox": the inbox of baked commands.</summary>
     public const string Inbox = "inbox";
 
-    /// <summary>Z#D01 ink <c>#191918</c>, on Revit's light theme (the theme file arrives with the UI work stream).</summary>
-    public static readonly Color InkOnLight = Color.FromRgb(0x19, 0x19, 0x18);
+    /// <summary>Design I ribbon: pictograms "au trait" in <c>#3A3A3A</c> on Revit's light ribbon (Z_D01 used <c>#191918</c>).</summary>
+    public static readonly Color InkOnLight = Color.FromRgb(0x3A, 0x3A, 0x3A);
 
-    /// <summary>Z#D01 card paper <c>#EAE9E6</c>, used as ink on Revit's dark theme (Z#D01 has no dark palette).</summary>
-    public static readonly Color InkOnDark = Color.FromRgb(0xEA, 0xE9, 0xE6);
+    /// <summary>Design I ribbon: <c>#E0E3E8</c> on Revit's dark ribbon (Z_D01 used <c>#EAE9E6</c>).</summary>
+    public static readonly Color InkOnDark = Color.FromRgb(0xE0, 0xE3, 0xE8);
 
     private const double Box = 24;
     private const double Stroke = 1.75;

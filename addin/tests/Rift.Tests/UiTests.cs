@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Windows;
 using System.Windows.Media;
 
 using Xunit;
@@ -82,15 +83,21 @@ public sealed class UiTests
             Assert.False(card.Window.Focusable);
             Assert.False(card.Window.Topmost);
 
+            // Design I: no accent on the card; the status is a form and a colour of the theme (Sable by default).
+            ResourceDictionary sable = Look.Palette(LookTheme.Sable);
+            Color Role(string key) => ((SolidColorBrush)sable[key]).Color;
+            Assert.Null(((UIElement)card.Window.Content).Effect);
+
             card.Fill(CardContent.Result("run_query", ResponseEnvelope.Accepted, null, null));
-            Assert.Equal(Theme.Palette.Accent, ((SolidColorBrush)card.Pastille.Fill).Color);
+            Assert.IsType<System.Windows.Shapes.Rectangle>(card.Pastille);
+            Assert.Equal(Role("Brush.StatusInfo"), ((SolidColorBrush)card.Pastille.Fill).Color);
 
             card.Fill(CardContent.Paused(new PauseInfo(ServerState.Paused, DateTimeOffset.UtcNow, "you")));
-            Assert.Equal(Colors.Transparent, ((SolidColorBrush)card.Pastille.Fill).Color);
-            Assert.Equal(Theme.Palette.Stroke, ((SolidColorBrush)card.Pastille.Stroke).Color);
+            Assert.IsType<System.Windows.Shapes.Path>(card.Pastille);
+            Assert.Equal(Role("Brush.StatusWarn"), ((SolidColorBrush)card.Pastille.Fill).Color);
 
             card.Fill(CardContent.Result("get_context", ResponseEnvelope.Refused, ErrorCodes.LeaseHeld, "held by another client"));
-            Assert.Equal(Theme.Palette.Failure, ((SolidColorBrush)card.Pastille.Fill).Color);
+            Assert.Equal(Role("Brush.StatusDanger"), ((SolidColorBrush)card.Pastille.Stroke).Color);
             Assert.Contains("LEASE_HELD", card.Shown, StringComparison.Ordinal);
             Assert.Contains("held by another client", card.Shown, StringComparison.Ordinal);
 

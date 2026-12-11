@@ -13,7 +13,10 @@ using Rift.Core.Protocol;
 
 namespace Rift.Ui;
 
-/// <summary>What the Status window shows (UI gate 3), taken by the host at each refresh. Never model data.</summary>
+/// <summary>
+/// What the Status window shows (UI gate 3), taken by the host at each refresh. Never model data; <c>Document</c> is the
+/// title of the document shown in Revit, as the panel of design I names it.
+/// </summary>
 public sealed record StatusSnapshot(
     string Version,
     bool Paused,
@@ -29,7 +32,8 @@ public sealed record StatusSnapshot(
     bool CardOn,
     string? LogPath,
     string? Coexistence,
-    string? Mode = null);
+    string? Mode = null,
+    string? Document = null);
 
 /// <summary>What the windows ask of the host (UI gate 3). Called on Revit's UI thread only.</summary>
 public interface IUiHost
@@ -47,6 +51,19 @@ public interface IUiHost
 
     /// <summary>Opens the tool catalogue (from the Status window; it has no ribbon button).</summary>
     void OpenTools();
+
+    /// <summary>Opens the History window (the panel's "history" link); same effect as the ribbon's History button.</summary>
+    void OpenHistory()
+    {
+    }
+
+    /// <summary>
+    /// Sets the working mode from the panel's Heimdall | Loki switch (<c>heimdall</c> or <c>loki</c>); same effect as the
+    /// ribbon's mode button: the last choice wins, the chat follows (ADR-037).
+    /// </summary>
+    void SetMode(string mode)
+    {
+    }
 }
 
 /// <summary>One line of History, formatted (UI gate 3): every text is ready to show.</summary>

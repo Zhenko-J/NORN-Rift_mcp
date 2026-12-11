@@ -1,0 +1,143 @@
+<!--
+  Design I (December 2026), copied from the design reference; only edits: this header, the comment of P.Noir700 and
+  Font.Ui = Space Mono first (Space Mono everywhere). Embedded in Rift.Ui and read with XamlReader.Parse (no BAML, no
+  pack:// URI in the isolated load context, ADR-023). Same keys as the reference: Rift.Ui/Look.cs reads them.
+  tokens.xaml: SHARED dictionary (theme-independent).
+    1. primitives  : Color  P.<Family><Level>        (mirror of the p-* primitives of tokens.css)
+    2. dimensions  : CornerRadius, Thickness, FontFamily, sizes
+    3. components  : Styles that read ONLY roles through DynamicResource
+                     (Brush.Surface1, Brush.Glass3, Brush.Text1, Brush.Accent ...).
+  The roles live in Theme.Noir.xaml and Theme.Sable.xaml (same keys).
+  Merge order: tokens.xaml, then ONE theme. Live switch = replace the theme
+  dictionary; everything is a DynamicResource, the interface follows.
+  Fonts Space Mono, Geist Mono (OFL) to embed in the add-in; Consolas fallback.
+  Figures: Space Mono (standard font), no dot-matrix font any more.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+  <!-- ===== 1. Primitives ===== -->
+  <Color x:Key="P.Noir1000">#FF000000</Color> <!-- Noir splash background -->
+  <Color x:Key="P.Noir950">#FF0E0E0E</Color> <!-- body of the icon resin -->
+  <Color x:Key="P.Noir900">#FF141413</Color> <!-- bed under the blurred plan (Noir) -->
+  <Color x:Key="P.Noir850">#FF181817</Color> <!-- tint of the "slab" glass (Noir) -->
+  <Color x:Key="P.Noir800">#FF1C1C1B</Color> <!-- tint of the "plate" glass (Noir) -->
+  <Color x:Key="P.Noir700">#FF1F1F1F</Color> <!-- Noir background, ink on yellow and on sand -->
+  <Color x:Key="P.Noir650">#FF282826</Color> <!-- raised surface (Noir) -->
+  <Color x:Key="P.Noir600">#FF33322F</Color> <!-- field, hover (Noir) -->
+  <Color x:Key="P.Noir500">#FF82807A</Color> <!-- control rule (Noir) -->
+  <Color x:Key="P.Noir400">#FFA6A298</Color> <!-- text 3 (Noir) -->
+  <Color x:Key="P.Noir300">#FFC2BEB4</Color> <!-- text 2 (Noir) -->
+  <Color x:Key="P.Creme100">#FFF8F6F0</Color> <!-- text 1 (Noir), LED on; never the main background -->
+  <Color x:Key="P.Sable100">#FFFDFBF7</Color> <!-- raised surface, "slab" glass (Sable) -->
+  <Color x:Key="P.Sable200">#FFFAF7F0</Color> <!-- Sable application background = sand of the plans, "plate" glass -->
+  <Color x:Key="P.Sable300">#FFF2EDE3</Color> <!-- field, hover (Sable) -->
+  <Color x:Key="P.Sable400">#FFE8E1D4</Color> <!-- bed under the blurred plan (Sable) -->
+  <Color x:Key="P.Sable500">#FF776E5F</Color> <!-- control rule (Sable) -->
+  <Color x:Key="P.Sable800">#FF58544C</Color> <!-- text 3 (Sable) -->
+  <Color x:Key="P.Sable850">#FF45423C</Color> <!-- text 2 (Sable) -->
+  <Color x:Key="P.Jaune500">#FFF2C200</Color> <!-- yellow: the ONLY action accent -->
+  <Color x:Key="P.Jaune400">#FFFFD02E</Color> <!-- accent hover (Noir) -->
+  <Color x:Key="P.Jaune600">#FFE0B400</Color> <!-- accent hover (Sable) -->
+  <Color x:Key="P.Terracotta500">#FFC8553D</Color> <!-- NORN_Forge motif (icon only) -->
+  <Color x:Key="P.Vert500">#FF3E9A6E</Color> <!-- Jormungandr motif, 16 px tint (icon only) -->
+  <Color x:Key="P.Sarcelle300">#FF5DBBD6</Color> <!-- compliant status (Noir) -->
+  <Color x:Key="P.Sarcelle700">#FF0E6577</Color> <!-- compliant status (Sable) -->
+  <Color x:Key="P.Ambre300">#FFF2994A</Color> <!-- to-adjust status (Noir) -->
+  <Color x:Key="P.Ambre800">#FF8A4300</Color> <!-- to-adjust status (Sable) -->
+  <Color x:Key="P.Framboise300">#FFF4708A</Color> <!-- missing / approval awaited status (Noir) -->
+  <Color x:Key="P.Framboise700">#FFA61E3D</Color> <!-- missing / approval awaited status (Sable) -->
+  <Color x:Key="P.Indigo200">#FFAAB0F0</Color> <!-- information status (Noir) -->
+  <Color x:Key="P.Indigo700">#FF3B4A9A</Color> <!-- information status (Sable) -->
+
+  <!-- ===== 2. Dimensions and type ===== -->
+  <CornerRadius x:Key="Radius.Sm">6</CornerRadius>
+  <CornerRadius x:Key="Radius.Md">12</CornerRadius>
+  <CornerRadius x:Key="Radius.Lg">20</CornerRadius>
+  <Thickness x:Key="Edge.Hairline">1</Thickness>
+  <Thickness x:Key="Pad.Plate">12,10,12,10</Thickness>
+  <sys:Double x:Key="Size.IconRibbonLarge">32</sys:Double>
+  <sys:Double x:Key="Size.IconRibbonSmall">16</sys:Double>
+  <sys:Double x:Key="Fs.Ui">13</sys:Double>
+  <sys:Double x:Key="Fs.Label">11</sys:Double>
+  <sys:Double x:Key="Fs.Counter">32</sys:Double>
+  <FontFamily x:Key="Font.Display">Space Mono, Consolas</FontFamily>
+  <FontFamily x:Key="Font.Ui">Space Mono, Consolas</FontFamily>
+  <Duration x:Key="Dur.Led">0:0:1.6</Duration>
+
+  <!-- ===== 3. Components (DynamicResource to the theme's roles) ===== -->
+  <Style x:Key="Lu.Pane" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}"/>
+  </Style>
+  <Style x:Key="Lu.Plate" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource Brush.Glass3}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassEdge}"/>
+    <Setter Property="BorderThickness" Value="{StaticResource Edge.Hairline}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}"/>
+    <Setter Property="Padding" Value="{StaticResource Pad.Plate}"/>
+  </Style>
+  <!-- Interface resin block: vertical gradient + 1 px edge. No Effect (no WPF blur or shadow).
+       Top gloss: put a second Border in the block (same radius, BorderThickness 0) in Brush.GlassSheen
+       over the top half. -->
+  <Style x:Key="Lu.Resin" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource Brush.Resin}"/>
+    <!-- D glossy (2026-12-11): a 1.5 px luminous rim, strong at the top left (Brush.ResinRim of the themes). -->
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ResinRim}"/>
+    <Setter Property="BorderThickness" Value="1.5"/>
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}"/>
+    <Setter Property="Padding" Value="20,18,20,18"/>
+  </Style>
+  <Style x:Key="Lu.Slab" TargetType="Border" BasedOn="{StaticResource Lu.Plate}">
+    <Setter Property="Background" Value="{DynamicResource Brush.Glass4}"/>
+  </Style>
+  <Style x:Key="Lu.Text1" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text1}"/>
+    <Setter Property="FontFamily" Value="{StaticResource Font.Ui}"/>
+    <Setter Property="FontSize" Value="{StaticResource Fs.Ui}"/>
+  </Style>
+  <Style x:Key="Lu.Text2" TargetType="TextBlock" BasedOn="{StaticResource Lu.Text1}">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text2}"/>
+  </Style>
+  <Style x:Key="Lu.Label" TargetType="TextBlock" BasedOn="{StaticResource Lu.Text1}">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text3}"/>
+    <Setter Property="FontSize" Value="{StaticResource Fs.Label}"/>
+  </Style>
+  <Style x:Key="Lu.Counter" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text1}"/>
+    <Setter Property="FontFamily" Value="{StaticResource Font.Display}"/>
+    <Setter Property="FontSize" Value="{StaticResource Fs.Counter}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <Style x:Key="Lu.ButtonPrimary" TargetType="Button">
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.AccentInk}"/>
+    <Setter Property="FontFamily" Value="{StaticResource Font.Display}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="{StaticResource Radius.Sm}" Padding="14,8">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentHover}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="Lu.ButtonSecondary" TargetType="Button" BasedOn="{StaticResource Lu.ButtonPrimary}">
+    <Setter Property="Background" Value="{DynamicResource Brush.Glass3}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text1}"/>
+  </Style>
+  <Style x:Key="Lu.Led" TargetType="Border">
+    <Setter Property="Width" Value="8"/>
+    <Setter Property="Height" Value="5"/>
+    <Setter Property="CornerRadius" Value="1.5"/>
+    <Setter Property="Margin" Value="1.5,0"/>
+    <Setter Property="Background" Value="{DynamicResource Brush.LedOff}"/>
+  </Style>
+</ResourceDictionary>
