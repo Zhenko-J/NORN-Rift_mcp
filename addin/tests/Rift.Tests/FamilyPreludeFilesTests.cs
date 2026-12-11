@@ -18,14 +18,14 @@ namespace Rift.Tests;
 /// rift_family's saving and loading out of Revit (ADR-050): the Revit objects are Python stand-ins set on the module, the
 /// run's staging is a recording <see cref="IRunFiles"/>.
 /// </summary>
-public sealed class FamilyPreludeFilesTests : IDisposable
+public sealed class FamilyPreludeFilesTests : IClassFixture<PythonEngineFixture>
 {
     private static readonly string Lib = string.Join("\\", "C:", "lib");
     private static readonly string Stage = string.Join("\\", "C:", "stage");
 
-    private readonly IronPythonEngine _engine = new(Array.Empty<System.Reflection.Assembly>(), Path.Combine(AppContext.BaseDirectory, "lib"));
+    private readonly IronPythonEngine _engine;
 
-    public void Dispose() => _engine.Dispose();
+    public FamilyPreludeFilesTests(PythonEngineFixture fixture) => _engine = fixture.Engine;
 
     /// <summary>What the module asked the run for.</summary>
     public sealed class RecordingFiles : IRunFiles

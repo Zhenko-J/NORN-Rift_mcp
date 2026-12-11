@@ -18,11 +18,11 @@ namespace Rift.Tests;
 /// <c>_common.py</c>, <c>family_tx</c>, <c>flex</c> and <c>visibility</c> of <c>rift_family</c>. The Revit objects are
 /// Python stand-ins; a transaction answers the status Revit would (a rollback at commit is a status, not an exception).
 /// </summary>
-public sealed class ScriptTransactionTests : IDisposable
+public sealed class ScriptTransactionTests : IClassFixture<PythonEngineFixture>
 {
-    private readonly IronPythonEngine _engine = new(Array.Empty<System.Reflection.Assembly>(), Path.Combine(AppContext.BaseDirectory, "lib"));
+    private readonly IronPythonEngine _engine;
 
-    public void Dispose() => _engine.Dispose();
+    public ScriptTransactionTests(PythonEngineFixture fixture) => _engine = fixture.Engine;
 
     /// <summary>Stand-ins for Transaction, TransactionGroup, the failure API and the statuses Revit answers.</summary>
     private const string Fakes = @"
@@ -94,6 +94,9 @@ class Transaction(object):
             if self.options.pre.PreprocessFailures(a) == 'ProceedWithRollBack':
                 log.append('cleared ' + str(a.options.clear))
                 status = 'RolledBack'
+            else:
+                # What reaches the write guard's FailuresProcessing after the preprocessor.
+                log.append('to guard ' + str([m.GetDescriptionText() for m in a.messages]))
         log.append('commit ' + self.name + ' ' + status)
         return status
     def RollBack(self):
@@ -254,6 +257,21 @@ failures_at_commit = lambda: [Message('Warning', 'slightly off axis'), Message('
     }
 
     [Fact]
+    public void Flex_deletes_the_warnings_of_a_type_so_they_never_reach_the_guard()
+    {
+        RunResult r = RunFamily(FlexFamily + @"
+fdoc = FDoc(['600', 'Warned'])
+failures_at_commit = lambda: [Message('Warning', 'slightly off axis')] if fdoc.FamilyManager.CurrentType.Name == 'Warned' else []
+result = [F.flex(fdoc), log]
+");
+        Assert.Null(r.Error);
+        Assert.Equal("ok", r.Value![0]!["Warned"]!.GetValue<string>());
+        string log = r.Value![1]!.ToJsonString();
+        Assert.Contains("\"to guard []\",\"commit rift: flex Warned Committed\"", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("slightly off axis", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Flex_inside_an_open_transaction_is_refused_rather_than_answering_ok()
     {
         RunResult r = RunFamily(FlexFamily + "fdoc.IsModifiable = True\nresult = F.flex(fdoc)\n");
@@ -337,4 +355,13 @@ F.SymbolicCurve = SymbolicCurve
         Assert.NotNull(r.Error);
         Assert.Contains("has no visibility settings", r.Error!.Message, StringComparison.Ordinal);
     }
+}
+
+/// <summary>One IronPython engine shared by the tests of a class (an engine serves many runs, as in the add-in):
+/// building one per test made these classes slow. Each test sets the module variables and stand-ins it needs.</summary>
+public sealed class PythonEngineFixture : IDisposable
+{
+    public IronPythonEngine Engine { get; } = new(Array.Empty<System.Reflection.Assembly>(), Path.Combine(AppContext.BaseDirectory, "lib"));
+
+    public void Dispose() => Engine.Dispose();
 }
