@@ -33,7 +33,7 @@ Dans `run_query`, mode Heimdall et Loki (ADR-052 : le délai de correspondance v
 1. `import re\nresult = re.match(r'^(a+)+$', 'a' * 40 + '!')` → erreur `RegexMatchTimeout` (« a regular expression ran longer than 5 s… ») en 5 s environ ; Revit reste réactif.
 2. `from System.Text.RegularExpressions import Regex\nresult = Regex.IsMatch('a' * 40 + '!', r'^(a+)+$')` → même erreur.
 3. `import re\nresult = re.sub(r'\s+', ' ', 'a  b')` → `'a b'` (les motifs ordinaires marchent, sans coût visible sur `audit_families`, qui en compile beaucoup : comparer sa durée avant et après).
-4. `import time\ntime.sleep(600)` avec `timeout_s: 3` → `TIMEOUT` en 3 à 4 s.
+4. `import time\ntime.sleep(600)` avec `timeout_s: 3`, en Heimdall et en Loki (ADR-053) → `TIMEOUT` en 3 à 4 s ; `cancel_job` arrête aussi le script pendant le `sleep`. Un appel dont le propre job dépasse son délai répond `TIMEOUT` avec `details.job_id` et `own_job: true`, jamais `TARGET_BUSY`.
 5. C# : `return System.Text.RegularExpressions.Regex.IsMatch("aaa", "a+");` → refus de compilation « needs a match timeout » ; avec `TimeSpan.FromSeconds(1)` en dernier argument, le script s'exécute.
 6. Outil typé qui compile un motif fourni par l'assistant : `analyze_view_names {pattern: "^(a+)+$"}` sur un projet dont une vue s'appelle `aaaa…a!` (40 a) → erreur de script en 5 s environ au lieu d'un Revit figé.
 

@@ -406,7 +406,15 @@ class RevitClient:
                     message=result.get("message"),
                 )
             if time.monotonic() >= deadline:
-                raise RiftError("TARGET_BUSY", f"job {job_id} still running", {"job_id": job_id})
+                # T6 recette T-4: this call's own job outlived the call's deadline. TARGET_BUSY
+                # read as another client holding Revit; the job is the caller's, left running.
+                state = str(result.get("state") or "running")
+                raise RiftError(
+                    "TIMEOUT",
+                    f"this call's own job {job_id} is still {state} past the call's deadline "
+                    f"(not another client): cancel_job {job_id} stops it, list_jobs shows it",
+                    {"job_id": job_id, "state": state, "own_job": True},
+                )
             # The pipe is free here: a cancel_job or list_jobs of another call goes through.
             time.sleep(POLL_GAP_S)
 
