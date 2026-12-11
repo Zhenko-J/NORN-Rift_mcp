@@ -200,7 +200,7 @@ try:
             except Exception as e:
                 warnings.append("railings not created inside the stairs edit (%s): call create_railing with host %d"
                                 % (getattr(e, "Message", str(e)), iid(stairs_id)))
-    scope.Commit(pre)
+    commit_scope(scope, pre, "create_stairs")
 finally:
     if scope.IsActive:
         scope.Cancel()

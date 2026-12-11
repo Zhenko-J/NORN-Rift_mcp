@@ -86,7 +86,7 @@ try:
                     for c in loop:
                         made.append(iid(doc.Create.NewModelCurve(c, sketch.SketchPlane).Id))
     if scope is not None:
-        scope.Commit(pre)
+        commit_scope(scope, pre, "edit_wall_profile")
 finally:
     if scope is not None and scope.IsActive:
         scope.Cancel()
