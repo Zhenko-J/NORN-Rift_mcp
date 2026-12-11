@@ -618,6 +618,20 @@ WRITE_KEYS = ("dry_run", "policy", "allow_reference")
 FAMILY_FILE_TOOLS = frozenset({"create_family", "edit_family"})
 
 
+def refuse_agent_tools_in_batch(items: Any) -> None:
+    """Field-delivery audit R1: the family tools run a body written by the assistant, under the
+    assistant's trust; ``batch`` runs its items with the shipped trust, so they run on their own
+    only (the add-in refuses them too)."""
+    for item in items if isinstance(items, list) else []:
+        tool = item.get("tool") if isinstance(item, dict) else None
+        if tool in FAMILY_FILE_TOOLS:
+            raise RiftError(
+                "BAD_REQUEST",
+                "create_family and edit_family cannot run inside batch; call them on their own "
+                f"('{tool}' runs code written by the assistant)",
+            )
+
+
 def _absolute(path: str) -> bool:
     p = str(path).strip().strip('"')
     return len(p) > 3 and (p[1:3] == ":\\" or p.startswith("\\\\"))
@@ -719,6 +733,8 @@ async def call_typed(
         if key in kwargs:
             args[key] = kwargs.pop(key)
     args["inputs"] = {k: v for k, v in kwargs.items() if v is not None}
+    if name == "batch":
+        refuse_agent_tools_in_batch(args["inputs"].get("items"))
     if name in FAMILY_FILE_TOOLS:
         paths = family_writes(name, args["inputs"])
         if paths:
