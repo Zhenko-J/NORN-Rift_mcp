@@ -397,13 +397,17 @@ _sys.modules[_name] = _m
         scope.SetVariable("report_progress", context.ReportProgress);
         if (trust is ScriptTrust.Shipped or ScriptTrust.Unrestricted)
         {
+            // Loki (ADR-037 §4): nothing is refused at import; code built from strings is still narrowed for the timeout.
+            // ADR-052: Loki's System is the real one but for the timed Regex.
+            object? lokiSystem = ImportGuard.Install(scope, _engine, name => refused.Add(name), source => ExceptNarrower.Narrow(_engine, source),
+                unrestricted: trust == ScriptTrust.Unrestricted);
             foreach (KeyValuePair<string, object?> extra in context.Extras)
             {
-                scope.SetVariable(extra.Key, extra.Value is ScriptNamespace ns ? ResolveNamespace(ns.Name) : extra.Value);
+                object? value = extra.Value is ScriptNamespace ns
+                    ? (ns.Name == "System" && lokiSystem is not null ? lokiSystem : ResolveNamespace(ns.Name))
+                    : extra.Value;
+                scope.SetVariable(extra.Key, value);
             }
-            // Loki (ADR-037 §4): nothing is refused at import; code built from strings is still narrowed for the timeout.
-            ImportGuard.Install(scope, _engine, name => refused.Add(name), source => ExceptNarrower.Narrow(_engine, source),
-                unrestricted: trust == ScriptTrust.Unrestricted);
             return scope;
         }
 
