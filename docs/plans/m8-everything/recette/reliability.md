@@ -28,7 +28,7 @@ Rien n'a été joué dans Revit (Revit et AutoCAD appartiennent à l'utilisateur
 
 ### 4. Expressions régulières et autres appels sans événement de trace
 
-Dans `run_query`, mode Heimdall, `timeout_s: 60` :
+Dans `run_query`, mode Heimdall et Loki (ADR-052 : le délai de correspondance vaut aussi en Loki ; jouer les points 1, 2 et 5 dans les deux modes), `timeout_s: 60` :
 
 1. `import re\nresult = re.match(r'^(a+)+$', 'a' * 40 + '!')` → erreur `RegexMatchTimeout` (« a regular expression ran longer than 5 s… ») en 5 s environ ; Revit reste réactif.
 2. `from System.Text.RegularExpressions import Regex\nresult = Regex.IsMatch('a' * 40 + '!', r'^(a+)+$')` → même erreur.

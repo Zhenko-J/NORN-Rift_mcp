@@ -138,7 +138,8 @@ public static class CSharpPolicy
     /// <param name="profile">The host whose namespaces, denied types and deferred members apply (ADR-038); Revit's when null.</param>
     /// <param name="unrestricted">
     /// The Loki mode (ADR-037 §4): only event subscriptions are refused (the handler would stop at its first timeout check,
-    /// inside the host's own dispatch); every namespace, type and member is allowed.
+    /// inside the host's own dispatch) and, since ADR-052, a regular expression without a match timeout; every namespace,
+    /// type and other member is allowed.
     /// </param>
     public static IReadOnlyList<CSharpViolation> CheckSymbols(SyntaxNode body, SemanticModel model, int lineOffset, HostProfile? profile = null, bool unrestricted = false,
         RunPurpose purpose = RunPurpose.Query)
@@ -155,10 +156,6 @@ public static class CSharpPolicy
                 found.Add(new CSharpViolation(Line(n, lineOffset), ev.ToDisplayString(), "event subscriptions are not allowed: the handler would run after the guard"));
                 continue;
             }
-            if (unrestricted)
-            {
-                continue;
-            }
             if (n is not (SimpleNameSyntax or MemberAccessExpressionSyntax or ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax
                 or QualifiedNameSyntax or InvocationExpressionSyntax or ElementAccessExpressionSyntax or PredefinedTypeSyntax))
             {
@@ -168,7 +165,9 @@ public static class CSharpPolicy
             IEnumerable<ISymbol> symbols = info.Symbol is { } s ? new[] { s } : info.CandidateSymbols;
             foreach (ISymbol symbol in symbols)
             {
-                string? reason = Refusal(symbol, profile, purpose);
+                // ADR-052: in Loki only a regular expression without a match timeout is refused (no checkpoint can stop
+                // it, and Revit's process-wide default timeout is infinite and read once).
+                string? reason = unrestricted ? RegexRefusal(symbol, symbol.ContainingType) : Refusal(symbol, profile, purpose);
                 if (reason is not null && seen.Add((Line(n, lineOffset), symbol.ToDisplayString())))
                 {
                     found.Add(new CSharpViolation(Line(n, lineOffset), symbol.ToDisplayString(), reason));

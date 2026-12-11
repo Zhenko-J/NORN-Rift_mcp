@@ -145,6 +145,75 @@ public sealed class ReliabilityTests : IDisposable
         Assert.Equal("[true,true]", r.Value!.ToJsonString());
     }
 
+    // ── Loki (ADR-052): the match timeout holds in an unrestricted script too ────────────────────
+
+    /// <summary>The same victim: without the guard (Loki before ADR-052) such a run never ends, as in the T6 recette.</summary>
+    private const string LokiVictim = Victim;
+
+    [Theory]
+    [InlineData("import re\nresult = re.match(r'" + Catastrophic + "', " + LokiVictim + ")\n")]
+    [InlineData("import re\nresult = re.compile(r'" + Catastrophic + "').search(" + LokiVictim + ")\n")]
+    [InlineData("from re import fullmatch\nresult = fullmatch(r'(a+)+', " + LokiVictim + ")\n")]
+    [InlineData("from System.Text.RegularExpressions import Regex\nresult = Regex.IsMatch(" + LokiVictim + ", r'" + Catastrophic + "')\n")]
+    [InlineData("from System.Text.RegularExpressions import Regex\nresult = Regex(r'" + Catastrophic + "').Match(" + LokiVictim + ").Success\n")]
+    [InlineData("import System\nresult = System.Text.RegularExpressions.Regex.IsMatch(" + LokiVictim + ", r'" + Catastrophic + "')\n")]
+    [InlineData("import System.Text.RegularExpressions as rx\nresult = rx.Regex.IsMatch(" + LokiVictim + ", r'" + Catastrophic + "')\n")]
+    [InlineData("from System.Text import RegularExpressions\nresult = RegularExpressions.Regex.IsMatch(" + LokiVictim + ", r'" + Catastrophic + "')\n")]
+    [InlineData("result = System.Text.RegularExpressions.Regex.Replace(" + LokiVictim + ", r'" + Catastrophic + "', 'x')\n")]
+    public void A_catastrophic_pattern_in_Loki_ends_with_the_same_error(string code)
+    {
+        var sw = Stopwatch.StartNew();
+        RunResult r = RunPython(code, 1, ScriptTrust.Unrestricted);
+        sw.Stop();
+        Assert.NotNull(r.Error);
+        Assert.Equal("RegexMatchTimeout", r.Error!.Type);
+        Assert.Contains("regular expression ran longer than 1 s", r.Error.Message, StringComparison.Ordinal);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(8), sw.Elapsed.ToString());
+    }
+
+    [Fact]
+    public void Loki_keeps_its_real_modules_and_its_System()
+    {
+        RunResult r = RunPython("""
+            import clr
+            import System
+            from System.Diagnostics import Stopwatch
+            from System.Text.RegularExpressions import *
+            import re
+            result = [
+                System.IO.Path.GetFileName('a/b.txt'),
+                Stopwatch.StartNew().IsRunning,
+                Regex.IsMatch('abc', 'b'),
+                RegexOptions.IgnoreCase == System.Text.RegularExpressions.RegexOptions.IgnoreCase,
+                Regex.Match('x42', r'\d+').Value,
+                re.sub('a+', 'b', 'caat'),
+            ]
+            """, 30, ScriptTrust.Unrestricted);
+        Assert.Null(r.Error);
+        Assert.Equal("""["b.txt",true,true,true,"42","cbt"]""", r.Value!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("return Regex.IsMatch(\"aaa\", \"a+\");")]
+    [InlineData("return new Regex(\"a+\").IsMatch(\"aaa\");")]
+    [InlineData("return new Regex(\"a+\", RegexOptions.None, Regex.InfiniteMatchTimeout).IsMatch(\"aaa\");")]
+    public void A_csharp_regex_without_a_match_timeout_is_refused_in_Loki_too(string source)
+    {
+        CompileResult c = s_csharp.Value.Compile(Qualified(source), "<agent-script>", ScriptTrust.Unrestricted);
+        Assert.False(c.Ok);
+        Assert.Contains("needs a match timeout", c.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_csharp_regex_with_a_timeout_and_the_rest_of_Loki_still_compile()
+    {
+        CompileResult c = s_csharp.Value.Compile(Qualified("""
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            return new Regex("a+", RegexOptions.None, TimeSpan.FromSeconds(1)).IsMatch("aaa") && sw.IsRunning;
+            """), "<agent-script>", ScriptTrust.Unrestricted);
+        Assert.True(c.Ok, c.Message);
+    }
+
     [Fact]
     public void Time_sleep_is_cut_by_the_cooperative_timeout()
     {

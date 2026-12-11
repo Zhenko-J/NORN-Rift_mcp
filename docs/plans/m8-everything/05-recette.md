@@ -438,7 +438,7 @@ Rien n'a été joué dans Revit (Revit et AutoCAD appartiennent à l'utilisateur
 
 ### 4. Expressions régulières et autres appels sans événement de trace
 
-Dans `run_query`, mode Heimdall, `timeout_s: 60` :
+Dans `run_query`, mode Heimdall et Loki (ADR-052 : le délai de correspondance vaut aussi en Loki ; jouer les points 1, 2 et 5 dans les deux modes), `timeout_s: 60` :
 
 1. `import re\nresult = re.match(r'^(a+)+$', 'a' * 40 + '!')` → erreur `RegexMatchTimeout` (« a regular expression ran longer than 5 s… ») en 5 s environ ; Revit reste réactif.
 2. `from System.Text.RegularExpressions import Regex\nresult = Regex.IsMatch('a' * 40 + '!', r'^(a+)+$')` → même erreur.
@@ -460,7 +460,7 @@ Points déclarés par le fragment `reliability` :
 - [ ] cancel_job while a call waits: run_query `while True: pass` with timeout_s 120; while it runs, list_jobs (another call) shows the job (tool run_query, state running, age growing); cancel_job with its job_id answers cancel requested and the first call ends within 3 s with outcome cancelled.
 - [ ] A long run_modify (a 30 s loop that creates levels) cancelled by cancel_job: the answer says cancelled, no 'Agent: ...' undo entry appears, no created level stays.
 - [ ] Rediscovery: get_context once, close and restart Revit (same document), wait for the RIFT ribbon, call get_context without pid: ok at the first call, with rediscovered {from_pid, to_pid}; no TARGET_LOST.
-- [ ] A catastrophic regular expression in a Heimdall run_query, `import re; result = re.match(r'^(a+)+$', 'a' * 40 + '!')` with timeout_s 60: error RegexMatchTimeout after about 5 s, Revit stays responsive; the same with System.Text.RegularExpressions.Regex.IsMatch.
+- [ ] A catastrophic regular expression in a Heimdall run_query, then in a Loki one (ADR-052), `import re; result = re.match(r'^(a+)+$', 'a' * 40 + '!')` with timeout_s 60: error RegexMatchTimeout after about 5 s, Revit stays responsive; the same with System.Text.RegularExpressions.Regex.IsMatch.
 - [ ] Activity card: during a long job it no longer shows a 'running' line every two seconds (quiet polls are not reported).
 - [ ] rift-mcp selftest --tools on a SANDBOX copy: every typed tool appears once as ok, refused, failed or skipped; afterwards Revit's undo list is unchanged and RIFT's history holds dry-run receipts only.
 
