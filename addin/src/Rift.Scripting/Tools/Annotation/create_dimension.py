@@ -1,7 +1,7 @@
 # rift-tool: write
 # Create a linear or aligned dimension string between walls, grids, levels, reference planes and family instances; the
 # references are built by the script from the element ids, never taken from a stable-reference string (rvt-mcp's
-# create_dimensions). inputs: view, element_ids, reference=center, references, kind=aligned, line_from_mm,
+# create_dimensions). inputs: view, element_ids, reference=auto, references, kind=aligned, line_from_mm,
 # line_to_mm, offset_mm=1000, type
 v = require_document_view(arg("view", required=True))
 if isinstance(v, ViewSchedule) or isinstance(v, ViewSheet) or v.ViewType in (ViewType.DraftingView, ViewType.Legend, ViewType.ProjectBrowser):
@@ -14,9 +14,11 @@ if kind in ("angular", "radial"):
                      "aligned and linear dimensions are available" % kind)
 if kind not in ("aligned", "linear"):
     raise ValueError("kind must be aligned, linear, angular or radial, not '%s'" % kind)
-mode = arg("reference", "center") or "center"
-if mode not in ("center", "faces", "both"):
-    raise ValueError("reference must be center, faces or both, not '%s'" % mode)
+# auto: walls by their two faces (a wall's centreline gives no dimensionable reference in its view geometry), every other
+# element by its centre; exterior / interior: one face of each wall (family instances use their centre).
+mode = arg("reference", "auto") or "auto"
+if mode not in ("auto", "center", "faces", "both", "exterior", "interior"):
+    raise ValueError("reference must be auto, center, faces, both, exterior or interior, not '%s'" % mode)
 explicit = arg("references") or []
 element_ids = arg("element_ids") or []
 if explicit and element_ids:
@@ -136,11 +138,14 @@ def wall_refs(w, want, index):
         r = geometry_line_ref(w)
         # to check in Revit: a wall's location line comes back as a referenceable Line in its non-visible view geometry
         if r is None:
-            raise ValueError("wall %d gives no centreline reference in view '%s': use reference 'faces'" % (iid(w.Id), v.Name))
+            raise ValueError("wall %d gives no centreline reference in view '%s': use reference 'faces', 'exterior' or "
+                             "'interior' (or 'auto', which picks the faces)" % (iid(w.Id), v.Name))
         out.append(r)
-    if want in ("faces", "both"):
+    if want in ("faces", "both", "exterior", "interior"):
         faces = []
-        for side in (ShellLayerType.Exterior, ShellLayerType.Interior):
+        sides = {"exterior": (ShellLayerType.Exterior,), "interior": (ShellLayerType.Interior,)}.get(
+            want, (ShellLayerType.Exterior, ShellLayerType.Interior))
+        for side in sides:
             refs = HostObjectUtils.GetSideFaces(w, side)
             if refs is not None and refs.Count:
                 faces.append(refs[0])
@@ -158,7 +163,7 @@ def instance_refs(fi, want, index):
     sides = (FamilyInstanceReferenceType.Left, FamilyInstanceReferenceType.Right) if along_hand else \
         (FamilyInstanceReferenceType.Front, FamilyInstanceReferenceType.Back)
     out = []
-    if want in ("center", "both"):
+    if want in ("center", "both", "auto", "exterior", "interior"):
         refs = fi.GetReferences(center)
         if not refs or refs.Count == 0:
             raise ValueError("family instance %d has no %s reference plane" % (iid(fi.Id), str(center)))
@@ -192,6 +197,8 @@ used = []
 for el, want, index in entries:
     if want == "face":
         want = "faces"
+    if want == "auto":
+        want = "faces" if isinstance(el, Wall) else "center"
     if want in ("grid", "level") or isinstance(el, (Grid, Level, ReferencePlane)):
         got = [datum_ref(el)]
     elif want == "point":
@@ -201,13 +208,15 @@ for el, want, index in entries:
             raise ValueError("wall %d is not perpendicular to the dimension direction" % iid(el.Id))
         got = wall_refs(el, want, index)
     elif isinstance(el, FamilyInstance):
+        if want in ("exterior", "interior"):
+            want = "center"
         got = instance_refs(el, want, index)
     else:
         measure_dir(el)  # raises with the list of what can be dimensioned
         got = []
     for r in got:
         refs.Append(r)
-    used.append({"id": iid(el.Id), "category": cat_name(el), "references": len(got)})
+    used.append({"id": iid(el.Id), "category": cat_name(el), "references": len(got), "reference": want})
 if refs.Size < 2:
     raise ValueError("a dimension needs at least two references; these elements give %d" % refs.Size)
 
@@ -232,6 +241,6 @@ with tx("create_dimension"):
         values = [round(dim.Value * MM, 1) if dim.Value is not None else None]
     if all(x is None or abs(x) < 1e-6 for x in values):
         raise ValueError("the dimension measures nothing in view '%s' (references not visible, or parallel to the line)" % v.Name)
-result = {"id": iid(dim.Id), "view": v.Name, "kind": kind, "type": name_of(dim_type) if dim_type is not None else None,
+result = {"id": iid(dim.Id), "view": v.Name, "kind": kind, "reference": mode, "type": name_of(dim_type) if dim_type is not None else None,
           "references": refs.Size, "elements": used, "values_mm": values, "total_mm": round(sum(x for x in values if x), 1),
           "line_mm": [pt_mm(dim_line.GetEndPoint(0)), pt_mm(dim_line.GetEndPoint(1))]}
