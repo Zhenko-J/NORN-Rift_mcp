@@ -84,7 +84,7 @@ Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier.
 | R22 | familles | à corriger | `NewBlend` avec deux profils coplanaires (doute) | _family.py:647-660 | à vérifier en recette |
 | R23 | interface | à corriger | `PaintToggle` non protégé dans `Ribbon.Build` : une exception du rendu LED empêche la création des boutons status, mode et history | addin/src/Rift.Revit/Ui/Ribbon.cs:101 | ouvert |
 | R24 | interface | à corriger | `Build()` appelé depuis le `DispatcherTimer` sans garde, et les décodages d'icône ne rattrapent que `InvalidOperationException` : exception non gérée au dispatcher de Revit | addin/src/Rift.Ui/Windows/RiftWindow.cs:147,182 ; StatusWindow.cs:114,290 ; Look.cs:252-259 | ouvert |
-| R25 | sécurité | à corriger | le partage terrain pousse chaque heure tout le dossier des runs (script, requête, résultat, historique, logs, config) alors que `field-report` ne lit que `response.json` ; la rédaction est partielle, premier envoi sur 14 jours | server/src/rift_mcp/share.py:187-196 ; support.py:164-170 ; field.py:124 | ouvert |
+| R25 | sécurité | à corriger | le partage terrain pousse chaque heure tout le dossier des runs (script, requête, résultat, historique, logs, config) alors que `field-report` ne lit que `response.json` ; la rédaction est partielle, premier envoi sur 14 jours | server/src/rift_mcp/share.py:187-196 ; support.py:164-170 ; field.py:124 | corrigé (578b9d6) |
 | R26 | socle | mineur | `Completed?.Invoke` hors try et `EnqueueUi` n'attrape que `OperationException` : connexion fermée sans réponse après un changement gardé, relance possible | RequestRouter.cs:224 ; Host.cs:574-584 | ouvert |
 | R27 | socle | mineur | second `Raise()` après TimedOut seulement journalisé : `REVIT_BUSY` trompeur après 30 s | addin/src/Rift.Revit/Dispatch/RevitDispatcher.cs:158-162 | ouvert |
 | R28 | socle | mineur | `expected_document` par titre seul : deux documents de même titre passent | addin/src/Rift.Scripting/Runs/RunQueryOp.cs:765-767 | ouvert |
@@ -128,7 +128,7 @@ Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier.
 | R66 | interface | mineur | `Coexistence.Detect` (GetAssemblies) deux fois par seconde sur le thread UI | Host.cs:416 ; StatusWindow.cs:75-79 | ouvert |
 | R67 | interface | mineur | largeurs fixes pensées pour Space Mono, à vérifier avec le repli Consolas | Look.cs:61 ; Design/tokens.xaml:13,65-66 | ouvert |
 | R68 | sécurité | mineur | la politique Python passe quand l'analyse échoue (fail-open) : sûreté fondée sur l'identité de deux grammaires, pas d'exploitation démontrée | addin/src/Rift.Scripting/Python/PythonPolicy.cs:65-69 ; ExceptNarrower.cs:63-78 | corrigé (3faca69) |
-| R69 | sécurité | mineur | `to_csv` ne neutralise pas les cellules commençant par `=`, `+`, `-` ou `@` (injection de formules à l'ouverture dans Excel) | server/src/rift_mcp/tools/ops.py:79-85 | ouvert |
-| R70 | sécurité | mineur | `field-report` décompresse `response.json` sans limite de taille (bombe de décompression) | server/src/rift_mcp/field.py:154 | ouvert |
+| R69 | sécurité | mineur | `to_csv` ne neutralise pas les cellules commençant par `=`, `+`, `-` ou `@` (injection de formules à l'ouverture dans Excel) | server/src/rift_mcp/tools/ops.py:79-85 | corrigé (578b9d6) |
+| R70 | sécurité | mineur | `field-report` décompresse `response.json` sans limite de taille (bombe de décompression) | server/src/rift_mcp/field.py:154 | corrigé (578b9d6) |
 
 Aucun constat bloquant `A-n` : toutes les commandes de l'audit automatique passent.
