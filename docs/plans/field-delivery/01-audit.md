@@ -61,8 +61,8 @@ Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier.
 |---|---|---|---|---|---|
 | N-1 | poste / outillage | mineur | `uv run` sans `--no-sync` échoue quand le serveur MCP RIFT tourne : l'exe du venv est verrouillé | `error: failed to remove file ...\server\.venv\Scripts\rift-mcp.exe ... (os error 32)` | ouvert, à noter dans la documentation de vérification si utile |
 | R1 | socle, familles | bloquant | `batch` exécute ses items sans `trust` (défaut Shipped) : le corps de `create_family`/`edit_family` passe sans politique Heimdall ; refuser tout item `RunsAsAgent` dans un batch | addin/src/Rift.Scripting/Tools/TypedToolOp.cs:72-73,107-108 ; RunQueryOp.cs:146-148 | corrigé (0b89f49) |
-| R2 | familles | bloquant | le .rfa est écrit (SaveAs) avant la décision de garder : un échec ou Annuler laisse le fichier, et avec overwrite l'original est perdu alors que le message dit « rolled back » (touche ADR-041 §1, nouvel ADR) | Families/create_family.py:63-80 ; edit_family.py:61-67 ; RunQueryOp.cs:278-332 | ouvert |
-| R3 | familles | bloquant | `F.load` nomme la famille d'après `fdoc.Title` : peut écraser une famille « Family1 » de l'utilisateur sans accord, échoue si `name` existe | _family.py:990-999 ; create_family.py:65-69 | ouvert |
+| R2 | familles | bloquant | le .rfa est écrit (SaveAs) avant la décision de garder : un échec ou Annuler laisse le fichier, et avec overwrite l'original est perdu alors que le message dit « rolled back » (touche ADR-041 §1, nouvel ADR) | Families/create_family.py:63-80 ; edit_family.py:61-67 ; RunQueryOp.cs:278-332 | corrigé (f12b4da) |
+| R3 | familles | bloquant | `F.load` nomme la famille d'après `fdoc.Title` : peut écraser une famille « Family1 » de l'utilisateur sans accord, échoue si `name` existe | _family.py:990-999 ; create_family.py:65-69 | corrigé (f12b4da) |
 | R4 | sécurité | bloquant | la politique Python d'Heimdall se contourne par `string.Formatter` et `typing.get_type_hints` (copies de modules qui gardent les vrais globals : `getattr`, `eval`, builtins réels) | addin/src/Rift.Scripting/Python/ImportGuard.cs:51-57,214-238 ; PythonPolicy.cs:147-155 | corrigé (96b63e3, 7cdf359) |
 | R5 | sécurité | bloquant | la politique C# se contourne par `Delegate.CreateDelegate(..., "PostCommand")` : `System.Delegate` absent de `DeniedTypes`, le nom n'est qu'un littéral | addin/src/Rift.Scripting/CSharp/CSharpPolicy.cs:55-68,198-207 | corrigé (9eebd28) |
 | R6 | socle | à corriger | `Leftovers` ne cherche les transactions ouvertes que dans les globales du script : une Transaction ouverte dans une fonction ou coupée par le timeout fait échouer `TransactionGroup.RollBack` (doute, non joué) | IronPythonEngine.cs:322-329 ; WriteGuard.cs:176-202 ; ReadGuard.cs:106-125 | à vérifier en recette |
@@ -78,7 +78,7 @@ Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier.
 | R16 | édition-vues | à corriger | `align_elements` en `center` : famille déplacée par son `LocationPoint` mais verrou sur le plan centre, `NewAlignment` lève si l'origine n'est pas sur ce plan | Model/align_elements.py:67-71,87-90 | ouvert |
 | R17 | édition-vues | à corriger | les modes temporaires de vue ne sont probablement pas défaits par l'annulation du dry run : la vue change en Heimdall (doute) | ViewsAndSheets/set_temporary_view_mode.py:41-53 | à vérifier en recette |
 | R18 | familles | à corriger | `flex()` ne détecte rien : les échecs de contraintes sortent au Commit, pas à `Regenerate()` | _family.py:950-965 ; create_family.py:57-62 | ouvert |
-| R19 | familles | à corriger | en dry run `F.save_as` sort avant `SaveAs` : `DecideSaveAs` jamais appelé, Heimdall ne demande pas l'accord d'écrasement pour un `run_modify` | _family.py:978-979 ; OwnedDocuments.cs:124-140 | ouvert |
+| R19 | familles | à corriger | en dry run `F.save_as` sort avant `SaveAs` : `DecideSaveAs` jamais appelé, Heimdall ne demande pas l'accord d'écrasement pour un `run_modify` | _family.py:978-979 ; OwnedDocuments.cs:124-140 | corrigé (f12b4da) |
 | R20 | familles | à corriger | `FamilyElementVisibilitySettings` et `IsShownWhenCut` n'existent pas : `F.visibility` lève NameError à chaque appel | _family.py:752-760 | ouvert |
 | R21 | familles | à corriger | valeurs `ELEM_REFERENCE_NAME` peut-être décalées (12 Not a Ref, 13 Strong, 14 Weak) (doute) | _family.py:19-22,270-273 | à vérifier en recette |
 | R22 | familles | à corriger | `NewBlend` avec deux profils coplanaires (doute) | _family.py:647-660 | à vérifier en recette |
@@ -107,13 +107,13 @@ Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier.
 | R45 | édition-vues | mineur | `lock true` sur une vue 3D déjà verrouillée (doute) | ViewsAndSheets/set_3d_view.py:140-141 | à vérifier en recette |
 | R46 | édition-vues | mineur | copie élément par élément : jonctions perdues, un seul `CopyElements` par niveau suffirait | Model/copy_elements_between.py:102-103 | ouvert |
 | R47 | familles | mineur | profil de sweep dans le plan du chemin (doute) | _family.py:626-643 | à vérifier en recette |
-| R48 | familles | mineur | `written:true` dès le pré-événement SavingAs : confirmer sur SavedAs | WriteGuard.cs:503-511 | ouvert |
+| R48 | familles | mineur | `written:true` dès le pré-événement SavingAs : confirmer sur SavedAs | WriteGuard.cs:503-511 | corrigé (f12b4da) |
 | R49 | familles | mineur | `edit_family` écrase la source par SaveAs vers son propre chemin (doute) | edit_family.py:44-45,62 ; WriteGuard.cs:501 | à vérifier en recette |
 | R50 | familles | mineur | famille par id avec `save_to` dossier : noms calculés différemment, refus systématique | typed.py:637-644 ; edit_family.py:41-43 | ouvert |
 | R51 | familles | mineur | `nest` ignore `on` et laisse un SketchPlane orphelin | _family.py:938 | ouvert |
 | R52 | familles | mineur | `shared` écrit côté hôte puis ignoré | _family.py:943-946 | ouvert |
 | R53 | familles | mineur | annotation sans `view` : prend l'ActiveView du document affiché | _family.py:1035 | ouvert |
-| R54 | familles | mineur | `LoadFamily` null en écrasement : renvoie l'ancienne famille au lieu de lever | _family.py:995-999 | ouvert |
+| R54 | familles | mineur | `LoadFamily` null en écrasement : renvoie l'ancienne famille au lieu de lever | _family.py:995-999 | corrigé (f12b4da) |
 | R55 | familles | mineur | `box` verrouille dans la vue en plan, élévation en repli (doute) | _family.py:603-608 | à vérifier en recette |
 | R56 | familles | mineur | `set_type_layers` accepte des cores non contigus | set_type_layers.py:60-61 | ouvert |
 | R57 | familles | mineur | `set_type_parameters` accepte un id d'instance | Elements/set_type_parameters.py:7-8 | ouvert |
