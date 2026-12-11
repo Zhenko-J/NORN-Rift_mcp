@@ -429,6 +429,7 @@ def runs_assistant_code(op: str, args: dict[str, Any]) -> bool:
         return True
     name = str(args.get("name") or "")
     if name == "batch":
+        # Defensive: the add-in refuses such a batch ("batch items must be typed write tools").
         items = (args.get("inputs") or {}).get("items") or []
         return any(isinstance(i, dict) and i.get("tool") in ASSISTANT_CODE for i in items)
     return op == "tool" and name in ASSISTANT_CODE

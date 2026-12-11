@@ -1093,7 +1093,7 @@
       "origin": [
         "pyrevit:list_levels"
       ],
-      "description": "Levels with elevation."
+      "description": "Levels with elevation: elevation_mm is the value Revit shows; pass internal_elevation_mm to create_level and as the z of points [x, y, z]."
     },
     {
       "name": "list_views",
