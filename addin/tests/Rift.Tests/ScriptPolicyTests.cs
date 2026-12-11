@@ -407,6 +407,46 @@ result = [t, f(3), g(4), string.capwords('a b'), len('__main__'), '_x_']
         Assert.Equal("[\"fake\",true,true]", r.Value!.ToJsonString());
     }
 
+    // ── Fail-open (field-delivery audit): a script the policy cannot analyse is refused ─────────────
+
+    [Fact]
+    public void Failopen_a_script_the_policy_cannot_parse_is_reported()
+    {
+        IReadOnlyList<PythonViolation> v = PythonPolicy.Check(IronPython.Hosting.Python.CreateEngine(), "x = (\n", ScriptPolicy.Default);
+        Assert.Single(v);
+        Assert.Equal(PythonPolicy.Unanalysable, v[0].Reason);
+    }
+
+    [Fact]
+    public void Failopen_a_script_that_compiles_but_the_policy_cannot_analyse_is_refused()
+    {
+        using var engine = new IronPythonEngine(Array.Empty<System.Reflection.Assembly>(), Path.Combine(AppContext.BaseDirectory, "lib"))
+        {
+            PolicyParser = (_, _) => null,
+        };
+        CompileResult c = engine.Compile("result = 1\n", "<test>");
+        Assert.False(c.Ok);
+        Assert.Equal("PolicyError", c.ErrorType);
+        Assert.Contains(PythonPolicy.Unanalysable, c.Message, StringComparison.Ordinal);
+        // A shipped script is not checked by the policy.
+        Assert.True(engine.Compile("result = 1\n", "<test>", ScriptTrust.Shipped).Ok);
+    }
+
+    [Fact]
+    public void Failopen_a_syntax_error_is_still_reported_as_such()
+    {
+        CompileResult c = _engine.Compile("x = (\n", "<test>");
+        Assert.False(c.Ok);
+        Assert.NotEqual("PolicyError", c.ErrorType);
+    }
+
+    [Fact]
+    public void Failopen_code_built_from_strings_that_does_not_parse_is_refused()
+    {
+        RunResult r = Run("exec('x = (')\n");
+        Assert.NotNull(r.Error);
+    }
+
     [Fact]
     public void Shipped_scripts_keep_the_real_system()
     {
