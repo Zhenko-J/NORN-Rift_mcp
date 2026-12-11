@@ -16,13 +16,13 @@ from rift_mcp.server import ClientPool, build_server
 DOC = {"title": "PLAN"}
 
 
-def _dry(name: str) -> dict[str, Any]:
-    run = {"outcome": "rolled_back", "reason": "dry_run", "changes": {"deleted": 3}}
+def _dry(name: str, deleted: int = 3) -> dict[str, Any]:
+    run = {"outcome": "rolled_back", "reason": "dry_run", "changes": {"deleted": deleted}}
     return {"status": "ok", "result": {"tool": name, "result": {}, "run": run}}
 
 
-def _kept(name: str) -> dict[str, Any]:
-    run = {"outcome": "committed", "reason": None, "changes": {"deleted": 3}}
+def _kept(name: str, deleted: int = 3) -> dict[str, Any]:
+    run = {"outcome": "committed", "reason": None, "changes": {"deleted": deleted}}
     return {"status": "ok", "result": {"tool": name, "result": {}, "run": run}}
 
 
@@ -94,7 +94,7 @@ async def test_with_a_form_the_users_answer_wins_and_a_declined_form_leaves_the_
 async def test_heimdall_keeps_a_change_only_after_the_same_dry_run() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)
-    addin.answer("tool", _dry("rename_family_type"), _kept("rename_family_type"))
+    addin.answer("tool", _dry("rename_family_type", 0), _kept("rename_family_type", 0))
     client = _client_in(addin, m.HEIMDALL)
 
     with pytest.raises(RiftError) as first:
@@ -122,7 +122,7 @@ async def test_a_dry_run_allows_the_keep_for_thirty_minutes_only() -> None:
     now = [1000.0]
     state = m.ModeState(mode=m.HEIMDALL, clock=lambda: now[0])
     args = _tool("rename_family_type", True, type=5)
-    state.after("tool", args, DOC, _dry("rename_family_type"))
+    state.after("tool", args, DOC, _dry("rename_family_type", 0))
     keep = {**args, "dry_run": False}
     await state.before("tool", keep, DOC)
     now[0] += m.DRY_RUN_TTL_S + 1
@@ -223,6 +223,86 @@ async def test_a_batch_holding_a_deletion_needs_the_agreement() -> None:
         await state.before("tool", {**dry, "dry_run": False}, DOC)
     assert ask.value.code == "CONFIRM_IN_CHAT"
     assert m.needs_agreement("tool", {"name": "batch", "inputs": {"items": items[:1]}}) is False
+
+
+# Field-delivery audit R8: a dry run that announces deletions asks before the keep,
+# whatever the tool: run_modify, a batch of non-deleting tools, any typed write.
+
+
+def _modify(dry_run: bool) -> dict[str, Any]:
+    script = "for w in walls:\n    doc.Delete(w.Id)\n"
+    return {"script": script, "mode": "modify", "dry_run": dry_run, "timeout_s": 60}
+
+
+def _run_dry(deleted: Any) -> dict[str, Any]:
+    changes = {"added": 0, "modified": 1, "deleted": deleted}
+    return {
+        "status": "ok",
+        "result": {"outcome": "rolled_back", "reason": "dry_run", "changes": changes},
+    }
+
+
+@pytest.mark.parametrize("deleted", [2, {"Walls": 2}])
+async def test_a_run_modify_whose_dry_run_deletes_asks_before_the_keep(deleted: Any) -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    state.after("run", _modify(True), DOC, _run_dry(deleted))
+    with pytest.raises(RiftError) as ask:
+        await state.before("run", _modify(False), DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+    assert "deletes" in ask.value.message
+    assert ask.value.details["dry_run_changes"]["deleted"] == deleted
+    state.confirm(ask.value.details["token"])
+    await state.before("run", _modify(False), DOC)
+
+
+@pytest.mark.parametrize(("answer", "code"), [(True, None), (False, "USER_DECLINED")])
+async def test_a_run_modify_that_deletes_asks_through_the_form(
+    answer: bool, code: str | None
+) -> None:
+    async def form(message: str, schema: type) -> Any:
+        assert "2 deleted" in message
+        return schema(go_ahead=answer)
+
+    state = m.ModeState(mode=m.HEIMDALL, ask=form)
+    state.after("run", _modify(True), DOC, _run_dry(2))
+    if code is None:
+        await state.before("run", _modify(False), DOC)
+    else:
+        with pytest.raises(RiftError) as no:
+            await state.before("run", _modify(False), DOC)
+        assert no.value.code == code
+
+
+async def test_a_run_modify_that_deletes_nothing_is_kept_without_asking() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    state.after("run", _modify(True), DOC, _run_dry(0))
+    await state.before("run", _modify(False), DOC)
+
+
+async def test_a_batch_whose_dry_run_deletes_asks_even_without_a_deleting_tool() -> None:
+    state = m.ModeState(mode=m.HEIMDALL)
+    items = [{"tool": "change_element_type", "inputs": {"elements": [1], "type": 7}}]
+    dry = {"name": "batch", "inputs": {"items": items}, "dry_run": True}
+    state.after("tool", dry, DOC, _dry("batch"))
+    with pytest.raises(RiftError) as ask:
+        await state.before("tool", {**dry, "dry_run": False}, DOC)
+    assert ask.value.code == "CONFIRM_IN_CHAT"
+
+
+async def test_a_preapproved_keep_that_deletes_asks_nothing_more() -> None:
+    # for_each_document: after the user's one yes, each file's keep is approved by fingerprint.
+    state = m.ModeState(mode=m.HEIMDALL)
+    state.after("run", _modify(True), DOC, _run_dry(2))
+    tokens = state.preapprove([m.fingerprint("run", _modify(False), DOC)])
+    await state.before("run", _modify(False), DOC)
+    assert state.pending_approvals() == []
+    state.withdraw(tokens)
+
+
+async def test_loki_keeps_a_run_modify_that_deletes_without_asking() -> None:
+    state = m.ModeState(mode=m.LOKI)
+    state.after("run", _modify(True), DOC, _run_dry(2))
+    await state.before("run", _modify(False), DOC)
 
 
 # -- Loki: no guard -------------------------------------------------------------------------------
