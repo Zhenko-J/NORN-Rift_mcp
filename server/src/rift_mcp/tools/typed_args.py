@@ -34,7 +34,7 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "elevation_mm",
             float,
             REQUIRED,
-            "elevation, mm, in project coordinates (the Z of the points [x, y, z])",
+            "elevation, mm, internal coordinates (internal origin; the Z of the points [x, y, z])",
         ),
         ("name", str | None, None, "level name (default: Revit's next name)"),
         ("view_plans", bool, True, "also create the floor plan and ceiling plan of the level"),

@@ -135,8 +135,24 @@ Level('One', 5000.0)
         Assert.Null(r.Error);
         JsonNode v = r.Value!;
         Assert.Equal("level 'One' is already at 5000.0 mm", v["warnings"]![0]!.GetValue<string>());
-        Assert.Equal(5000.0, v["elevation_mm"]!.GetValue<double>());
-        Assert.Equal(4000.0, v["level_elevation_mm"]!.GetValue<double>());
+        // elevation_mm keeps the value Revit shows; internal_elevation_mm is the one the input and the points use
+        Assert.Equal(4000.0, v["elevation_mm"]!.GetValue<double>());
+        Assert.Equal(5000.0, v["internal_elevation_mm"]!.GetValue<double>());
+        Assert.Null(v["level_elevation_mm"]);
+    }
+
+    [Fact]
+    public void List_levels_keeps_the_shown_elevation_and_adds_the_internal_one()
+    {
+        RunResult r = Run(Fakes + "class ViewPlan(object):\n    pass\nUniq = None\n"
+            + "for l in Level.all:\n    l.UniqueId = 'u'\n"
+            + "collect_orig = collect\ndef collect(cls):\n    return [] if cls is ViewPlan else collect_orig(cls)\n"
+            + Resource("list_levels.py"));
+        Assert.Null(r.Error);
+        JsonNode one = r.Value![1]!;
+        Assert.Equal(4000.0, one["elevation_mm"]!.GetValue<double>());
+        Assert.Equal(5000.0, one["internal_elevation_mm"]!.GetValue<double>());
+        Assert.Null(one["level_elevation_mm"]);
     }
 
     [Fact]

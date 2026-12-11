@@ -130,5 +130,6 @@ Non jouée dans Revit : Revit appartient à l'utilisateur pendant le chantier.
 | R68 | sécurité | mineur | la politique Python passe quand l'analyse échoue (fail-open) : sûreté fondée sur l'identité de deux grammaires, pas d'exploitation démontrée | addin/src/Rift.Scripting/Python/PythonPolicy.cs:65-69 ; ExceptNarrower.cs:63-78 | corrigé (3faca69) |
 | R69 | sécurité | mineur | `to_csv` ne neutralise pas les cellules commençant par `=`, `+`, `-` ou `@` (injection de formules à l'ouverture dans Excel) | server/src/rift_mcp/tools/ops.py:79-85 | corrigé (578b9d6) |
 | R70 | sécurité | mineur | `field-report` décompresse `response.json` sans limite de taille (bombe de décompression) | server/src/rift_mcp/field.py:154 | corrigé (578b9d6) |
+| R71 | modélisation | mineur | restes de Level.Elevation utilisé comme cote interne ou différence : dz de la copie entre étages (sans effet tant que les deux niveaux ont la même base), tri des niveaux du projet hôte dans _family.py (1200), sonde selftest_tools.py (niveaux au-dessus) | Model/copy_elements_between.py:99 ; Tools/_family.py:1200 ; server/src/rift_mcp/selftest_tools.py:264-265 | ouvert, après livraison |
 
 Aucun constat bloquant `A-n` : toutes les commandes de l'audit automatique passent.

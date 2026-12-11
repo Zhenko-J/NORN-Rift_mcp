@@ -8945,7 +8945,7 @@
       "inputSchema": {
         "properties": {
           "elevation_mm": {
-            "description": "elevation, mm, in project coordinates (the Z of the points [x, y, z])",
+            "description": "elevation, mm, internal coordinates (internal origin; the Z of the points [x, y, z])",
             "title": "Elevation Mm",
             "type": "number"
           },
