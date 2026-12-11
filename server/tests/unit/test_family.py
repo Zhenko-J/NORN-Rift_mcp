@@ -194,7 +194,7 @@ async def test_a_dry_run_that_would_overwrite_a_file_makes_the_keep_ask_in_the_c
 async def test_a_dry_run_that_overwrites_nothing_keeps_without_asking() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)
-    addin.answer("tool", _dry("create_family"), _kept("create_family"))
+    addin.answer("tool", _dry("create_family", 0), _kept("create_family", 0))
     client = _client_in(addin, m.HEIMDALL)
     dry = _create(True, template="T", name="Table")
     await client.call("tool", dry, expected_document=DOC)

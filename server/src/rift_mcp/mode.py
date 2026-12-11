@@ -7,7 +7,8 @@ of Heimdall live here, at the one place every request goes through (:meth:`Revit
 
 * **dry run first** — a change is kept (``dry_run: false``) only when the same change (same op, same
   arguments, same document) was dry-run in the last 30 minutes, otherwise ``DRY_RUN_FIRST``;
-* **agreement before deleting** — a tool that deletes, a batch holding one, ``close_document`` and
+* **agreement before deleting** — a tool that deletes, a batch holding one, any change whose dry
+  run deleted elements (``run_modify`` included, audit R8), ``close_document`` and
   ``sync_with_central`` need the user's yes: through the client's form (MCP elicitation) when it has
   one, otherwise ``CONFIRM_IN_CHAT`` with a token that :func:`ModeState.confirm` accepts once the
   assistant has asked the user in the chat.
@@ -156,9 +157,19 @@ class ModeState:
                     {"tool": name},
                 )
         large = self._large.get(fp)
-        if keeps(op, args) and (needs_agreement(op, args) or self._overwrites.get(fp) or large):
+        # Audit R8: a dry run that deleted elements asks like delete_elements, whatever the tool
+        # (run_modify, a batch, any typed write); the question then says it deletes.
+        deletes = deleted_count(self._receipts.get(fp)) > 0
+        if keeps(op, args) and (
+            needs_agreement(op, args) or deletes or self._overwrites.get(fp) or large
+        ):
             await self._agreement(
-                fp, name, expected_document, self._overwrites.get(fp), large, args.get("inputs")
+                fp,
+                name,
+                expected_document,
+                self._overwrites.get(fp),
+                None if deletes else large,
+                args.get("inputs"),
             )
         if keeps(op, args):
             # One dry run allows one keep: the same change kept again needs a new dry run.
@@ -413,18 +424,23 @@ def large_change(changes: Any) -> int | None:
     counts may be totals or per-category maps."""
     if not isinstance(changes, dict):
         return None
-
-    def count(value: Any) -> int:
-        if isinstance(value, bool):
-            return 0
-        if isinstance(value, int):
-            return value
-        if isinstance(value, dict):
-            return sum(count(v) for v in value.values())
-        return 0
-
-    total = count(changes.get("added")) + count(changes.get("modified"))
+    total = _count(changes.get("added")) + _count(changes.get("modified"))
     return total if total > AGREEMENT_THRESHOLD else None
+
+
+def deleted_count(changes: Any) -> int:
+    """Elements a dry run deleted (audit R8); a total or a per-category map, 0 when unknown."""
+    return _count(changes.get("deleted")) if isinstance(changes, dict) else 0
+
+
+def _count(value: Any) -> int:
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return value
+    if isinstance(value, dict):
+        return sum(_count(v) for v in value.values())
+    return 0
 
 
 def fingerprint(op: str, args: dict[str, Any], expected_document: dict[str, Any] | None) -> str:
