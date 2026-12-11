@@ -76,11 +76,25 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "align_by",
             Literal["center", "near_edge", "far_edge", "wall_face"],
             "center",
-            "what of each element lands on the reference: its location (walls: location line), "
+            "what of each element lands on the reference: its location (family instance: its "
+            "location point; walls: location line; the box centre only when it has neither), "
             "the nearer or farther edge of its box, or a wall face",
         ),
         ("wall_face", Literal["exterior", "interior"], "exterior", "align_by wall_face: which"),
-        ("lock", bool, False, "also add Revit's alignment constraint (needs reference and view)"),
+        (
+            "reference_face",
+            Literal["location", "exterior", "interior"],
+            "location",
+            "a wall given as reference: align to its location line (cannot be locked: Revit gives "
+            "no reference for it) or to one of its faces (can be locked)",
+        ),
+        (
+            "lock",
+            bool,
+            False,
+            "also add Revit's alignment constraint (needs reference and view); a lock Revit cannot "
+            "make leaves the element moved without it, listed in warnings",
+        ),
         (
             "view",
             Ref | None,

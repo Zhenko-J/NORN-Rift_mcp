@@ -350,9 +350,13 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ),
         (
             "reference",
-            Literal["center", "faces", "both"],
-            "center",
-            "which references of each element: centreline, the two faces, or both",
+            Literal["auto", "center", "faces", "both", "exterior", "interior"],
+            "auto",
+            "which references of each element. auto (default): a wall by its two faces, any other "
+            "element by its centre; center: centreline (a wall gives none in its view geometry: "
+            "refused); faces: the two faces; both: centre and faces; exterior or interior: one "
+            "face of each wall (other elements: their centre). The receipt says the reference "
+            "used for each element",
         ),
         (
             "references",
