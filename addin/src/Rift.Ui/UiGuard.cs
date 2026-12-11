@@ -51,6 +51,44 @@ public static class UiGuard
     }
 
     /// <summary>
+    /// A handler that blocks an operation: the <paramref name="bookkeeping"/> (what the receipt will say) may fail without
+    /// consequence, and <paramref name="cancel"/> always runs afterwards (even for <see cref="OutOfMemoryException"/>), so
+    /// an exception can never let a blocked operation through. A failing cancel is logged, never thrown.
+    /// </summary>
+    public static void Cancelling(string name, Action bookkeeping, Action cancel)
+    {
+        try
+        {
+            Run(name + " bookkeeping", bookkeeping);
+        }
+        finally
+        {
+            Run(name + " cancel", cancel);
+        }
+    }
+
+    /// <summary>
+    /// A handler that decides what to block: when it raises, <paramref name="failSafe"/> (the blocking path) runs and the
+    /// exception is logged. <see cref="OutOfMemoryException"/> is rethrown after the fail-safe has run.
+    /// </summary>
+    public static void FailSafe(string name, Action handler, Action failSafe)
+    {
+        try
+        {
+            handler();
+        }
+        catch (Exception ex)
+        {
+            Log("ui: " + name + " failed, blocking: " + ex.GetType().Name + ": " + ex.Message);
+            Run(name + " fail-safe", failSafe);
+            if (ex is OutOfMemoryException)
+            {
+                throw;
+            }
+        }
+    }
+
+    /// <summary>
     /// True for what a WPF image decoder or an embedded-resource read can raise: the icon is then replaced by nothing
     /// (the caption stays) instead of the failure reaching Revit.
     /// </summary>

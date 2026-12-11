@@ -129,8 +129,9 @@ public static class Look
                     root.Dispatcher.BeginInvoke(new Action(() => UiGuard.Run("glass", () => ApplyGlass(root, value))));
                 }
             }
-            catch (Exception ex) when (ex is InvalidOperationException or XamlParseException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                UiGuard.Log("ui: glass/theme apply failed: " + ex.GetType().Name + ": " + ex.Message);
             }
         }
     }
@@ -176,8 +177,9 @@ public static class Look
                     root.Dispatcher.BeginInvoke(new Action(() => UiGuard.Run("theme swap", () => Swap(root, theme))));
                 }
             }
-            catch (Exception ex) when (ex is InvalidOperationException or XamlParseException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                UiGuard.Log("ui: glass/theme apply failed: " + ex.GetType().Name + ": " + ex.Message);
             }
         }
         UiGuard.Run("theme changed handler", () => Changed?.Invoke(theme));

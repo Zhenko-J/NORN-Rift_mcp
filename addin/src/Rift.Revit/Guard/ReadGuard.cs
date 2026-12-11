@@ -205,17 +205,23 @@ internal sealed class ReadGuard : IRunGuard
         }
     }
 
+    /// <summary>Fail-safe: whatever the bookkeeping does, the operation is cancelled when Revit lets it be.</summary>
     private void Block(RevitAPIPreEventArgs e, string what)
     {
         _write = true;
-        if (!_blocked.Contains(what))
+        Rift.Ui.UiGuard.Cancelling("read guard " + what, () =>
         {
-            _blocked.Add(what);
-        }
-        if (e.Cancellable)
+            if (!_blocked.Contains(what))
+            {
+                _blocked.Add(what);
+            }
+        }, () =>
         {
-            e.Cancel();
-        }
+            if (e.Cancellable)
+            {
+                e.Cancel();
+            }
+        });
     }
 
     private void OnSaving(object? sender, DocumentSavingEventArgs e) => Block(e, "save");
@@ -240,9 +246,15 @@ internal sealed class ReadGuard : IRunGuard
         {
             Block(e, "export");
         }
-        else if (!_notes.Contains("export_allowed"))
+        else
         {
-            _notes.Add("export_allowed");
+            Rift.Ui.UiGuard.Run("read guard export note", () =>
+            {
+                if (!_notes.Contains("export_allowed"))
+                {
+                    _notes.Add("export_allowed");
+                }
+            });
         }
     }
 
@@ -264,7 +276,27 @@ internal sealed class ReadGuard : IRunGuard
         }
     }
 
-    private void OnFailuresProcessing(object? sender, FailuresProcessingEventArgs e)
+    private void OnFailuresProcessing(object? sender, FailuresProcessingEventArgs e) =>
+        Rift.Ui.UiGuard.FailSafe("read guard failures", () => FailuresProcessing(e), () =>
+        {
+            // Fail-safe: if the commit cannot be inspected, it is rolled back and counted as a write attempt.
+            bool committing = true;
+            try
+            {
+                committing = e.GetFailuresAccessor().IsTransactionBeingCommitted();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+            }
+            if (committing)
+            {
+                _write = true;
+                e.SetProcessingResult(FailureProcessingResult.ProceedWithRollBack);
+                _notes.Add("failure_rolled_back");
+            }
+        });
+
+    private void FailuresProcessing(FailuresProcessingEventArgs e)
     {
         // ADR-010: a commit that raises failures is a write attempt; warnings are dropped, errors roll back silently
         // (no dialog in the user's face during an agent's query).
