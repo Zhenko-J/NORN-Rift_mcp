@@ -1,8 +1,9 @@
 # rift-tool: write
 # Create a level at an elevation, with its floor and ceiling plans on request (rvt-mcp's create_level).
 # inputs: elevation_mm, name, view_plans=true, plan_template, ceiling_template
-# elevation_mm is in project coordinates, like the Z of a point [x, y, z] (Level.ProjectElevation, what Level.Create takes);
-# Level.Elevation, the value Revit shows, follows the level type's Elevation Base and is returned as level_elevation_mm.
+# The input elevation_mm is in internal coordinates (internal origin; the Z of the points [x, y, z]), what Level.Create takes.
+# The receipt gives both: elevation_mm is the value Revit shows (Level.Elevation, it follows the level type's Elevation
+# Base) and internal_elevation_mm is the internal one (Level.ProjectElevation).
 elevation = float(arg("elevation_mm", required=True))
 name = clean_text(arg("name"), 200) if arg("name") else None
 if name is not None and any(name_of(l) == name for l in collect(Level)):
@@ -43,5 +44,5 @@ with tx("create_level"):
                 warnings.append("plan_template is for the floor plan: the ceiling plan '%s' has no template "
                                 "(pass ceiling_template)" % vp.Name)
             plans.append({"id": iid(vp.Id), "name": vp.Name, "view_type": str(vp.ViewType)})
-result = {"id": iid(lv.Id), "name": lv.Name, "elevation_mm": round(lv.ProjectElevation * MM, 1),
-          "level_elevation_mm": round(lv.Elevation * MM, 1), "views": plans, "warnings": warnings}
+result = {"id": iid(lv.Id), "name": lv.Name, "elevation_mm": round(lv.Elevation * MM, 1),
+          "internal_elevation_mm": round(lv.ProjectElevation * MM, 1), "views": plans, "warnings": warnings}
