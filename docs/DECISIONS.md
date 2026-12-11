@@ -387,6 +387,8 @@ Status: accepted 2026-10-26 at the maintainer's request. Supersedes ADR-033 (the
 
 **Consequences.** Nothing interrupts the user in Revit any more; the decision is taken once per session, in the conversation. The guards of Heimdall live in the server: they hold against an assistant that skips a step, not against a process that speaks to the pipe with the secret (that was already true of the session window, which the same process could not answer but could avoid by never writing). Loki removes the guards that protect the model and Revit from the assistant's own mistakes and from text injected into the model: a Loki session should be started by the user, on a model they can restore. The assistant must not pick a mode for the user: the instructions say so, and with a client that has forms the user's own answer is the one kept.
 
+**Revision 2026-12-11 (field-delivery audit R7).** While the add-in holds no mode, it adopts the mode declared by a request only when that request holds the write lease and is not a read (or from `op: mode`, which needs the lease); a read from another client is served without adopting its mode. A second client can no longer set the mode under the lease holder. `PROTOCOL.md` says it.
+
 ## ADR-038 — RIFT drives two hosts: Revit and AutoCAD, through one install and one server
 
 Status: accepted 2026-10-29 at the maintainer's request (M6, gates 1-3 of `docs/plans/m6-autocad/`).

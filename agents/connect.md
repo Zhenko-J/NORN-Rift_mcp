@@ -40,7 +40,7 @@ Call `choose_mode` with the user's own answer. Never pick the mode yourself, nev
 
 ## 4. Then work
 
-Follow `first-session.md` (in the `agents` folder of the RIFT repository; the `rift` server's own instructions say the same in short). The essentials:
+Follow `first-session.md` (in the `agents` folder of the RIFT repository, not on a field PC; the `rift` server's own instructions say the same in short). The essentials:
 
 - Work in the document shown in Revit. A SANDBOX copy only when the user asks. With several documents open, ask which one. Every change names it in `expected_document`.
 - Read with typed tools first; `run_query` only when no typed tool fits.

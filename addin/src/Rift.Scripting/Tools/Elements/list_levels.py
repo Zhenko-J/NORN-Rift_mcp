@@ -1,6 +1,7 @@
 # rift-tool: read
 # Levels with elevation_mm (the value Revit shows, from the base chosen by the level type's Elevation Base),
 # internal_elevation_mm (internal coordinates: internal origin, the Z of the points [x, y, z]) and whether they have a plan view.
+# Pass internal_elevation_mm, never elevation_mm, to create_level and as the z of points.
 plans = set()
 for v in collect(ViewPlan):
     try:
