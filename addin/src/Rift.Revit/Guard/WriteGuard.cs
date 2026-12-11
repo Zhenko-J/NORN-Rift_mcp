@@ -81,6 +81,9 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
 
     public IReadOnlyList<FileWrite> Files => _owned.Files;
 
+    /// <inheritdoc/>
+    public IRunFiles RunFiles => _owned;
+
     public ChangeReceipt Changes => ChangeReceipt.From(
         _added.Select(kv => (kv.Key, kv.Value.Category, kv.Value.Name)),
         _modified.Select(kv => (kv.Key, kv.Value.Category, kv.Value.Name)),
@@ -211,6 +214,16 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         {
             _group?.Dispose();
             _group = null;
+        }
+        try
+        {
+            // ADR-050: staged files reach their targets only now, and only for a kept run; the staging folder goes either way.
+            _notes.AddRange(_owned.Settle(kept));
+        }
+        catch (Exception ex)
+        {
+            _notes.Add("staging_failed");
+            _log.Write("write guard: staged files could not be settled: " + ex.GetType().Name + ": " + ex.Message);
         }
         for (int i = _others.Count - 1; i >= 0; i--)
         {
@@ -503,10 +516,16 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
     private void OnSavingAs(object? sender, DocumentSavingAsEventArgs e)
     {
         Document? doc = SafeDocument(e);
-        if (doc is not null && _owned.DecideSaveAs(doc, e.PathName) == SaveAsDecision.Allowed)
+        SaveAsDecision decision = doc is null ? SaveAsDecision.NotOwned : _owned.DecideSaveAs(doc, e.PathName);
+        if (decision == SaveAsDecision.Allowed)
         {
-            _owned.Saved(doc, e.PathName);
+            // A staging path (ADR-050): the file reaches its declared target only if the run is kept.
+            _owned.Saved(doc!, e.PathName);
             return;
+        }
+        if (decision == SaveAsDecision.StagingRequired && !_notes.Contains("save_as_not_staged"))
+        {
+            _notes.Add("save_as_not_staged");
         }
         Block(e, "save_as");
     }

@@ -75,6 +75,12 @@ public interface IWriteGuard
     IReadOnlyList<FileWrite> Files => Array.Empty<FileWrite>();
 
     /// <summary>
+    /// ADR-050: the staging paths this run hands out to <c>rift_family</c> (given to it as <c>_ctx.Files</c>); a staged file
+    /// reaches its target only when <see cref="Disarm"/> keeps the run. Null when the host stages nothing (AutoCAD, fakes).
+    /// </summary>
+    IRunFiles? RunFiles => null;
+
+    /// <summary>
     /// Unsubscribes first, rolls back what the script left open, then assimilates the target group when
     /// <paramref name="keep"/> is true (and nothing was left open) or rolls it back; the other documents' groups are always
     /// rolled back. Never throws. <see cref="GuardReport.WriteDetected"/> then means "something changed on the target".

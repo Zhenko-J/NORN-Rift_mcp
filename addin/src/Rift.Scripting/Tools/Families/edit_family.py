@@ -1,7 +1,7 @@
 # rift-tool: write agent
 # Edit a family of the model (family) or a .rfa of the library (path) with `body` (IronPython inside the family document,
-# rift_family as F), flex it, save it (save_to; or over `path` with overwrite=true) and reload it into the model: the placed
-# instances follow (ADR-041). The family document is opened during the run, owned by it and closed by the guard.
+# rift_family as F), flex it, save it (save_to; or over `path` with overwrite=true; staged and moved only when the run is
+# kept, ADR-050) and reload it into the model under its own name: the placed instances follow (ADR-041). The family document is opened during the run, owned by it and closed by the guard.
 # inputs: family (name or id in the model) or path (absolute .rfa), body (optional), save_to (folder or .rfa path),
 # overwrite=false, reload=true, overwrite_parameters=false, flex=true
 import rift_family as F
@@ -64,7 +64,7 @@ if reload_it:
     already = [f for f in collect(Family) if f.Name == name]
     if already and family is None and not overwrite:
         raise ValueError("a family named '%s' is already in the model: pass overwrite=true to reload over it" % name)
-    fam = F.load(fdoc, doc, overwrite=True, overwrite_parameters=overwrite_parameters)
+    fam = F.load(fdoc, doc, overwrite=True, overwrite_parameters=overwrite_parameters, name=name)
     with tx("edit_family"):
         doc.Regenerate()
     out["id"] = iid(fam.Id)

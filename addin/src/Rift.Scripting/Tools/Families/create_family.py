@@ -1,6 +1,7 @@
 # rift-tool: write agent
 # Create a loadable family from a family template (.rft), build it with `body` (IronPython run inside the family
-# document, with rift_family as F), flex every type, save it (save_to, declared path only, never during a dry run), load it
+# document, with rift_family as F), flex every type, save it (save_to, declared path only, never during a dry run; staged, moved to save_to only when the run
+# is kept, ADR-050), load it under `name`
 # into the model and place one instance on request (ADR-041). The family document is created during the run, so the run
 # owns it and the guard closes it without saving. The body runs with the assistant's trust: in Heimdall the script
 # policy applies to it.
@@ -63,7 +64,7 @@ if do_flex:
 if target_path:
     out["file"] = F.save_as(fdoc, target_path, overwrite=overwrite)
 if load_it:
-    fam = F.load(fdoc, doc, overwrite=overwrite, overwrite_parameters=overwrite_parameters)
+    fam = F.load(fdoc, doc, overwrite=overwrite, overwrite_parameters=overwrite_parameters, name=name)
     with tx("create_family"):
         if fam.Name != name:
             fam.Name = name

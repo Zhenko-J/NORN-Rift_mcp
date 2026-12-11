@@ -65,6 +65,17 @@ def file_exists(path):
     return bool(_ctx.FileExists(path)) if _ctx is not None else False
 
 
+def _files():
+    """The run's staging (ADR-050): Stage(target, overwrite), Scratch(file_name), Record(path); None outside a modify run."""
+    return getattr(_ctx, "Files", None) if _ctx is not None else None
+
+
+def _title(fdoc):
+    """The family name a document loads under: its title without .rfa (Windows may or may not show the extension)."""
+    t = fdoc.Title
+    return t[:-4] if t.lower().endswith(".rfa") else t
+
+
 # ---- templates and documents ----------------------------------------------------------------------------------------
 
 def templates(app, language=None, category=None):
@@ -966,8 +977,11 @@ def flex(fdoc):
 
 
 def save_as(fdoc, path, overwrite=False):
-    """Saves the family document to `path`: only to a path the request declared (save_to / writes), never during a
-    dry run (then only reported). Returns {path, existed, written}."""
+    """Saves the family document for `path`: only a path the request declared (save_to / writes). ADR-050: the document
+    is saved to a staging file of the run, and the guard moves it to `path` only if the run is kept; a failure, a Revit
+    failure, a Discard or a dry run leaves `path` as it was. During a dry run nothing is saved and the file is announced
+    to the receipt (`files`, with whether it exists). Returns {path, existed, written, staged|dry_run}; the run's `files`
+    says whether the file was really written."""
     path = _check_path(path, ".rfa" if fdoc.IsFamilyDocument else ".rvt")
     allowed, dry = may_write(path)
     existed = file_exists(path)
@@ -975,28 +989,57 @@ def save_as(fdoc, path, overwrite=False):
         raise ValueError("this run may not write %s: pass it in save_to (family tools) or writes (run_modify)" % path)
     if existed and not overwrite:
         raise ValueError("%s exists: pass overwrite=True to replace it" % path)
+    files = _files()
     if dry:
+        if files is not None:
+            existed = bool(files.Record(path))
         return {"path": path, "existed": existed, "written": False, "dry_run": True}
+    if files is None:
+        raise ValueError("this run cannot save a file (no write guard): save in run_modify or a family tool")
+    staged = files.Stage(path, bool(overwrite))
     opts = SaveAsOptions()
-    opts.OverwriteExistingFile = bool(overwrite)
+    opts.OverwriteExistingFile = False
     opts.Compact = True
-    fdoc.SaveAs(path, opts)
-    return {"path": path, "existed": existed, "written": True}
+    fdoc.SaveAs(staged, opts)
+    return {"path": path, "existed": existed, "written": False, "staged": True}
 
 
-def load(fdoc, project, overwrite=False, overwrite_parameters=False):
-    """Loads the family document into the project (reloads over an existing family only with overwrite=True).
-    Returns the Family of the project, found again by name after a reload."""
-    name = fdoc.Title[:-4] if fdoc.Title.lower().endswith(".rfa") else fdoc.Title
-    before = dict((f.Name, f) for f in FilteredElementCollector(project).OfClass(Family))
-    if name in before and not overwrite:
+def _family_ids(project):
+    return dict((f.Id.Value, f.Name) for f in FilteredElementCollector(project).OfClass(Family))
+
+
+def load(fdoc, project, overwrite=False, overwrite_parameters=False, name=None):
+    """Loads the family document into the project under `name` (default: the document's title); reloads over an
+    existing family of that name only with overwrite=True. A document whose title is not `name` ("Family1" for a new
+    family) is first saved to a temporary file of the run named `name`.rfa, so Revit loads it under that name and never
+    over another family. Refused after the fact (the run then keeps nothing) when Revit loaded over a family of another
+    name, or when a reload returned nothing. Returns the Family of the project."""
+    name = str(name).strip() if name else _title(fdoc)
+    if not name:
+        raise ValueError("a family needs a name to be loaded")
+    if _title(fdoc) != name:
+        files = _files()
+        if files is None:
+            raise ValueError("the family document is titled '%s', not '%s': only a modify run can rename it before loading" % (_title(fdoc), name))
+        opts = SaveAsOptions()
+        opts.OverwriteExistingFile = False
+        fdoc.SaveAs(files.Scratch(name + ".rfa"), opts)
+        if _title(fdoc) != name:
+            raise ValueError("the family document could not be renamed '%s' before loading (title: '%s')" % (name, _title(fdoc)))
+    before = _family_ids(project)
+    if name in before.values() and not overwrite:
         raise ValueError("a family named '%s' is already in the project: pass overwrite=True to reload it" % name)
     fam = fdoc.LoadFamily(project, _LoadOptions(overwrite, overwrite_parameters))
     if fam is None or not fam.IsValidObject:
-        hits = [f for f in FilteredElementCollector(project).OfClass(Family) if f.Name == name]
+        if name in before.values():
+            raise ValueError("Revit did not reload '%s': the family in the project was not replaced" % name)
+        hits = [f for f in FilteredElementCollector(project).OfClass(Family) if f.Name == name and f.Id.Value not in before]
         if not hits:
             raise ValueError("Revit did not load '%s' into the project" % name)
         fam = hits[0]
+    was = before.get(fam.Id.Value)
+    if was is not None and was != name:
+        raise ValueError("Revit loaded '%s' over the family '%s' of the project: nothing is kept" % (name, was))
     return fam
 
 

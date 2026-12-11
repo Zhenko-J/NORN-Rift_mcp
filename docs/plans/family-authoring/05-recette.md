@@ -59,3 +59,15 @@ Revit 2026.3 (build 26.3.0.37), add-in `1.0.0+dcde3e9` puis correctifs serveur d
 ## Non vérifié
 
 Le corps en C#, les valeurs d'instance conservées au rechargement, et l'aspect des familles à l'écran (vérifications par mesures et reçus seulement).
+
+## À rejouer après ADR-050 (audit field-delivery R2, R3, R19, R48, R54 ; recette T6)
+
+Code et tests hors Revit le 2026-12-11 ; rien de ceci n'a été joué dans Revit.
+
+1. `create_family` avec `save_to` vers un dossier temporaire, gardé : le `.rfa` apparaît à `save_to` seulement après le choix de garder ; `files[0].written` vrai ; le dossier `%TEMP%\RIFT\stage\<run>` a disparu.
+2. Même appel avec un `body` qui lève après `save_as`, puis avec un Discard (politique `ask`) : `save_to` absent (ou, avec `overwrite` sur un fichier existant, inchangé octet pour octet) ; `files[0].written` faux ; dossier de transit supprimé.
+3. `SaveAs` d'un document possédé vers un chemin de transit pendant que le groupe de la cible est ouvert : accepté par Revit ; titre du document après coup = nom du fichier de transit (avec ou sans `.rfa` selon l'Explorateur).
+4. `create_family` sans `save_to` dans un projet qui contient déjà une famille « Family1 » : la nouvelle famille est chargée sous `name`, « Family1 » est intacte ; même nom en essai à blanc et en run.
+5. `run_modify` qui appelle `rift_family.save_as` vers un fichier existant de `writes` en essai à blanc : le reçu porte `files[].existed: true` et Heimdall demande l'accord au moment de garder.
+6. `run_modify` qui appelle `fdoc.SaveAs(chemin_de_writes)` directement, run gardé : annulé (`blocked: save_as`, note `save_as_not_staged`), rien d'écrit.
+7. `edit_family` sur un `.rfa` (`path`, `overwrite`, `body`) : le fichier source est remplacé seulement si le run est gardé (déplacement après fermeture du document).

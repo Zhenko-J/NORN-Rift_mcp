@@ -115,6 +115,8 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
 
         public IReadOnlyList<string> Dialogs { get; } = new List<string>();
 
+        public IRunFiles? RunFiles { get; set; }
+
         public void Arm(string title)
         {
             Armed++;
@@ -426,6 +428,21 @@ public sealed class RunModifyOpTests : IClassFixture<EngineFixture>, IDisposable
         Assert.Equal(RunQueryOp.ReasonOwnedLeftOpen, r.Result["reason"]!.GetValue<string>());
         Assert.Equal("Family1", r.Result["documents_left_open"]![0]!.GetValue<string>());
         Assert.False(r.Result["documents"]![0]!["closed"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Rift_family_gets_the_staging_of_the_runs_write_guard()
+    {
+        // ADR-050: rift_family saves through the guard's staging, so the guard alone decides whether a file reaches its target.
+        var host = new Host("unmarked", @"C:\w\PLAN.rvt");
+        var files = new FamilyPreludeFilesTests.RecordingFiles { Exists = true };
+        host.Guard.RunFiles = files;
+        ResponseEnvelope r = Modify(Router(host).Router,
+            "import rift_family as F\nclass D(object):\n    IsFamilyDocument = True\nresult = F.save_as(D(), r'C:\\w\\Desk.rfa', overwrite=True)\n",
+            new JsonObject { ["writes"] = new JsonArray(@"C:\w\Desk.rfa") });
+        Assert.Equal("dry_run", r.Result!["reason"]!.GetValue<string>());
+        Assert.Equal(new[] { @"record C:\w\Desk.rfa" }, files.Calls);
+        Assert.True(r.Result["result"]!["existed"]!.GetValue<bool>());
     }
 
     // ── (e) (f) (j) policy ask ───────────────────────────────────────────────────────────────
