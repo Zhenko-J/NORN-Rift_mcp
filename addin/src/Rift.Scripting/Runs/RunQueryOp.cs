@@ -265,9 +265,9 @@ public sealed class RunQueryOp : IOperationHandler
             extraArgs["writes"] = ToArray(writes.Paths);
         }
         Begin(runId, op, script, RunArgs.Modify, title, timeout, inputs, compiled, folder, result, extraArgs);
-        engine.SetModuleVariable(Tools.FamilyPrelude.ModuleName, "_ctx", Tools.FamilyPrelude.Context(writes, dryRun));
-
         IWriteGuard guard = host.CreateWriteGuard(writes, dryRun);
+        // ADR-050: rift_family saves to the guard's staging paths; the guard moves them to their targets only when kept.
+        engine.SetModuleVariable(Tools.FamilyPrelude.ModuleName, "_ctx", Tools.FamilyPrelude.Context(writes, dryRun, guard.RunFiles));
         // ADR-045: a script may export when the run is kept, in both working modes; a dry run still writes no file.
         guard.AllowExports = !dryRun;
         RunResult? run = null;

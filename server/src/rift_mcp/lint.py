@@ -128,8 +128,9 @@ RULES: tuple[tuple[str, str, re.Pattern[str], str], ...] = (
         "W006",
         "warning",
         re.compile(r"\.(SaveAs|Close)\s*\("),
-        "SaveAs and Close work only on a document the run created or opened, to a path in writes "
-        "(ADR-041); on the user's documents the guard cancels them (prefer rift_family.save_as)",
+        "SaveAs and Close work only on a document the run created or opened (ADR-041); save "
+        "through rift_family.save_as, which stages the file and puts it at its path in writes "
+        "only when the run is kept (ADR-050): a direct SaveAs there is cancelled outside a dry run",
     ),
     # ADR-042 §7: what Revit's undo does not restore, and files read or written during a run.
     (
