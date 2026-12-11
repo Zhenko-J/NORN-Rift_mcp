@@ -108,10 +108,18 @@ public abstract class RiftWindow : Window
                 Close();
             }
         };
-        _timer = new DispatcherTimer(refresh, DispatcherPriority.Background, (_, _) => Refresh(false), Dispatcher);
+        var tick = new UiGuard.Tick(GetType().Name);
+        _timer = new DispatcherTimer(refresh, DispatcherPriority.Background,
+            (sender, _) =>
+            {
+                if (!tick.Run(() => Refresh(false)) && sender is DispatcherTimer t)
+                {
+                    UiGuard.StopIfFailed(t, false, GetType().Name);
+                }
+            }, Dispatcher);
         Loaded += (_, _) =>
         {
-            Refresh(true);
+            tick.Run(() => Refresh(true));
             _timer.Start();
         };
         Closed += (_, _) => _timer.Stop();
@@ -179,7 +187,7 @@ public abstract class RiftWindow : Window
                 Grid.SetColumn(icon, 1);
                 top.Children.Add(icon);
             }
-            catch (InvalidOperationException)
+            catch (Exception ex) when (UiGuard.IsIconFailure(ex, kit))
             {
                 // The caption alone if the icon cannot be decoded.
             }
