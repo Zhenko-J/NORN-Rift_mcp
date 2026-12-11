@@ -44,3 +44,12 @@ Dans `run_query`, mode Heimdall, `timeout_s: 60` :
 3. Sur un document qui n'est pas une copie SANDBOX : une seule ligne `tools failed: needs a SANDBOX copy…`, aucun outil joué.
 4. Relever les `failed` : ce sont des outils cassés **ou** des arguments minimaux à corriger dans `SELFTEST_ARGS` (`server/src/rift_mcp/selftest_tools.py`). Les arguments non vérifiables hors Revit, à confirmer ici : modèle de famille `Metric Generic Model` (nom selon la langue installée), `set_material_assets {thermal: {conductivity}}`, `create_rebar` sur le premier sol (doit être un hôte béton), `create_dimension` sur les deux premiers murs (parallèles ou non), `create_mep_fitting` sur les deux premières gaines.
 5. `rift-mcp selftest --tools --only create_wall,list_levels` : deux lignes outils seulement.
+
+### 6. Le mode de travail ne change que par le titulaire du bail (audit R7)
+
+Revit juste ouvert (aucun mode tenu, bouton `mode` du ruban sur « no mode »), deux clients MCP sur le même Revit : A (l'assistant) et B (un second client, serveur lancé avec un mode Loki retenu, ou un `rift-mcp` de lecture).
+
+1. A fait une écriture (dry run d'un `create_text_note`) sans avoir appelé `choose_mode` : `MODE_REQUIRED` côté serveur, rien ne change dans Revit.
+2. B fait une lecture (`get_context`, `list_levels`) en déclarant Loki : la lecture passe, le ruban reste sur « no mode », `get_context` de B montre `mode: null` ; le journal de l'add-in ne trace aucun changement de mode.
+3. A appelle `choose_mode heimdall` : ruban sur Heimdall (« set by » le nom de A). B relit en Loki : la lecture passe, le ruban reste Heimdall ; une écriture de B répond `LEASE_HELD`, un `choose_mode loki` de B aussi.
+4. A, le serveur redémarré avec son mode retenu après un redémarrage de Revit : sa première écriture (dry run) fixe le mode sur l'add-in ; ses lectures avant cette écriture ne le fixent pas.
