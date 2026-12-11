@@ -281,6 +281,24 @@ async def test_a_call_the_mcp_client_cancelled_does_not_leave_its_job_running() 
     assert [c["args"]["job_id"] for c in cancels] == ["j5"]
 
 
+def test_a_call_whose_own_job_overruns_answers_timeout_not_target_busy() -> None:
+    """T6 recette T-4: the call's own job outlived its deadline; the answer said TARGET_BUSY
+    "job … still running", which reads as another client holding Revit."""
+    cancels: list[dict[str, Any]] = []
+    client = _client_with(Scripted(_long_job(cancels, threading.Event())), jobs_mod.JobBoard())
+    with pytest.raises(RiftError) as caught:
+        client.call_sync("run", {}, timeout_s=1, tool="run_query")
+    err = caught.value
+    assert err.code == "TIMEOUT"
+    assert err.details is not None
+    assert err.details["job_id"] == "j5"
+    assert err.details["state"] == "running"
+    assert err.details["own_job"] is True
+    assert "cancel_job" in err.message and "j5" in err.message
+    assert "list_jobs" in err.message
+    assert cancels == []  # the job is left to the caller: cancel_job or wait
+
+
 # ── rediscovery ──────────────────────────────────────────────────────────────────────────────
 
 
