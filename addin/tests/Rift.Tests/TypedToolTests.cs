@@ -300,6 +300,7 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         new TypedTool("make", true, "# rift-tool: write\ndoc.Add(int(inputs['id']), 'Sheets')\nresult = {'made': inputs['id']}\n"),
         new TypedTool("boom", true, "# rift-tool: write\ndoc.Add(1, 'Views')\nraise ValueError('template not found')\n"),
         new TypedTool("drop", true, "# rift-tool: write deletes\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'dropped': inputs['id']}\n", Deletes: true),
+        new TypedTool("fam", true, "# rift-tool: write agent\ndoc.Add(int(inputs['id']), 'Sheets')\nexec(str(inputs['body']), {})\nresult = {'ran': True}\n", RunsAsAgent: true),
     });
 
     private RequestRouter Router(Host host)
@@ -457,6 +458,25 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         ResponseEnvelope r = Tool(Router(host), "batch", new JsonObject { ["items"] = items });
         Assert.Equal("refused", r.Status);
         Assert.Equal(ErrorCodes.BadRequest, r.Error!.Code);
+        Assert.Equal(0, host.Write.Armed);
+    }
+
+    [Fact]
+    public void R1_batch_refuses_a_tool_that_runs_the_assistants_code()
+    {
+        // Field-delivery audit R1: batch runs its items with the shipped trust, so a body written by the assistant
+        // (create_family, edit_family) would escape the Heimdall policy there. Such an item is refused before anything runs.
+        var host = new Host();
+        var items = new JsonArray
+        {
+            new JsonObject { ["tool"] = "touch", ["inputs"] = new JsonObject { ["id"] = 1 } },
+            new JsonObject { ["tool"] = "fam", ["inputs"] = new JsonObject { ["id"] = 2, ["body"] = "x = (1).__class__.__mro__" } },
+        };
+        ResponseEnvelope r = Tool(Router(host), "batch", new JsonObject { ["items"] = items }, new JsonObject { ["dry_run"] = false });
+        Assert.Equal("refused", r.Status);
+        Assert.Equal(ErrorCodes.BadRequest, r.Error!.Code);
+        Assert.Contains("create_family and edit_family cannot run inside batch; call them on their own", r.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("'fam'", r.Error.Message, StringComparison.Ordinal);
         Assert.Equal(0, host.Write.Armed);
     }
 
