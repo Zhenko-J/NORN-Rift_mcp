@@ -362,7 +362,8 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "references",
             list[dict[str, Any]] | None,
             None,
-            "[{id, kind: center|face|grid|level|point, index?}] explicit references instead of "
+            "[{id, kind: auto|center|face|grid|level|point, index?; kind defaults to auto: a wall "
+            "by its faces, anything else by its centre}] explicit references instead of "
             "element_ids",
         ),
         ("kind", Literal["aligned", "linear", "angular", "radial"], "aligned", "dimension kind"),

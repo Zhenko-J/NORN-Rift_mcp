@@ -206,9 +206,34 @@ class ElementTransformUtils(object):
         RunResult r = Dimension("{'element_ids': [1, 2], 'reference': 'exterior'}");
         Assert.Null(r.Error);
         Assert.Equal("[[\"wall1:Exterior\",\"wall2:Exterior\"]]", r.Value!["refs"]!.ToJsonString());
-        // auto on an instance stays the centre it always was
-        RunResult mixed = Dimension("{'references': [{'id': 3, 'kind': 'center'}, {'id': 3, 'kind': 'center'}]}");
-        Assert.Null(mixed.Error);
+    }
+
+    [Fact]
+    public void Dimension_of_a_wall_and_an_instance_in_auto_takes_the_wall_faces_and_the_instance_centre()
+    {
+        RunResult r = Dimension("{'element_ids': [1, 3]}");
+        Assert.Null(r.Error);
+        Assert.Equal("[[\"wall1:Exterior\",\"wall1:Interior\",\"fi3:CFB\"]]", r.Value!["refs"]!.ToJsonString());
+        Assert.Equal("center", r.Value!["elements"]![1]!["reference"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void An_instance_with_exterior_falls_back_to_its_centre()
+    {
+        RunResult r = Dimension("{'element_ids': [1, 3], 'reference': 'exterior'}");
+        Assert.Null(r.Error);
+        Assert.Equal("[[\"wall1:Exterior\",\"fi3:CFB\"]]", r.Value!["refs"]!.ToJsonString());
+        Assert.Equal("center", r.Value!["elements"]![1]!["reference"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Explicit_references_default_to_auto_and_the_receipt_reference_is_null()
+    {
+        RunResult r = Dimension("{'references': [{'id': 1}, {'id': 2}]}");
+        Assert.Null(r.Error);
+        Assert.Equal("faces", r.Value!["elements"]![0]!["reference"]!.GetValue<string>());
+        Assert.Equal(4L, r.Value!["references"]!.GetValue<long>());
+        Assert.Null(r.Value!["reference"]);
     }
 
     [Fact]
