@@ -97,11 +97,20 @@ public static class ImportGuard
         "Globalization.DateTimeStyles", "Globalization.NumberFormatInfo",
     };
 
-    /// <summary>Functions taken out of the copies of standard-library modules (files, frames, code objects, attribute access by string).</summary>
+    /// <summary>
+    /// Functions taken out of the copies of standard-library modules (files, frames, code objects, attribute access by string).
+    /// A copied function keeps the module's real globals, so one that reads an attribute named by a string with the real
+    /// <c>getattr</c>, or evaluates a string with the real <c>eval</c>, bypasses the guarded builtins (field-delivery audit
+    /// R4): <c>string.Formatter</c> (<c>get_field</c>), <c>typing.get_type_hints</c> (string annotations),
+    /// <c>functools.update_wrapper</c> and <c>wraps</c> (attribute names in <c>assigned</c>/<c>updated</c>).
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, string[]> ModuleDenied = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["codecs"] = new[] { "open", "EncodedFile" },
+        ["functools"] = new[] { "update_wrapper", "wraps" },
         ["operator"] = new[] { "attrgetter", "methodcaller" },
+        ["string"] = new[] { "Formatter" },
+        ["typing"] = new[] { "get_type_hints" },
         ["traceback"] = new[] { "walk_stack", "walk_tb", "print_stack", "extract_stack", "format_stack" },
         ["types"] = new[] { "FunctionType", "LambdaType", "CodeType", "FrameType", "TracebackType", "MethodType", "CellType" },
     };
