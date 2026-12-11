@@ -98,7 +98,7 @@ RULES: tuple[tuple[str, str, re.Pattern[str], str], ...] = (
         "W001",
         "warning",
         re.compile(r"\.IntegerValue\b"),
-        "ElementId.IntegerValue is obsolete since Revit 2024: use .Value",
+        "ElementId.IntegerValue is obsolete since Revit 2024 and removed in Revit 2026: use .Value",
     ),
     (
         "W002",
