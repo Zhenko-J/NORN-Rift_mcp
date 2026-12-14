@@ -26,13 +26,16 @@ Mis à jour le 2026-12-14. Branche `field-delivery` (rien poussé). Add-in insta
 | T-14 rôles de plans | réussi | `Is Reference` relu : strong, weak, none conformes |
 | T-15 `F.blend` | réussi | carré vers petit carré (500×500×600) et triangle (500×400×400) |
 | T-16 double `save_as` | réussi | un seul fichier arrive à la cible, dossier de transit vide |
+| Politique de script Heimdall §3 | réussi | scripts ordinaires ; `SyntaxError` avec sa ligne ; `"____"` refusé lisiblement. `import clr` est refusé en Heimdall (E012) : importer depuis `Autodesk.Revit.DB` |
+| R17 mode temporaire en essai à blanc | réussi | `reveal_hidden` ; `temporary_properties` non joué (exige un gabarit de vue) |
+| R8 / ADR-051 : accord avant suppression par script (§7 points 1 et 4) | réussi | essai à blanc `deleted: 2` ; gardé : `CONFIRM_IN_CHAT` avec les bons ids ; supprimé après accord ; `edit_wall_profile` gardé sans question |
 | R33 forme de dalle, R34 toposolid | réussi | décalages distincts par point ; subdivision, excavation, retrait d'excavation |
 | R47 balayage, R49 écrasement de la source, R55 verrous de `box` | réussi | |
 
 ## À jouer encore
 
 - R20 point 6 (ligne symbolique), R42 (image), doutes restants du tableau `01-audit.md`.
-- Politique de script en Heimdall, R8, R17 : demandent le mode Heimdall (accord de l'utilisateur).
+- R8 §7 points 2 (commande figée qui supprime), 3 (mur-rideau) et 5 (Loki) ; R17 `temporary_properties`.
 - Points manuels de l'utilisateur : fiabilité §8 (R23/R24), R62 à R64, boîtes de dialogue 10 à 15, `rift-mcp selftest --tools` sans session Claude connectée.
 
 ## Reste avant livraison
