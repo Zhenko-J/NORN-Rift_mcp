@@ -81,8 +81,8 @@ ci-dessous sont listés, avec ce qu'il faut faire et attendre, dans `03-recette-
 | R18 | familles | à corriger | `flex()` ne détecte rien : les échecs de contraintes sortent au Commit, pas à `Regenerate()` | _family.py:950-965 ; create_family.py:57-62 | corrigé (5e9d18f) |
 | R19 | familles | à corriger | en dry run `F.save_as` sort avant `SaveAs` : `DecideSaveAs` jamais appelé, Heimdall ne demande pas l'accord d'écrasement pour un `run_modify` | _family.py:978-979 ; OwnedDocuments.cs:124-140 | corrigé (f12b4da) |
 | R20 | familles | à corriger | `FamilyElementVisibilitySettings` et `IsShownWhenCut` n'existent pas : `F.visibility` lève NameError à chaque appel | _family.py:752-760 | corrigé (5e9d18f) |
-| R21 | familles | à corriger | valeurs `ELEM_REFERENCE_NAME` peut-être décalées (12 Not a Ref, 13 Strong, 14 Weak) (doute) | _family.py:19-22,270-273 | à vérifier en recette |
-| R22 | familles | à corriger | `NewBlend` avec deux profils coplanaires (doute) | _family.py:647-660 | à vérifier en recette |
+| R21 | familles | à corriger | valeurs `ELEM_REFERENCE_NAME` peut-être décalées (12 Not a Ref, 13 Strong, 14 Weak) (doute) | _family.py:19-22,270-273 | T-14 : confirmé en recette T6, corrigé le 2026-12-14 (à rejouer après réinstallation) |
+| R22 | familles | à corriger | `NewBlend` avec deux profils coplanaires (doute) | _family.py:647-660 | T-15 : confirmé en recette T6 (`code 1` pour toute forme), corrigé le 2026-12-14 (à rejouer après réinstallation) |
 | R23 | interface | à corriger | `PaintToggle` non protégé dans `Ribbon.Build` : une exception du rendu LED empêche la création des boutons status, mode et history | addin/src/Rift.Revit/Ui/Ribbon.cs:101 | corrigé (b4b6e0f) |
 | R24 | interface | à corriger | `Build()` appelé depuis le `DispatcherTimer` sans garde, et les décodages d'icône ne rattrapent que `InvalidOperationException` : exception non gérée au dispatcher de Revit | addin/src/Rift.Ui/Windows/RiftWindow.cs:147,182 ; StatusWindow.cs:114,290 ; Look.cs:252-259 | corrigé (b4b6e0f) |
 | R25 | sécurité | à corriger | le partage terrain pousse chaque heure tout le dossier des runs (script, requête, résultat, historique, logs, config) alors que `field-report` ne lit que `response.json` ; la rédaction est partielle, premier envoi sur 14 jours | server/src/rift_mcp/share.py:187-196 ; support.py:164-170 ; field.py:124 | corrigé (578b9d6) |
@@ -93,8 +93,8 @@ ci-dessous sont listés, avec ce qu'il faut faire et attendre, dans `03-recette-
 | R30 | modélisation | mineur | `getattr(ElementTypeGroup, group)` sans défaut : la chaîne de repli est inutile | create_railing.py:15-16 ; create_stairs.py:104-105 | ouvert |
 | R31 | modélisation | mineur | `base_offset_mm` ignoré en silence sur un garde-corps | create_railing.py:58-62 | ouvert |
 | R32 | modélisation | mineur | contour de `edit_wall_profile` sur la ligne de justification, peut être hors du plan d'esquisse (doute) | edit_wall_profile.py:30-36,87 | à vérifier en recette |
-| R33 | modélisation | mineur | `edit_slab_shape` met tous les points à `bb.Max.Z` (doute) | edit_slab_shape.py:17,28,37 | à vérifier en recette |
-| R34 | modélisation | mineur | `edit_toposolid` : présence en 2026 de `CanBeExcavatedBy`/`ExcavateBy`/`RemoveExcavationBy`, ordre de `CreateSubDivision` (doute) | edit_toposolid.py:28,34-38 | à vérifier en recette |
+| R33 | modélisation | mineur | `edit_slab_shape` met tous les points à `bb.Max.Z` (doute) | edit_slab_shape.py:17,28,37 | vérifié en recette T6 le 2026-12-14 (Revit 2026.3), rien à corriger |
+| R34 | modélisation | mineur | `edit_toposolid` : présence en 2026 de `CanBeExcavatedBy`/`ExcavateBy`/`RemoveExcavationBy`, ordre de `CreateSubDivision` (doute) | edit_toposolid.py:28,34-38 | vérifié en recette T6 le 2026-12-14 (Revit 2026.3), rien à corriger |
 | R35 | modélisation | mineur | pente de toit écrite et relue avec la même hypothèse : relire par `ROOF_SLOPE` | create_roof.py:101-112 | ouvert |
 | R36 | modélisation | mineur | distance horizontale non bornée dans `create_wall_sweep` | create_wall_sweep.py:28-40 | ouvert |
 | R37 | modélisation | mineur | `UV(at[0], at[1])` avant le contrôle de longueur : IndexError dans `create_room` | Rooms/create_room.py:57-59 | ouvert |
@@ -107,15 +107,15 @@ ci-dessous sont listés, avec ce qu'il faut faire et attendre, dans `03-recette-
 | R44 | édition-vues | mineur | `crop` non refusé sur une légende | ViewsAndSheets/set_view_properties.py:94 | ouvert |
 | R45 | édition-vues | mineur | `lock true` sur une vue 3D déjà verrouillée (doute) | ViewsAndSheets/set_3d_view.py:140-141 | à vérifier en recette |
 | R46 | édition-vues | mineur | copie élément par élément : jonctions perdues, un seul `CopyElements` par niveau suffirait | Model/copy_elements_between.py:102-103 | ouvert |
-| R47 | familles | mineur | profil de sweep dans le plan du chemin (doute) | _family.py:626-643 | à vérifier en recette |
+| R47 | familles | mineur | profil de sweep dans le plan du chemin (doute) | _family.py:626-643 | vérifié en recette T6 le 2026-12-14 (Revit 2026.3), rien à corriger |
 | R48 | familles | mineur | `written:true` dès le pré-événement SavingAs : confirmer sur SavedAs | WriteGuard.cs:503-511 | corrigé (f12b4da) |
-| R49 | familles | mineur | `edit_family` écrase la source par SaveAs vers son propre chemin (doute) | edit_family.py:44-45,62 ; WriteGuard.cs:501 | à vérifier en recette |
+| R49 | familles | mineur | `edit_family` écrase la source par SaveAs vers son propre chemin (doute) | edit_family.py:44-45,62 ; WriteGuard.cs:501 | vérifié en recette T6 le 2026-12-14 (Revit 2026.3), rien à corriger |
 | R50 | familles | mineur | famille par id avec `save_to` dossier : noms calculés différemment, refus systématique | typed.py:637-644 ; edit_family.py:41-43 | ouvert |
 | R51 | familles | mineur | `nest` ignore `on` et laisse un SketchPlane orphelin | _family.py:938 | ouvert |
 | R52 | familles | mineur | `shared` écrit côté hôte puis ignoré | _family.py:943-946 | ouvert |
 | R53 | familles | mineur | annotation sans `view` : prend l'ActiveView du document affiché | _family.py:1035 | ouvert |
 | R54 | familles | mineur | `LoadFamily` null en écrasement : renvoie l'ancienne famille au lieu de lever | _family.py:995-999 | corrigé (f12b4da) |
-| R55 | familles | mineur | `box` verrouille dans la vue en plan, élévation en repli (doute) | _family.py:603-608 | à vérifier en recette |
+| R55 | familles | mineur | `box` verrouille dans la vue en plan, élévation en repli (doute) | _family.py:603-608 | vérifié en recette T6 le 2026-12-14 (Revit 2026.3), rien à corriger |
 | R56 | familles | mineur | `set_type_layers` accepte des cores non contigus | set_type_layers.py:60-61 | ouvert |
 | R57 | familles | mineur | `set_type_parameters` accepte un id d'instance | Elements/set_type_parameters.py:7-8 | ouvert |
 | R58 | familles | mineur | `duplicate_family_type` ne trouve pas les familles système : repli `ElementType.FamilyName` | duplicate_family_type.py:5-7 | ouvert |
