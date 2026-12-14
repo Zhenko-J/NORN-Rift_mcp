@@ -52,18 +52,22 @@ public sealed class WritePermitsTests
     }
 
     [Fact]
-    public void Save_as_is_allowed_only_for_an_owned_document_to_a_declared_path_outside_a_dry_run()
+    public void Save_as_is_allowed_only_for_an_owned_document_to_the_staging_of_a_declared_path_outside_a_dry_run()
     {
+        // ADR-050 (revises ADR-041 §1): the declared path itself is written only when the run is kept (StagedFilesTests).
         string path = Lib + "\\Table.rfa";
         var owned = new OwnedDocuments(WritePermits.Of(path), dryRun: false, _ => true);
         owned.Note("fam", "Family1", OwnedHow.Created);
-        Assert.Equal(SaveAsDecision.Allowed, owned.DecideSaveAs("fam", path));
+        Assert.Equal(SaveAsDecision.StagingRequired, owned.DecideSaveAs("fam", path));
         Assert.Equal(SaveAsDecision.NotPermitted, owned.DecideSaveAs("fam", Lib + "\\Other.rfa"));
         Assert.Equal(SaveAsDecision.NotOwned, owned.DecideSaveAs("project", path));
-        owned.Saved("fam", path);
+        string staged = owned.Stage(path, overwrite: true);
+        Assert.Equal(SaveAsDecision.Allowed, owned.DecideSaveAs("fam", staged));
+        owned.Saved("fam", staged);
         FileWrite file = Assert.Single(owned.Files);
-        Assert.Equal(new FileWrite(path, true, true), file);
-        Assert.Equal(path, Assert.Single(owned.Report).SavedTo);
+        Assert.Equal(new FileWrite(path, true, false), file);
+        Assert.Null(Assert.Single(owned.Report).SavedTo);
+        owned.Settle(kept: false);
     }
 
     [Fact]

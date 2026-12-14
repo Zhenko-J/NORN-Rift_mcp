@@ -2,8 +2,9 @@
 # Align elements in plan to a straight reference (grid, reference plane, wall, line, beam, or two points): each element
 # moves perpendicular to the reference so that its centre line, one of its faces or its box edge lies on it; with lock,
 # Revit's alignment constraint is added in a plan view (NewAlignment) between the reference and the element's
-# reference (M8, ADR-043). inputs: element_ids, reference, reference_mm, align_by=center, wall_face=exterior, lock=false,
-# view
+# reference (M8, ADR-043). inputs: element_ids, reference, reference_mm, reference_face=location, align_by=center, wall_face=exterior,
+# lock=false, view. A lock that Revit cannot make (no reference to lock to, an element origin off its centre plane) leaves the
+# element moved without the lock and says so in warnings.
 CAP = 200
 BY = ("center", "near_edge", "far_edge", "wall_face")
 
@@ -119,6 +120,11 @@ wall_face = str(arg("wall_face", "exterior") or "exterior")
 if wall_face not in ("exterior", "interior"):
     raise ValueError("wall_face must be exterior or interior, not '%s'" % wall_face)
 lock = bool(arg("lock", False))
+reference_face = str(arg("reference_face", "location") or "location")
+if reference_face not in ("location", "exterior", "interior"):
+    raise ValueError("reference_face must be location, exterior or interior, not '%s'" % reference_face)
+warnings = []
+ref_face_ref = None
 ref_el = None
 if arg("reference") is not None and arg("reference") != "":
     if arg("reference_mm"):
@@ -126,6 +132,14 @@ if arg("reference") is not None and arg("reference") != "":
     ref_el = element(arg("reference"), "reference")
     rl = line_of(ref_el)
     o, d = rl.GetEndPoint(0), rl.Direction
+    if reference_face != "location":
+        if not isinstance(ref_el, Wall):
+            raise ValueError("reference_face is for a wall reference; reference %d is a %s" % (iid(ref_el.Id), cat_name(ref_el)))
+        ref_face_ref = wall_face_ref(ref_el, reference_face)
+        ref_face = ref_el.GetGeometryObjectFromReference(ref_face_ref) if ref_face_ref is not None else None
+        if not isinstance(ref_face, PlanarFace):
+            raise ValueError("wall %d has no planar %s face" % (iid(ref_el.Id), reference_face))
+        o = ref_face.Origin
 elif arg("reference_mm"):
     rp = list(arg("reference_mm"))
     if len(rp) != 2:
@@ -139,6 +153,8 @@ elif arg("reference_mm"):
         raise ValueError("lock needs a reference element (two points give no Revit reference)")
 else:
     raise ValueError("pass reference (a grid, reference plane, wall, line or beam) or reference_mm")
+if reference_face != "location" and ref_el is None:
+    raise ValueError("reference_face needs a wall given as reference")
 n = XYZ(-d.Y, d.X, 0.0)
 if n.GetLength() < 1e-9:
     raise ValueError("the reference is vertical: alignment works in plan")
@@ -157,9 +173,13 @@ if lock:
     v = require_document_view(arg("view"))
     if not isinstance(v, ViewPlan):
         raise ValueError("lock draws the alignment in a plan view; view '%s' is a %s" % (v.Name, v.ViewType))
-    ref_reference = datum_ref(ref_el, v)
+    ref_reference = ref_face_ref if ref_face_ref is not None else datum_ref(ref_el, v)
     if ref_reference is None:
-        raise ValueError("reference %d gives no Revit reference to lock to" % iid(ref_el.Id))
+        # a wall's centreline is not a referenceable line in its view geometry (R15): move without the lock
+        warnings.append("reference %d (%s) gives no Revit reference to lock to%s: the elements are moved without a lock"
+                        % (iid(ref_el.Id), cat_name(ref_el),
+                           " (pass reference_face exterior or interior to lock to a wall face)" if isinstance(ref_el, Wall) else ""))
+        lock = False
 
 moves = []
 for el in els:
@@ -170,8 +190,9 @@ if lock:
     for el, _, _ in moves:
         r = element_ref(el, v, n)
         if r is None:
-            raise ValueError("element %d gives no reference to lock (walls, family instances, lines, grids and "
-                             "reference planes do)" % iid(el.Id))
+            warnings.append("element %d (%s) gives no reference to lock (a wall locks by its face: align_by wall_face): "
+                            "moved without a lock" % (iid(el.Id), cat_name(el)))
+            continue
         locks.append((el, r))
 
 made = []
@@ -181,12 +202,19 @@ with tx("align_elements"):
             ElementTransformUtils.MoveElement(doc, el.Id, vec)
     doc.Regenerate()
     for el, r in locks:
+        sub = SubTransaction(doc)
+        sub.Start()
         try:
             made.append(doc.Create.NewAlignment(v, ref_reference, r))
+            sub.Commit()
         except Exception as e:
-            raise ValueError("Revit refused to lock element %d to the reference: %s" % (iid(el.Id), e))
+            if sub.HasStarted() and not sub.HasEnded():
+                sub.RollBack()
+            # e.g. a family whose origin is not on its centre plane (R16): the element stays moved, unlocked
+            warnings.append("Revit refused to lock element %d to the reference, it is moved without a lock: %s"
+                            % (iid(el.Id), getattr(e, "Message", e)))
 
 rows = [{"id": iid(el.Id), "category": cat_name(el), "moved_mm": round(-dist * MM, 1)} for el, _, dist in moves[:CAP]]
 result = {"reference": iid(ref_el.Id) if ref_el is not None else None, "align_by": by, "elements": rows,
           "elements_truncated": len(moves) > CAP, "locked": listed([iid(m.Id) for m in made if m is not None]),
-          "normal": [round(n.X, 4), round(n.Y, 4)]}
+          "normal": [round(n.X, 4), round(n.Y, 4)], "warnings": warnings}

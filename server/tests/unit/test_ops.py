@@ -172,3 +172,25 @@ async def test_export_skips_blank_rows(tmp_path: Path) -> None:
     addin.answer("tool", blank)
     out = await ops.export_schedule_csv(_client(addin), "S", str(tmp_path))
     assert (out["rows"], out["blank_rows_skipped"]) == (1, 2)
+
+
+def test_csv_formula_cells_are_neutralised_unless_raw() -> None:
+    cols = ["=cmd", "ok"]
+    row = ["=1+1", "+SUM(A1)", "-2+3", "@x", "\tt", "\rr", "-5", "plain", None, 7]
+    text = ops.to_csv(cols, [row])
+    cells = text.split("\r\n")[1]
+    assert cells.startswith("'=1+1,'+SUM(A1),'-2+3,'@x,'\tt,\"'\rr\",-5,plain,,7")
+    assert text.splitlines()[0] == "'=cmd,ok"
+    assert ops.to_csv(cols, [row], raw=True).startswith("=cmd,ok\r\n=1+1,+SUM(A1)")
+
+
+async def test_export_schedule_csv_neutralises_and_raw_restores(tmp_path: Path) -> None:
+    evil = json.loads(json.dumps(SCHEDULE))
+    evil["result"]["result"]["rows"] = [["=HYPERLINK(1)", "900"]]
+    for raw, expected in ((False, "'=HYPERLINK(1)"), (True, "=HYPERLINK(1)")):
+        addin = FakeAddin()
+        addin.answer("lease", LEASE_OK)
+        addin.answer("tool", evil)
+        out = await ops.export_schedule_csv(_client(addin), "S", str(tmp_path / str(raw)), raw=raw)
+        text = Path(out["path"]).read_text(encoding="utf-8-sig")
+        assert text.splitlines()[1].startswith(expected + ",")

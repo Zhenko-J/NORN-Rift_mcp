@@ -111,7 +111,7 @@ public sealed class StatusWindow : RiftWindow
             _icon ??= Look.Icon(40, VisualTreeHelper.GetDpi(this).DpiScaleX);
             row.Children.Add(new Image { Source = _icon, Width = 40, Height = 40, Margin = new Thickness(0, 0, 14, 0) });
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (UiGuard.IsIconFailure(ex, "rift header"))
         {
             // The name alone if the icon cannot be decoded.
         }
@@ -287,7 +287,7 @@ public sealed class StatusWindow : RiftWindow
         {
             return new Image { Source = Look.Icon(id, px, VisualTreeHelper.GetDpi(this).DpiScaleX, flat), Width = px, Height = px };
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (UiGuard.IsIconFailure(ex, id))
         {
             return null;
         }

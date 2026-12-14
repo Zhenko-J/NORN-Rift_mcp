@@ -146,6 +146,9 @@ _sys.modules[_name] = _m
 
     public bool LateCompile { get; }
 
+    /// <summary>Test seam: the parser the policy analyses an assistant's script with (<see cref="ExceptNarrower.Parse"/>).</summary>
+    internal Func<ScriptEngine, string, IronPython.Compiler.Ast.PythonAst?> PolicyParser { get; init; } = ExceptNarrower.Parse;
+
     public int TraceEventsCompiledBefore { get; }
 
     public int TraceEventsCompiledAfter { get; }
@@ -201,8 +204,11 @@ _sys.modules[_name] = _m
         string sha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source))).ToLowerInvariant();
         if (trust == ScriptTrust.Agent)
         {
-            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, Refused(purpose), _profile);
-            if (violations.Count > 0)
+            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, Refused(purpose), _profile, PolicyParser);
+            // Fail closed (field-delivery audit): a script the policy cannot analyse is refused when it compiles all the same;
+            // when it does not compile, the syntax error below is the answer.
+            bool unanalysable = violations.Count == 1 && violations[0].Reason == PythonPolicy.Unanalysable;
+            if (violations.Count > 0 && (!unanalysable || Compiles(source)))
             {
                 return new CompileResult(false, null, violations[0].Line, 0, PythonPolicy.Message(violations)) { ErrorType = "PolicyError" };
             }
@@ -219,6 +225,19 @@ _sys.modules[_name] = _m
         catch (SyntaxErrorException ex)
         {
             return new CompileResult(false, null, ex.Line, ex.Column, ex.Message);
+        }
+    }
+
+    private bool Compiles(string source)
+    {
+        try
+        {
+            _engine.CreateScriptSourceFromString(ExceptNarrower.Narrow(_engine, source), ScriptFileName, SourceCodeKind.Statements).Compile();
+            return true;
+        }
+        catch (SyntaxErrorException)
+        {
+            return false;
         }
     }
 
@@ -378,22 +397,33 @@ _sys.modules[_name] = _m
         scope.SetVariable("report_progress", context.ReportProgress);
         if (trust is ScriptTrust.Shipped or ScriptTrust.Unrestricted)
         {
+            // Loki (ADR-037 §4): nothing is refused at import; code built from strings is still narrowed for the timeout.
+            // ADR-052: Loki's System is the real one but for the timed Regex.
+            object? lokiSystem = ImportGuard.Install(scope, _engine, name => refused.Add(name), source => ExceptNarrower.Narrow(_engine, source),
+                unrestricted: trust == ScriptTrust.Unrestricted);
             foreach (KeyValuePair<string, object?> extra in context.Extras)
             {
-                scope.SetVariable(extra.Key, extra.Value is ScriptNamespace ns ? ResolveNamespace(ns.Name) : extra.Value);
+                object? value = extra.Value is ScriptNamespace ns
+                    ? (ns.Name == "System" && lokiSystem is not null ? lokiSystem : ResolveNamespace(ns.Name))
+                    : extra.Value;
+                scope.SetVariable(extra.Key, value);
             }
-            // Loki (ADR-037 §4): nothing is refused at import; code built from strings is still narrowed for the timeout.
-            ImportGuard.Install(scope, _engine, name => refused.Add(name), source => ExceptNarrower.Narrow(_engine, source),
-                unrestricted: trust == ScriptTrust.Unrestricted);
             return scope;
         }
 
         // ADR-036: an assistant's script. Code built from strings is checked like the script itself.
         string CheckAndNarrow(string source)
         {
-            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, refusedNames, _profile);
+            // A string the policy cannot analyse is refused too (fail closed) when it compiles all the same; when it does
+            // not compile, its syntax error (with its line) is the answer, as for the script itself (final review I1).
+            IReadOnlyList<PythonViolation> violations = PythonPolicy.Check(_engine, source, refusedNames, _profile, PolicyParser);
             if (violations.Count > 0)
             {
+                if (violations.Count == 1 && violations[0].Reason == PythonPolicy.Unanalysable)
+                {
+                    // Compiled only, never run: a SyntaxErrorException propagates to the exec that built the string.
+                    _engine.CreateScriptSourceFromString(source, SourceCodeKind.Statements).Compile();
+                }
                 throw new ArgumentException(PythonPolicy.Message(violations));
             }
             return ExceptNarrower.Narrow(_engine, source);

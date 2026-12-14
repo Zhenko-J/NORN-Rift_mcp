@@ -16,7 +16,7 @@ if abs(p1.Z - p2.Z) * MM > 0.5:
 if p1.DistanceTo(p2) * MM < 1.0:
     raise ValueError("from_mm and to_mm coincide")
 lvl = level(arg("level"), z_mm=p1.Z * MM)
-on_level = abs(lvl.Elevation - p1.Z) * MM < 0.5
+on_level = abs(lvl.ProjectElevation - p1.Z) * MM < 0.5
 with tx("create_truss"):
     if on_level:
         sp = SketchPlane.Create(doc, lvl.Id)

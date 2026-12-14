@@ -408,19 +408,38 @@ def color(value):
     return Color(int(r), int(g), int(b))
 
 
+def tx_started(status, name):
+    """Raises unless Transaction.Start() answered Started (R12): a transaction Revit did not open changes nothing."""
+    if status != TransactionStatus.Started:
+        raise ValueError("Revit did not start the transaction '%s' (status %s): nothing was changed" % (name, status))
+
+
+def tx_committed(status, name, errors=None):
+    """Raises unless Commit() answered Committed (R12). A RolledBack status is not an exception: an error Revit reported
+    at commit (the write guard rolls such a transaction back, ADR-010) undid the changes, so the script must stop here
+    instead of reporting them. `errors`: what a failures preprocessor of the script noted, when it has one."""
+    if status == TransactionStatus.Committed:
+        return
+    said = "; ".join(str(e) for e in (errors or [])[:5])
+    raise ValueError("Revit rolled back the transaction '%s' (status %s): an error Revit reported at commit undid its "
+                     "changes%s" % (name, status, (": " + said) if said else " (see failure_messages in the answer)"))
+
+
 class tx(object):
-    """with tx('what'): … — one transaction named after the tool; the guard folds it into the run's undo entry."""
+    """with tx('what'): … — one transaction named after the tool; the guard folds it into the run's undo entry. Raises
+    ValueError when Revit does not start it or rolls it back at commit (R12)."""
 
     def __init__(self, what):
-        self.t = Transaction(doc, "rift: " + what)
+        self.name = "rift: " + what
+        self.t = Transaction(doc, self.name)
 
     def __enter__(self):
-        self.t.Start()
+        tx_started(self.t.Start(), self.name)
         return self.t
 
     def __exit__(self, kind, value, tb):
         if kind is None:
-            self.t.Commit()
+            tx_committed(self.t.Commit(), self.name)
         elif self.t.HasStarted() and not self.t.HasEnded():
             self.t.RollBack()
         return False
@@ -479,7 +498,8 @@ def curve_loop(points):
 
 
 def levels_by_elevation():
-    return sorted(collect(Level), key=lambda l: l.Elevation)
+    # ProjectElevation: the internal Z of the points [x, y, z]; Level.Elevation depends on the level type's Elevation Base
+    return sorted(collect(Level), key=lambda l: l.ProjectElevation)
 
 
 def level(ref=None, z_mm=None):
@@ -491,7 +511,7 @@ def level(ref=None, z_mm=None):
         raise ValueError("the document has no level")
     if z_mm is None:
         raise ValueError("level is required")
-    below = [l for l in ordered if l.Elevation * MM <= float(z_mm) + 0.5]
+    below = [l for l in ordered if l.ProjectElevation * MM <= float(z_mm) + 0.5]
     return below[-1] if below else ordered[0]
 
 
@@ -634,17 +654,41 @@ def require_document_view(v=None):
 
 class WarningsRemover(IFailuresPreprocessor):
     """A failures preprocessor for an edit scope's commit (M8): warnings are removed and kept in `removed` for the
-    answer; errors go on to Revit's own handling."""
+    answer; errors go on to Revit's own handling and are noted in `errors` for the message of commit_scope (R12)."""
 
     def __init__(self):
         self.removed = []
+        self.errors = []
 
     def PreprocessFailures(self, accessor):
         for f in accessor.GetFailureMessages():
             if f.GetSeverity() == FailureSeverity.Warning:
                 self.removed.append(f.GetDescriptionText())
                 accessor.DeleteWarning(f)
+            else:
+                self.errors.append(f.GetDescriptionText())
         return FailureProcessingResult.Continue
+
+
+def commit_scope(scope, pre, what):
+    """Commits an edit scope (StairsEditScope, SketchEditScope) with a WarningsRemover; raises when Revit rolls it back
+    (R12). EditScope.Commit(IFailuresPreprocessor) answers void in Revit 2026 (IronPython: None; T-6), a status in other
+    builds: a status is checked as before, no status means a rollback only when the preprocessor noted an error."""
+    try:
+        status = scope.Commit(pre)
+    except Exception as e:
+        # An invalid sketch makes Commit throw "Failed to commit the edit scope." with no Revit text (T-12): say what
+        # the preprocessor noted, keeping the exception's own words.
+        noted = getattr(pre, "errors", None)
+        if not noted:
+            raise
+        raise ValueError("Revit rolled back the transaction '%s' (%s): %s" % (what, e, "; ".join(str(x) for x in noted[:5])))
+    errors = getattr(pre, "errors", None)
+    if status is None:
+        if errors:
+            tx_committed("None", what, errors)
+        return
+    tx_committed(status, what, errors)
 
 
 def safe(f, default=None):

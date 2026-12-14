@@ -94,7 +94,8 @@ public sealed class CSharpEngine : IScriptEngine
     /// <summary>
     /// Every C# script comes from a client: the allow-list applies (ADR-035, ADR-036), except to an
     /// <see cref="ScriptTrust.Unrestricted"/> script (the Loki mode, ADR-037 §4), which compiles against the whole shared
-    /// framework and every assembly loaded in the host (the user's add-ins) with no symbol refused but event subscriptions.
+    /// framework and every assembly loaded in the host (the user's add-ins) with no symbol refused but event subscriptions
+    /// and a regular expression without a match timeout (ADR-052).
     /// The syntax checks and the timeout checks hold in both cases.
     /// </summary>
     public CompileResult Compile(string source, string fileName, ScriptTrust trust) => Compile(source, fileName, trust, RunPurpose.Query);

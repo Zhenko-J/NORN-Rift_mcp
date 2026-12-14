@@ -400,8 +400,8 @@ public static class Glass
 
     private static void Notify(int value)
     {
-        Look.GlassAll(value);
-        Changed?.Invoke(null, EventArgs.Empty);
+        UiGuard.Run("glass apply", () => Look.GlassAll(value));
+        UiGuard.Run("glass changed handler", () => Changed?.Invoke(null, EventArgs.Empty));
     }
 
     // ----- Brushes -----

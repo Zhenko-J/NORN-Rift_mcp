@@ -127,17 +127,30 @@ public sealed class RequestRouter : IRequestHandler
     /// <summary>
     /// ADR-037 revision 2026-10-30: the add-in holds the mode. A request whose mode differs is refused with <c>MODE_CHANGED</c>
     /// (its target tells the server the current one), unless it only describes the session; a first declared mode is
-    /// adopted. The request then carries the add-in's mode, which every handler reads.
+    /// adopted only from a request that holds the write lease, never from a read (R7: a second client, or a read, cannot
+    /// set the mode of the add-in). The request then carries the add-in's mode, which every handler reads.
     /// </summary>
-    private ResponseEnvelope? ApplyMode(ref RequestEnvelope request, Stopwatch sw, bool readsOnly = false)
+    /// <param name="holder">Whether the requester holds the write lease (true when the router has no lease).</param>
+    private ResponseEnvelope? ApplyMode(ref RequestEnvelope request, Stopwatch sw, bool readsOnly, bool holder)
     {
         string? declared = WorkMode.Of(request);
         string? held = _modes!.Mode;
         if (held is null)
         {
-            if (declared is not null && !string.Equals(request.Op, "mode", StringComparison.Ordinal))
+            if (declared is null || string.Equals(request.Op, "mode", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            if (!readsOnly && holder)
             {
                 _modes.Set(declared, ClientString(request, "name") ?? "chat");
+            }
+            else if (!holder)
+            {
+                // Served in the mode in force (none): a reader's own mode is never applied for it.
+                JsonObject client = request.Client is JsonObject c ? (JsonObject)c.DeepClone() : new JsonObject();
+                client.Remove("mode");
+                request = request with { Client = client };
             }
             return null;
         }
@@ -279,6 +292,7 @@ public sealed class RequestRouter : IRequestHandler
             return ResponseEnvelope.Fail(request.Id, ErrorCodes.BadRequest, "unknown op: " + request.Op, SafeTarget(), sw.ElapsedMilliseconds);
         }
         bool readsOnly = ReadsOnly(handler, request);
+        bool holder = true;
         if (_lease is not null && !string.Equals(request.Op, "lease", StringComparison.Ordinal))
         {
             string? session = ClientString(request, "session_id");
@@ -286,7 +300,8 @@ public sealed class RequestRouter : IRequestHandler
             {
                 // ADR-004 revision 2026-12-07: a read goes through whoever holds the lease; only the holder's renews it.
                 LeaseResult read = _lease.AdmitRead(session);
-                if (_modes is null && read.Holder is { } h && string.Equals(h.ClientId, session, StringComparison.Ordinal))
+                holder = read.Holder is { } h && string.Equals(h.ClientId, session, StringComparison.Ordinal);
+                if (_modes is null && holder)
                 {
                     NoteMode(request);
                 }
@@ -298,6 +313,8 @@ public sealed class RequestRouter : IRequestHandler
                 {
                     return LeaseHeld(request.Id, admitted, sw.ElapsedMilliseconds);
                 }
+                // A request without a client id is admitted only while nobody holds the lease, and takes none.
+                holder = !string.IsNullOrEmpty(session);
                 if (_modes is null)
                 {
                     NoteMode(request);
@@ -306,7 +323,7 @@ public sealed class RequestRouter : IRequestHandler
         }
         if (_modes is not null)
         {
-            ResponseEnvelope? changed = ApplyMode(ref request, sw, readsOnly);
+            ResponseEnvelope? changed = ApplyMode(ref request, sw, readsOnly, holder);
             if (changed is not null)
             {
                 return changed;

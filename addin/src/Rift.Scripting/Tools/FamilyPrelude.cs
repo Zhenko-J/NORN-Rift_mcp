@@ -46,8 +46,13 @@ public static class FamilyPrelude
         }
     }
 
-    public static FamilyRunContext Context(WritePermits permits, bool dryRun) => new(dryRun, permits, File.Exists, Templates);
+    public static FamilyRunContext Context(WritePermits permits, bool dryRun, IRunFiles? files = null) => new(dryRun, permits, File.Exists, Templates, files);
 }
 
-/// <summary>What <c>rift_family</c> knows of the current run: a dry run writes no file; only declared paths may be written.</summary>
-public sealed record FamilyRunContext(bool DryRun, WritePermits Writes, Func<string, bool> FileExists, Func<string, string[]> Templates);
+/// <summary>
+/// What <c>rift_family</c> knows of the current run: a dry run writes no file; only declared paths may be written.
+/// <paramref name="Files"/> (ADR-050) hands out the staging paths a save goes to and notes what a dry run would write;
+/// null outside a modify run (then nothing can be saved).
+/// </summary>
+public sealed record FamilyRunContext(bool DryRun, WritePermits Writes, Func<string, bool> FileExists, Func<string, string[]> Templates,
+    IRunFiles? Files = null);

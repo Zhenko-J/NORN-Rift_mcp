@@ -1,6 +1,6 @@
 {
   "server": "rift",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "protocol": "2.2",
   "current_wave": "M8",
   "waves": [
@@ -782,7 +782,7 @@
         "rvt-mcp:revit_place_view_on_sheet",
         "rvt-mcp:revit_place_schedule_on_sheet"
       ],
-      "description": "Place a view on a sheet."
+      "description": "Place a view or a schedule on a sheet. x_mm and y_mm give the centre of a view but the top-left corner of a schedule; the receipt's anchor says which (center or top_left)."
     },
     {
       "name": "renumber_sheets",
@@ -1093,7 +1093,7 @@
       "origin": [
         "pyrevit:list_levels"
       ],
-      "description": "Levels with elevation."
+      "description": "Levels with elevation: elevation_mm is the value Revit shows; pass internal_elevation_mm to create_level and as the z of points [x, y, z]."
     },
     {
       "name": "list_views",
@@ -4578,7 +4578,7 @@
       "origin": [
         "rift"
       ],
-      "description": "Add, change (type, thickness) or remove the insulation of ducts, pipes and their fittings, or the lining of ducts. Removing deletes the insulation or lining elements."
+      "description": "Add, change (type, thickness) or remove the insulation of ducts, pipes and their fittings, or the lining of ducts. Removing deletes the insulation or lining elements (Heimdall asks first; ADR-051)."
     },
     {
       "name": "create_mep_flex",

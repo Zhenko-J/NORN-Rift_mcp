@@ -55,3 +55,14 @@ Rien n'a été joué dans Revit (Revit appartient à l'utilisateur pendant le ch
 1. `create_parts {elements: [mur]}` puis `divide` par un niveau et une ligne esquissée : pièces listées.
 2. `create_assembly {elements: [...], name: "ASM-01"}` : noter si le nom s'applique avant validation ou si l'avertissement renvoie vers `rename_family_type` ; garder.
 3. `create_assembly_views {assembly, views: [3d, elevation_front, part_list], sheet: true}` : vues et feuille créées ; sur un assemblage non gardé, refus lisible.
+
+### 10. Transaction annulée par Revit (audit field-delivery R12, 2026-12-11 ; rien de joué dans Revit)
+1. Un outil `with tx(...)` dont la validation provoque une erreur Revit (ex. `create_wall` dont la courbe chevauche exactement un mur existant de même type, ou une jointure impossible) : la réponse est une erreur « Revit rolled back the transaction 'rift: …' (status RolledBack) … » avec `failure_messages` dans le reçu, `outcome` non gardé, `reason: revit_failure` ; plus aucun reçu qui annonce l'élément.
+2. `create_stairs` avec une volée trop courte pour la hauteur (ou un palier impossible) : erreur « Revit rolled back the transaction 'create_stairs' » qui cite le message Revit relevé par `WarningsRemover.errors` ; plus d'`AttributeError` sur `stairs.GetStairsRuns()`.
+3. `edit_wall_profile set` avec un contour ouvert ou qui se recoupe : même forme d'erreur (« 'edit_wall_profile' ») avec le message de Revit.
+4. Vérifier que `EditScope.Commit(pre)` rend bien `TransactionStatus` (et non `None`) dans les trois années : sinon le test de statut lève à tort ; le noter.
+
+### 11. Altitudes de niveau et gabarit de plan de plafond (audit field-delivery R9, R10, 2026-12-11 ; rien de joué dans Revit)
+1. Projet dont le type de niveau est en « Survey Point » (ou dont le point de base du projet est déplacé en Z) : `list_levels` rend `elevation_mm` (valeur affichée par Revit) et `internal_elevation_mm` (coordonnées internes : origine interne, celle du Z des points [x, y, z]) ; les deux diffèrent du décalage. `create_level {elevation_mm: <cote interne d'un niveau existant>}` avertit « already at » et le reçu rend les deux valeurs de la même façon.
+2. Même projet : `create_level {elevation_mm: 5000}` crée un niveau dont le Z d'un point posé dessus (`place_family_instance` avec `level`, `create_wall` sur ce niveau) est bien 5000 ; `create_room {all_enclosed: true}` et `create_room_separator` trouvent les pièces et tracent au bon Z ; `place_family_instance` sans niveau choisit le niveau situé juste sous la cote demandée.
+3. `create_level {view_plans: true, plan_template: <gabarit de plan d'étage>}` : plan d'étage avec le gabarit, plan de plafond sans gabarit et un avertissement qui cite `ceiling_template`, sans erreur. Avec `ceiling_template: <gabarit de plan de plafond>` : le plafond le reçoit. Un gabarit d'un autre type de vue : avertissement « not valid for the … », niveau et plans créés.

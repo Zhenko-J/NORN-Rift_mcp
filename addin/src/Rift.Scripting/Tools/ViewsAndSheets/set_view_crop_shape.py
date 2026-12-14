@@ -4,6 +4,8 @@
 # crop (or none); only the keys passed change, a key the view template controls is refused (M8, ADR-043). Polygon
 # points are model [x, y] mm in a plan, [right, up] mm from the view origin in a section or elevation.
 # inputs: view, shape_mm, reset_shape=false, annotation_crop {enabled, left_mm, right_mm, top_mm, bottom_mm}, scope_box
+# A shape on a view whose crop is inactive switches the crop on first (Revit takes a shape only from an active crop): the
+# result says crop_activated.
 v = view(arg("view"))
 if v.IsTemplate or isinstance(v, (ViewSheet, ViewSchedule, ViewDrafting)) or v.ViewType == ViewType.Legend:
     raise ValueError("view '%s' (%s) has no crop region" % (v.Name, v.ViewType))
@@ -47,12 +49,15 @@ def view_point(value):
 
 loop = None
 if shape:
-    if not mgr.CanHaveShape:
-        raise ValueError("view '%s' (%s) cannot have a non-rectangular crop" % (v.Name, v.ViewType))
+    # An inactive crop cannot take a shape (CanHaveShape is false until the crop is active): that is tested in the
+    # transaction, after the crop is switched on. Only a view whose crop is already active is refused here.
+    if not mgr.CanHaveShape and v.CropBoxActive:
+        raise ValueError("view '%s' (%s) cannot have a non-rectangular crop (its crop is already active)"
+                         % (v.Name, v.ViewType))
     if len(shape) > 500:
         raise ValueError("at most 500 points in a crop shape")
     loop = curve_loop([view_point(p) for p in shape])
-    if not mgr.IsCropRegionShapeValid(loop):
+    if v.CropBoxActive and not mgr.IsCropRegionShapeValid(loop):
         raise ValueError("Revit finds this crop shape invalid (it must be closed, not self-intersecting, in the view plane)")
 if reset and not mgr.ShapeSet:
     raise ValueError("view '%s' already has a rectangular crop" % v.Name)
@@ -110,7 +115,19 @@ def state():
 
 
 before = state()
+crop_activated = False
 with tx("set_view_crop_shape"):
+    if loop is not None and not v.CropBoxActive:
+        v.CropBoxActive = True
+        doc.Regenerate()
+        crop_activated = True
+        mgr = v.GetCropRegionShapeManager()
+        if not mgr.CanHaveShape:
+            raise ValueError("view '%s' (%s) cannot have a non-rectangular crop, even with its crop active; nothing was "
+                             "changed" % (v.Name, v.ViewType))
+        if not mgr.IsCropRegionShapeValid(loop):
+            raise ValueError("Revit finds this crop shape invalid (it must be closed, not self-intersecting, in the view "
+                             "plane)")
     try:
         if scope is not None:
             v.get_Parameter(BuiltInParameter.VIEWER_VOLUME_OF_INTEREST_CROP).Set(scope)
@@ -134,4 +151,4 @@ with tx("set_view_crop_shape"):
         raise ValueError("view '%s': Revit refused the change (%s)" % (v.Name, e))
     doc.Regenerate()
 
-result = {"view": v.Name, "id": iid(v.Id), "before": before, "after": state()}
+result = {"view": v.Name, "id": iid(v.Id), "crop_activated": crop_activated, "before": before, "after": state()}

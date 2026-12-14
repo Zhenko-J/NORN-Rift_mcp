@@ -25,6 +25,9 @@ public sealed class TypedToolOp : IToolHandler
     public const string BatchName = "batch";
     public const int MaxBatchItems = 50;
 
+    /// <summary>Why a tool that runs the assistant's code (<see cref="TypedTool.RunsAsAgent"/>) is refused in a batch.</summary>
+    public const string BatchRefusesAgentTools = "create_family and edit_family cannot run inside batch; call them on their own";
+
     private const string BatchDriver = """
 _rift_out = []
 for _rift_i, _rift_item in enumerate(inputs['items']):
@@ -100,6 +103,12 @@ result = {'items': _rift_out}
             if (t is null || !t.Writes)
             {
                 throw new OperationException(ErrorCodes.BadRequest, "batch items must be typed write tools; '" + Sanitizer.Sanitize(tool, 64) + "' is not one", refused: true);
+            }
+            if (t.RunsAsAgent)
+            {
+                // Field-delivery audit R1: batch runs with the shipped trust; a body written by the assistant must keep the
+                // assistant's trust (ADR-041), so such a tool runs on its own only.
+                throw new OperationException(ErrorCodes.BadRequest, BatchRefusesAgentTools + " ('" + t.Name + "' runs code written by the assistant)", refused: true);
             }
             sources[t.Name] = t.Source;
         }

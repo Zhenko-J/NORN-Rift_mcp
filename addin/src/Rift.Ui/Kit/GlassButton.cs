@@ -119,7 +119,7 @@ public sealed class GlassButton : Grid
         _toggle.IsHitTestVisible = !open;
         if (open)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => _slider.Focus()));
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => UiGuard.Run("glass focus", () => _slider.Focus())));
         }
     }
 
@@ -133,11 +133,11 @@ public sealed class GlassButton : Grid
     {
         if (Dispatcher.CheckAccess())
         {
-            Sync();
+            UiGuard.Run("glass sync", Sync);
         }
         else if (!Dispatcher.HasShutdownStarted)
         {
-            Dispatcher.BeginInvoke(new Action(Sync));
+            Dispatcher.BeginInvoke(new Action(() => UiGuard.Run("glass sync", Sync)));
         }
     }
 

@@ -281,6 +281,24 @@ async def test_a_call_the_mcp_client_cancelled_does_not_leave_its_job_running() 
     assert [c["args"]["job_id"] for c in cancels] == ["j5"]
 
 
+def test_a_call_whose_own_job_overruns_answers_timeout_not_target_busy() -> None:
+    """T6 recette T-4: the call's own job outlived its deadline; the answer said TARGET_BUSY
+    "job … still running", which reads as another client holding Revit."""
+    cancels: list[dict[str, Any]] = []
+    client = _client_with(Scripted(_long_job(cancels, threading.Event())), jobs_mod.JobBoard())
+    with pytest.raises(RiftError) as caught:
+        client.call_sync("run", {}, timeout_s=1, tool="run_query")
+    err = caught.value
+    assert err.code == "TIMEOUT"
+    assert err.details is not None
+    assert err.details["job_id"] == "j5"
+    assert err.details["state"] == "running"
+    assert err.details["own_job"] is True
+    assert "cancel_job" in err.message and "j5" in err.message
+    assert "list_jobs" in err.message
+    assert cancels == []  # the job is left to the caller: cancel_job or wait
+
+
 # ── rediscovery ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -507,6 +525,26 @@ async def test_every_typed_tool_is_played_once_and_no_write_can_be_kept() -> Non
             assert args["dry_run"] is True and args["policy"] == "auto", args
     assert all(a.get("dry_run") is not False for _op, a in revit.calls)
     assert report.to_dict()["summary"]["failed"] == 1
+
+
+async def test_list_keynotes_is_skipped_on_a_model_without_a_keynote_table() -> None:
+    # Recette T6, T-3: a project with no (loaded) keynote table is not a failure of the tool.
+    class NoKeynotes(FakeRevit):
+        async def call(self, op: str, args: dict[str, Any] | None = None, **kw: Any) -> dict:
+            if op == "tool" and (args or {}).get("name") == "list_keynotes":
+                raise RiftError("SCRIPT_ERROR", "the document has no keynote table")
+            out = await super().call(op, args, **kw)
+            if op == "run":
+                out["result"]["result"]["keynote_table"] = None
+            return out
+
+    report = await st.selftest_tools(NoKeynotes(), only=["list_keynotes"], stamp="1")
+    check = next(c for c in report.checks if c.name == "list_keynotes")
+    assert check.status == "skipped", check
+    assert "no keynote_table" in check.detail
+
+    played = await st.selftest_tools(FakeRevit(), only=["list_keynotes"], stamp="1")
+    assert next(c for c in played.checks if c.name == "list_keynotes").status == "ok"
 
 
 async def test_a_receipt_that_says_committed_fails_the_tool() -> None:

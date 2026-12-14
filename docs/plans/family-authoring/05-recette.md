@@ -59,3 +59,30 @@ Revit 2026.3 (build 26.3.0.37), add-in `1.0.0+dcde3e9` puis correctifs serveur d
 ## Non vérifié
 
 Le corps en C#, les valeurs d'instance conservées au rechargement, et l'aspect des familles à l'écran (vérifications par mesures et reçus seulement).
+
+## À rejouer après ADR-050 (audit field-delivery R2, R3, R19, R48, R54 ; recette T6)
+
+Code et tests hors Revit le 2026-12-11 ; rien de ceci n'a été joué dans Revit.
+
+1. `create_family` avec `save_to` vers un dossier temporaire, gardé : le `.rfa` apparaît à `save_to` seulement après le choix de garder ; `files[0].written` vrai ; le dossier `%TEMP%\RIFT\stage\<run>` a disparu.
+2. Même appel avec un `body` qui lève après `save_as`, puis avec un Discard (politique `ask`) : `save_to` absent (ou, avec `overwrite` sur un fichier existant, inchangé octet pour octet) ; `files[0].written` faux ; dossier de transit supprimé.
+3. `SaveAs` d'un document possédé vers un chemin de transit pendant que le groupe de la cible est ouvert : accepté par Revit ; titre du document après coup = nom du fichier de transit (avec ou sans `.rfa` selon l'Explorateur).
+4. `create_family` sans `save_to` dans un projet qui contient déjà une famille « Family1 » : la nouvelle famille est chargée sous `name`, « Family1 » est intacte ; même nom en essai à blanc et en run.
+5. `run_modify` qui appelle `rift_family.save_as` vers un fichier existant de `writes` en essai à blanc : le reçu porte `files[].existed: true` et Heimdall demande l'accord au moment de garder.
+6. `run_modify` qui appelle `fdoc.SaveAs(chemin_de_writes)` directement, run gardé : annulé (`blocked: save_as`, note `save_as_not_staged`), rien d'écrit.
+7. `edit_family` sur un `.rfa` (`path`, `overwrite`, `body`) : le fichier source est remplacé seulement si le run est gardé (déplacement après fermeture du document).
+8. `edit_family` d'une famille du modèle **sans aucun changement** (pas de `body`) : si Revit renvoie `null` à `LoadFamily` pour une famille identique, `rift_family.load` lève désormais (« did not reload ») au lieu de renvoyer l'ancienne famille. Noter ce que Revit renvoie ; si c'est `null`, décider entre accepter ce refus ou reconnaître le cas « rien à recharger ».
+9. `DocumentSavingAs` : `e.PathName` égal, après `Path.GetFullPath`, au chemin de transit passé à `SaveAs` (sinon le garde bloque : `blocked: save_as` sans la note `save_as_not_staged`). Essayer aussi un `%TEMP%` en chemin court 8.3 si le poste en a un.
+10. Run gardé dont le déplacement échoue (cible en lecture seule, ou ouverte dans une autre application) : le client voit `outcome: committed`, `files[].written: false` et `guard_notes: [file_move_failed]` ; vérifier que l'assistant et la carte d'activité ne disent pas « enregistré » et que la famille est bien chargée dans le modèle.
+11. Deux `rift_family.save_as` vers la même cible dans un même run : le second remplace le fichier de transit, un seul fichier arrive à la cible.
+
+## À rejouer après les correctifs R12, R18, R20 (audit field-delivery, 2026-12-11 ; recette T6)
+
+Code et tests hors Revit (`ScriptTransactionTests`) ; rien de ceci n'a été joué dans Revit.
+
+1. **R12** `create_family` avec un `body` qui pose une contrainte impossible dans la transaction de construction (deux cotes verrouillées contradictoires) : erreur « Revit rolled back the transaction 'rift: create_family: build' in the family » ; aucun fichier transité, rien chargé.
+2. **R18** famille à deux types dont l'un viole une contrainte (ex. « Width » = 100 alors que deux plans verrouillés imposent 300) : `flex` rend `ok` pour le type sain et le message de Revit pour l'autre ; `create_family` échoue avec « the family does not flex: … ». Vérifier dans le reçu que le garde **n'a pas** marqué `failure_rolled_back` ni `failures: true` à cause de la flexion (hypothèse : un préprocesseur qui rend `ProceedWithRollBack` avec `SetClearAfterRollback(true)` arrête le traitement avant l'événement `FailuresProcessing`) ; sinon le noter (sans conséquence pour les outils de famille, qui échouent de toute façon, mais un script `run_modify` qui appelle `F.flex` puis continue finirait en `revit_failure`).
+3. **R18** après la flexion, le type courant de la famille est celui d'avant (groupe annulé), aucune entrée ne reste dans le document de famille, aucune boîte de dialogue d'erreur n'est apparue (`dialogs` vide).
+4. **R18** un `body` qui appelle `F.flex(fdoc)` (dans la transaction de construction) : refus « call it outside a transaction » — vérifier que `Document.IsModifiable` est vrai à ce moment.
+5. **R20** `F.visibility(fdoc, solide, plan=False, coarse=False, when_cut=False)` sur une extrusion d'une famille de mobilier : boîte « Visibilité/Graphismes » de l'élément conforme (Plan/RCP décoché, Grossier décoché, « Lorsque coupé en plan/RCP » décoché). Sur une catégorie non coupable, noter si `IsShownInPlanRCPCut = False` est accepté ou lève.
+6. **R20** `F.visibility(fdoc, ligne_symbolique, fine=False)` : accepté avec le type `ViewSpecific` (sinon `ArgumentException` « not valid for symbolic curves » : essayer `Model` et corriger `_view_specific`) ; « Uniquement si l'occurrence est coupée » reste décoché par défaut ; `only_when_cut=True` le coche.
