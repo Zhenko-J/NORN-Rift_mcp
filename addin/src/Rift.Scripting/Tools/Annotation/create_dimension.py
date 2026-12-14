@@ -204,6 +204,9 @@ for el, want, index in entries:
     elif want == "point":
         got = [Reference(el)]
     elif isinstance(el, Wall):
+        if getattr(el, "IsStackedWall", False) and want != "center":
+            raise ValueError("wall %d is a stacked wall: Revit gives no face of the parent to dimension; dimension one of "
+                             "its member walls (list_stacked_walls gives their ids)" % iid(el.Id))
         if abs(abs(el.Orientation.DotProduct(md)) - 1.0) > 0.01:
             raise ValueError("wall %d is not perpendicular to the dimension direction" % iid(el.Id))
         got = wall_refs(el, want, index)
@@ -234,6 +237,13 @@ with tx("create_dimension"):
         dim = doc.Create.NewDimension(v, dim_line, refs)
     if dim is None:
         raise ValueError("Revit created no dimension from these references in view '%s'" % v.Name)
+    # T-9: Revit drops a reference it cannot dimension (the faces of a stacked wall or a curtain wall) without an error and
+    # builds a shorter dimension; the receipt would then claim every reference. Nothing is kept in that case.
+    kept = getattr(dim, "References", None)
+    if kept is not None and kept.Size < refs.Size:
+        raise ValueError("Revit kept %d of the %d references in view '%s' and dropped the rest (the faces of a stacked wall "
+                         "or a curtain wall are not dimensionable): dimension one of its member walls, a grid line or "
+                         "another element instead; nothing was kept" % (kept.Size, refs.Size, v.Name))
     doc.Regenerate()
     if dim.NumberOfSegments > 1:
         values = [round(s.Value * MM, 1) if s.Value is not None else None for s in dim.Segments]
