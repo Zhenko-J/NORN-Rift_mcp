@@ -239,6 +239,45 @@ except ValueError as e:
     }
 
     [Fact]
+    public void An_edit_scope_whose_commit_throws_says_what_revit_reported_instead_of_the_bare_exception()
+    {
+        // T-12: an invalid sketch makes SketchEditScope.Commit throw « Failed to commit the edit scope. » with no Revit text.
+        RunResult r = RunTx(@"
+class Scope(object):
+    def Commit(self, pre):
+        pre.PreprocessFailures(Accessor([Message('Error', 'Lines in the sketch overlap')]))
+        raise Exception('Failed to commit the edit scope.')
+try:
+    commit_scope(Scope(), WarningsRemover(), 'edit_wall_profile')
+    result = 'no error'
+except ValueError as e:
+    result = str(e)
+");
+        Assert.Null(r.Error);
+        string text = r.Value!.GetValue<string>();
+        Assert.Contains("Revit rolled back the transaction 'edit_wall_profile'", text, StringComparison.Ordinal);
+        Assert.Contains("Lines in the sketch overlap", text, StringComparison.Ordinal);
+        Assert.Contains("Failed to commit the edit scope.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_edit_scope_whose_commit_throws_with_no_error_noted_keeps_the_original_exception()
+    {
+        RunResult r = RunTx(@"
+class Scope(object):
+    def Commit(self, pre):
+        raise Exception('boom')
+try:
+    commit_scope(Scope(), WarningsRemover(), 'create_stairs')
+    result = 'no error'
+except Exception as e:
+    result = str(e)
+");
+        Assert.Null(r.Error);
+        Assert.Equal("boom", r.Value!.GetValue<string>());
+    }
+
+    [Fact]
     public void A_family_transaction_rolled_back_at_commit_raises_so_no_empty_family_is_saved()
     {
         RunResult r = RunFamily("Transaction.commit_status = 'RolledBack'\nwith F.family_tx(object(), 'create_family: build'):\n    pass\nlog.append('saved')\nresult = log\n");
