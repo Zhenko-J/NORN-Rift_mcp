@@ -202,6 +202,42 @@ except ValueError as e:
         Assert.Null(r.Error);
     }
 
+    // T-6: in Revit 2026 EditScope.Commit(IFailuresPreprocessor) returns void (IronPython sees None), not a TransactionStatus.
+    [Fact]
+    public void An_edit_scope_whose_commit_returns_nothing_goes_on_when_revit_reported_no_error()
+    {
+        RunResult r = RunTx(@"
+class Scope(object):
+    def Commit(self, pre):
+        pre.PreprocessFailures(Accessor([Message('Warning', 'w')]))
+        return None
+pre = WarningsRemover()
+commit_scope(Scope(), pre, 'create_stairs')
+result = pre.removed
+");
+        Assert.Null(r.Error);
+        Assert.Equal("[\"w\"]", r.Value!.ToJsonString());
+    }
+
+    [Fact]
+    public void An_edit_scope_whose_commit_returns_nothing_still_raises_when_revit_reported_an_error()
+    {
+        RunResult r = RunTx(@"
+class Scope(object):
+    def Commit(self, pre):
+        pre.PreprocessFailures(Accessor([Message('Error', 'The stairs run is too short')]))
+        return None
+try:
+    commit_scope(Scope(), WarningsRemover(), 'create_stairs')
+    result = 'no error'
+except ValueError as e:
+    result = str(e)
+");
+        Assert.Null(r.Error);
+        Assert.Contains("Revit rolled back the transaction 'create_stairs'", r.Value!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("The stairs run is too short", r.Value!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_family_transaction_rolled_back_at_commit_raises_so_no_empty_family_is_saved()
     {

@@ -672,8 +672,15 @@ class WarningsRemover(IFailuresPreprocessor):
 
 def commit_scope(scope, pre, what):
     """Commits an edit scope (StairsEditScope, SketchEditScope) with a WarningsRemover; raises when Revit rolls it back
-    (R12: EditScope.Commit answers a status, a rollback is not an exception)."""
-    tx_committed(scope.Commit(pre), what, getattr(pre, "errors", None))
+    (R12). EditScope.Commit(IFailuresPreprocessor) answers void in Revit 2026 (IronPython: None; T-6), a status in other
+    builds: a status is checked as before, no status means a rollback only when the preprocessor noted an error."""
+    status = scope.Commit(pre)
+    errors = getattr(pre, "errors", None)
+    if status is None:
+        if errors:
+            tx_committed("None", what, errors)
+        return
+    tx_committed(status, what, errors)
 
 
 def safe(f, default=None):
