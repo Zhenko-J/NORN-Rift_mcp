@@ -368,6 +368,20 @@ public sealed class DescribeApiTests
     }
 
     [Fact]
+    public void A_missing_member_of_a_short_enum_still_suggests_the_closest_values()
+    {
+        // "Aligned" is farther than the edit-distance budget from every value of DimensionStyleType:
+        // the type is short, so its closest names are offered anyway (at most three).
+        JsonObject aligned = Describe("DimensionStyleType.Aligned");
+        string?[] suggestions = aligned["suggestions"]!.AsArray().Select(n => (string?)n).ToArray();
+        Assert.NotEmpty(suggestions);
+        Assert.True(suggestions.Length <= 3);
+        Assert.All(suggestions, s => Assert.Contains(s, Members(Describe("DimensionStyleType")).Select(m => (string?)m["name"])));
+        // Where suggestions already exist the answer is unchanged.
+        Assert.Contains("Millimeters", Describe("UnitTypeId.Millimeter")["suggestions"]!.AsArray().Select(n => (string?)n));
+    }
+
+    [Fact]
     public void The_api_names_find_elements_by_key_uses_exist_in_revit_2026()
     {
         IEnumerable<JsonObject> getElement = Members(Describe("Document.GetElement"));
