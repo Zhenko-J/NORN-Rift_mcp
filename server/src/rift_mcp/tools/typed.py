@@ -245,8 +245,19 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     "place_view_on_sheet": [
         ("view", Ref, REQUIRED, "view or schedule id or name"),
         ("sheet", Ref, REQUIRED, "sheet number, name or id"),
-        ("x_mm", float | None, None, "centre x on the sheet, mm (default: sheet centre)"),
-        ("y_mm", float | None, None, "centre y on the sheet, mm"),
+        (
+            "x_mm",
+            float | None,
+            None,
+            "x on the sheet, mm: the centre of a view, the top-left corner of a schedule "
+            "(default: sheet centre)",
+        ),
+        (
+            "y_mm",
+            float | None,
+            None,
+            "y on the sheet, mm: the centre of a view, the top-left corner of a schedule",
+        ),
     ],
     "renumber_sheets": [
         ("mapping", list[dict[str, str]], REQUIRED, "[{from, to}] sheet numbers; swaps allowed"),
