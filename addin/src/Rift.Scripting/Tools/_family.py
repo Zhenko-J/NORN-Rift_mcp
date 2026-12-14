@@ -1113,6 +1113,10 @@ def save_as(fdoc, path, overwrite=False):
     # itself may be replaced was decided above and by Stage.
     opts.OverwriteExistingFile = True
     opts.Compact = True
+    if str(fdoc.PathName).lower() == str(staged).lower():
+        # A second save to the same target: the document already lives at the staging path, and Revit takes a SaveAs to
+        # its own path for a Save, which the guard blocks (T-16). Leave through a temporary file of the run first.
+        fdoc.SaveAs(files.Scratch(str(staged).replace("/", "\\").split("\\")[-1]), opts)
     fdoc.SaveAs(staged, opts)
     return {"path": path, "existed": existed, "written": False, "staged": True}
 
