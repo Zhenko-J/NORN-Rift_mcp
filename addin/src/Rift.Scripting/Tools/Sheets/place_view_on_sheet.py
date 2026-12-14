@@ -1,6 +1,7 @@
 # rift-tool: write
-# Place a view (or a schedule) on a sheet. inputs: view, sheet (number, name or id), x_mm, y_mm (centre; default: the
-# centre of the sheet's title block)
+# Place a view (or a schedule) on a sheet. inputs: view, sheet (number, name or id), x_mm, y_mm (the centre of a view,
+# the top-left corner of a schedule, which Revit places by that corner; default: the centre of the sheet's title block).
+# The receipt's anchor says which: center or top_left.
 sheets = [s for s in collect(ViewSheet) if not s.IsTemplate]
 ref = arg("sheet", required=True)
 match = [s for s in sheets if s.SheetNumber == str(ref)]
@@ -22,4 +23,5 @@ with tx("place_view_on_sheet"):
     if placed is None:
         # CanAddViewToSheet does not look at the content: Revit places nothing for an empty view
         raise ValueError("Revit did not place view '%s' on sheet %s (an empty view cannot be placed on a sheet)" % (v.Name, sh.SheetNumber))
-result = {"sheet": sh.SheetNumber, "view": v.Name, "id": iid(placed.Id), "x_mm": round(point.X * MM, 1), "y_mm": round(point.Y * MM, 1)}
+result = {"sheet": sh.SheetNumber, "view": v.Name, "id": iid(placed.Id), "x_mm": round(point.X * MM, 1), "y_mm": round(point.Y * MM, 1),
+          "anchor": "top_left" if isinstance(v, ViewSchedule) else "center"}
