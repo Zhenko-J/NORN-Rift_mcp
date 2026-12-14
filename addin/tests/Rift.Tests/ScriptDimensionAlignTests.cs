@@ -146,9 +146,14 @@ class SubTransaction(object):
 class Dim(object):
     Id = 9000; NumberOfSegments = 1; Value = 3.0
 class Creator(object):
-    def __init__(self): self.alignments = []; self.refuse = False; self.dims = []
+    def __init__(self): self.alignments = []; self.refuse = False; self.dims = []; self.keep = None
     def NewDimension(self, view, line, refs, *t):
-        self.dims.append(refs); return Dim()
+        self.dims.append(refs)
+        d = Dim()
+        if self.keep is not None:  # like Revit: references it cannot dimension are dropped without an error
+            d.References = ReferenceArray()
+            for r in refs.items[:self.keep]: d.References.Append(r)
+        return d
     def NewAlignment(self, view, r1, r2):
         if self.refuse: raise Exception('The references are not parallel or not on the same plane')
         self.alignments.append((r1, r2)); return Element(700 + len(self.alignments), 'alignment')
@@ -242,6 +247,36 @@ class ElementTransformUtils(object):
         RunResult r = Dimension("{'element_ids': [1, 2], 'reference': 'center'}");
         Assert.NotNull(r.Error);
         Assert.Contains("'auto'", r.Error!.ToString(), StringComparison.Ordinal);
+    }
+
+    // ── T-9: references Revit drops, stacked walls ─────────────────────────────────────────────
+
+    [Fact]
+    public void A_dimension_Revit_builds_with_fewer_references_than_given_is_refused()
+    {
+        RunResult r = Run(Fakes + "by_id[1] = Wall(1, [0, 0], [5000, 0])\nby_id[2] = Wall(2, [0, 3000], [5000, 3000])\n"
+            + "doc.Create.keep = 2\ninputs = {'element_ids': [1, 2]}\n" + Resource("create_dimension.py"));
+        Assert.NotNull(r.Error);
+        Assert.Contains("kept 2 of the 4 references", r.Error!.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_dimension_that_keeps_every_reference_is_reported_as_before()
+    {
+        RunResult r = Run(Fakes + "by_id[1] = Wall(1, [0, 0], [5000, 0])\nby_id[2] = Wall(2, [0, 3000], [5000, 3000])\n"
+            + "doc.Create.keep = 4\ninputs = {'element_ids': [1, 2]}\n" + Resource("create_dimension.py"));
+        Assert.Null(r.Error);
+        Assert.Equal(4L, r.Value!["references"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public void A_stacked_wall_by_its_faces_is_refused_with_the_way_out()
+    {
+        RunResult r = Run(Fakes + "by_id[1] = Wall(1, [0, 0], [5000, 0])\nby_id[2] = Wall(2, [0, 3000], [5000, 3000])\n"
+            + "by_id[2].IsStackedWall = True\ninputs = {'element_ids': [1, 2]}\n" + Resource("create_dimension.py"));
+        Assert.NotNull(r.Error);
+        Assert.Contains("stacked wall", r.Error!.ToString(), StringComparison.Ordinal);
+        Assert.Contains("list_stacked_walls", r.Error!.ToString(), StringComparison.Ordinal);
     }
 
     // ── R15: lock on walls ─────────────────────────────────────────────────────────────────────
