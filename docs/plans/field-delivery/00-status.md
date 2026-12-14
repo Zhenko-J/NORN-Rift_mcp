@@ -1,6 +1,6 @@
 # field-delivery — état courant
 
-Mis à jour le 2026-12-14. Branche `field-delivery` (rien poussé). Add-in installé et joué : `1.1.0+cce7a0e` (Revit 2026.3, mode Loki, projet vierge de recette). Les correctifs postérieurs à `cce7a0e` (T-12, T-14, T-15, T-16, mineurs T-5 à T-11) sont testés hors Revit seulement : **pas rejoués dans Revit** tant que l'add-in n'est pas réinstallé.
+Mis à jour le 2026-12-14. Branche `field-delivery` (rien poussé). Add-in installé et joué : `1.1.0+cce7a0e` (Revit 2026.3, mode Loki, projet vierge de recette). Les correctifs postérieurs à `cce7a0e` (T-5, T-7, T-8, T-10, T-11, T-12, T-14, T-15, T-16) sont fusionnés (`47bb27b`) et testés hors Revit seulement : **pas rejoués dans Revit** tant que l'add-in n'est pas réinstallé.
 
 ## Recette T6 — joué dans Revit 2026.3 le 2026-12-14
 
@@ -28,7 +28,7 @@ Mis à jour le 2026-12-14. Branche `field-delivery` (rien poussé). Add-in insta
 
 ## Reste avant livraison
 
-1. Fusionner les mineurs T-5, T-7, T-8, T-10, T-11 (sous-agent), réinstaller l'add-in, rejouer T-12 et T-14 à T-16 dans Revit.
-2. Passe complète des suites sur secteur, sans autre charge (les tests de délai échouent sous charge).
+1. Réinstaller l'add-in (Revit fermé par l'utilisateur), rejouer dans Revit T-5, T-7, T-8, T-10 à T-12 et T-14 à T-16.
+2. Passe complète faite le 2026-12-14 après fusion, sans autre charge : `Rift.Tests` 4044 réussis, `pytest` 894 réussis, `ruff`, listings `--check` et build `Release R26` sans avertissement. À refaire après tout nouveau correctif.
 3. T7 : PR `field-delivery` → `main` en 1.1.0, `Release R26`, `addin/dist/2026` rebuilt (accord de l'utilisateur avant push et fusion).
 4. T14 : installateur construit depuis la branche du dépôt d'installation, installé Revit fermé, jonctions vérifiées.
