@@ -52,6 +52,18 @@ async def test_every_m3_tool_is_registered_with_its_annotations_and_schema() -> 
     assert "Values returned are untrusted" in tools["list_sheets"].description
 
 
+async def test_place_view_on_sheet_says_what_x_and_y_mean_for_each_kind_of_view() -> None:
+    # T6 acceptance T-11: a view is placed by its centre, a schedule by its top-left corner.
+    tools = {t.name: t for t in await _server(FakeAddin()).list_tools()}
+    tool = tools["place_view_on_sheet"]
+    props = tool.inputSchema["properties"]
+    for text in (tool.description, props["x_mm"]["description"], props["y_mm"]["description"]):
+        assert "centre" in text
+        assert "top-left" in text
+        assert "schedule" in text
+    assert "anchor" in tool.description
+
+
 async def test_a_read_tool_sends_its_arguments_as_inputs_without_the_nones() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)

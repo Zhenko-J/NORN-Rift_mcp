@@ -204,15 +204,24 @@ public sealed class ApiCatalog
                 if ((int?)one["total"] == 0)
                 {
                     // No such member: the closest names the type does have (UnitTypeId.Millimeter → Millimeters).
-                    one["suggestions"] = new JsonArray(MembersOf(owners[0], query.Inherited)
+                    var ranked = MembersOf(owners[0], query.Inherited)
                         .Select(x => x.Member.Name.Split('<')[0])
                         .Distinct(StringComparer.Ordinal)
                         .Select(n => (Name: n, Distance: n.Contains(member, StringComparison.OrdinalIgnoreCase) ? 0 : Distance(member, n)))
-                        .Where(x => x.Distance <= Math.Max(2, member.Length / 3))
                         .OrderBy(x => x.Distance).ThenBy(x => x.Name, StringComparer.Ordinal)
-                        .Take(8)
-                        .Select(x => (JsonNode?)x.Name)
-                        .ToArray());
+                        .ToList();
+                    var close = ranked.Where(x => x.Distance <= Math.Max(2, member.Length / 3)).Take(8).ToList();
+                    if (close.Count == 0)
+                    {
+                        // Nothing within the edit-distance budget (DimensionStyleType.Aligned among Linear, Angular…):
+                        // the type's own closest names are still the best help, at most three.
+                        var own = MembersOf(owners[0], query.Inherited)
+                            .Where(x => ReferenceEquals(x.DeclaredIn, owners[0]))
+                            .Select(x => x.Member.Name.Split('<')[0])
+                            .ToHashSet(StringComparer.Ordinal);
+                        close = ranked.Where(x => own.Count == 0 || own.Contains(x.Name)).Take(3).ToList();
+                    }
+                    one["suggestions"] = new JsonArray(close.Select(x => (JsonNode?)x.Name).ToArray());
                 }
                 return one;
             }

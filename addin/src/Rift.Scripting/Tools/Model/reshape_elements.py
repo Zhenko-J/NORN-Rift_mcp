@@ -117,6 +117,27 @@ def state(el):
     return d
 
 
+def moved_ends(b, a):
+    """Whether either end of a state differs from the same state read before (0.5 mm)."""
+    for key in ("from_mm", "to_mm"):
+        if key not in b or key not in a:
+            return True
+        if any(abs(x - y) > 0.5 for x, y in zip(b[key], a[key])):
+            return True
+    return False
+
+
+def joined_at(el, end):
+    """Ids of the other walls joined at one end of a wall, [] for anything else."""
+    if not isinstance(el, Wall):
+        return []
+    try:
+        found = el.Location.get_ElementsAtJoin(end)
+        return [iid(e.Id) for e in found if iid(e.Id) != iid(el.Id)]
+    except Exception:
+        return []
+
+
 def has_inserts(el):
     if not isinstance(el, Wall):
         return False
@@ -205,6 +226,7 @@ if op == "trim_corner":
         new, end = moved_end(line, t)
         plan.append((el, "curve", new))
 elif op == "extend_to":
+    ends = {}  # element id -> the end that was to move
     ba, bb, b_id = boundary_line()
     for el in els:
         if b_id is not None and iid(el.Id) == b_id:
@@ -214,6 +236,7 @@ elif op == "extend_to":
         if t is None:
             raise ValueError("element %d is parallel to the boundary" % iid(el.Id))
         new, end = moved_end(line, t)
+        ends[iid(el.Id)] = end
         plan.append((el, "curve", new))
 elif op == "split":
     points = [pt(p) for p in (arg("at_mm") or [])]
@@ -343,6 +366,18 @@ with tx("reshape_elements"):
     doc.Regenerate()
 
 after = dict((iid(e.Id), state(e)) for e in els[:CAP])
+if op == "extend_to":
+    els_by_id = dict((iid(e.Id), e) for e in els)
+    for s0 in before:
+        s1 = after.get(s0["id"])
+        if s1 is not None and not moved_ends(s0, s1):
+            el = els_by_id[s0["id"]]
+            joined = joined_at(el, ends.get(s0["id"], 0))
+            if joined:
+                warnings.append("element %d not extended: end joined to wall %s: Revit kept it on the join; disallow the "
+                                "join or extend the other end" % (s0["id"], ", ".join(str(j) for j in joined)))
+            else:
+                warnings.append("element %d not extended: Revit left its end where it was" % s0["id"])
 changes = [{"id": s["id"], "before": s, "after": after.get(s["id"])} for s in before]
 created_ids = [iid(i) for i in created]
 result = {"operation": op, "elements": len(els), "changes": changes, "changes_truncated": len(els) > CAP,
