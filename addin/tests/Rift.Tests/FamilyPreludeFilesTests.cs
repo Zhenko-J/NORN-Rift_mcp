@@ -80,10 +80,15 @@ class FDoc(object):
     load_returns = 'revit'
     def __init__(self, title):
         self.Title = title
+        self.PathName = ''
     def SaveAs(self, path, opts):
-        # Like Revit: an existing file is replaced only with OverwriteExistingFile.
+        # Like Revit: an existing file is replaced only with OverwriteExistingFile; a SaveAs to the document's own
+        # path is a Save to Revit (the guard blocks it: 'Saving failed.', recette T6 2026-12-14).
+        if path.lower() == self.PathName.lower():
+            raise Exception('Saving failed.')
         if path in written and not opts.OverwriteExistingFile:
             raise Exception('The file already exists: ' + path)
+        self.PathName = path
         written.append(path)
         log.append('SaveAs ' + path + ' overwrite=' + str(opts.OverwriteExistingFile))
         self.Title = path.split('\\')[-1]
@@ -138,8 +143,11 @@ F._LoadOptions = lambda a, b: None
         (RunResult r, RecordingFiles files) = Run(
             "d = FDoc('Family1')\nF.save_as(d, r'" + target + "')\nF.save_as(d, r'" + target + "', overwrite=True)\nresult = log\n", dryRun: false);
         Assert.Null(r.Error);
-        Assert.Equal(new[] { "stage " + target + " False", "stage " + target + " True" }, files.Calls);
-        Assert.Equal(2, r.Value!.AsArray().Count);
+        // The second save would be a SaveAs to the document's own path (a Save to Revit, blocked): it leaves through a
+        // temporary file of the run first (T-16).
+        Assert.Equal(new[] { "stage " + target + " False", "stage " + target + " True", "scratch Table.rfa" }, files.Calls);
+        Assert.Equal(3, r.Value!.AsArray().Count);
+        Assert.EndsWith("\\1\\Table.rfa overwrite=True", r.Value!.AsArray()[2]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     // ── R19: a dry run announces the file to the receipt ───────────────────────────────────────
