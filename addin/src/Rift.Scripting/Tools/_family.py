@@ -18,7 +18,7 @@ _ctx = None
 #: ELEM_REFERENCE_NAME values: what a reference plane means to Revit (strong references, the family origin).
 REFERENCE = {
     "left": 0, "center_x": 1, "right": 2, "front": 3, "center_y": 4, "back": 5, "bottom": 6, "center_z": 7, "top": 8,
-    "strong": 12, "weak": 13, "none": 14,
+    "none": 12, "strong": 13, "weak": 14,   # read back in Revit 2026.3 (Is Reference): 12 Not a Reference, 13 Strong, 14 Weak (T-14)
 }
 _NAME_TO_REFERENCE = {
     "left": "left", "right": "right", "front": "front", "back": "back", "bottom": "bottom", "top": "top",
@@ -679,7 +679,12 @@ def blend(fdoc, base_mm, top_mm, height_mm, on="ref_level", solid=True, material
         q = list(p) + [0]
         return pl.Origin + pl.XVec * ft(q[0]) + pl.YVec * ft(q[1])
 
-    bl = fdoc.FamilyCreate.NewBlend(bool(solid), _loop(top_mm, plane_xyz=to_plane), _loop(base_mm, plane_xyz=to_plane), sp)
+    def to_top(p):
+        # NewBlend answers "Unexpected internal error: code 1" when both profiles lie on the sketch plane (T-15):
+        # the top profile is drawn at the blend height above it.
+        return to_plane(p) + pl.Normal * ft(height_mm)
+
+    bl = fdoc.FamilyCreate.NewBlend(bool(solid), _loop(top_mm, plane_xyz=to_top), _loop(base_mm, plane_xyz=to_plane), sp)
     p = bl.get_Parameter(BuiltInParameter.BLEND_END_PARAM)
     if p is not None:
         p.Set(ft(height_mm))
