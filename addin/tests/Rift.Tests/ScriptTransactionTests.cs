@@ -254,6 +254,51 @@ except ValueError as e:
         Assert.Contains("did not start the transaction 'rift: x' in the family", r.Error!.Message, StringComparison.Ordinal);
     }
 
+    // ── T-14, T-15: values Revit showed in the recette (2026.3) ────────────────────────────────
+
+    [Fact]
+    public void A_reference_plane_role_none_strong_weak_has_the_values_revit_shows()
+    {
+        // Read back in Revit 2026.3 (property « Is Reference »): 12 = Not a Reference, 13 = Strong Reference, 14 = Weak Reference.
+        RunResult r = RunFamily("result = [F.REFERENCE['none'], F.REFERENCE['strong'], F.REFERENCE['weak'], F.REFERENCE['left'], F.REFERENCE['top']]\n");
+        Assert.Null(r.Error);
+        Assert.Equal("[12,13,14,0,8]", r.Value!.ToJsonString());
+    }
+
+    [Fact]
+    public void A_blend_top_profile_sits_at_the_blend_height_above_its_sketch_plane()
+    {
+        // NewBlend answers « Unexpected internal error: code 1 » when both profiles lie on the sketch plane (Revit 2026.3).
+        RunResult r = RunFamily(@"
+class V(object):
+    def __init__(self, x, y, z): self.x = x; self.y = y; self.z = z
+    def __add__(self, o): return V(self.x + o.x, self.y + o.y, self.z + o.z)
+    def __mul__(self, k): return V(self.x * k, self.y * k, self.z * k)
+class PL(object):
+    Origin = V(0, 0, 0); XVec = V(1, 0, 0); YVec = V(0, 1, 0); Normal = V(0, 0, 1)
+class SP(object):
+    def GetPlane(self): return PL()
+seen = {}
+class FC(object):
+    def NewBlend(self, solid, top, base, sp):
+        seen['top'] = top; seen['base'] = base
+        class B(object):
+            def get_Parameter(self, p): return None
+        return B()
+class FD(object):
+    FamilyCreate = FC()
+F.sketch_plane = lambda fdoc, on: SP()
+F._loop = lambda pts, plane_xyz=None: [plane_xyz(p) for p in pts]
+F._finish = lambda fdoc, el, *a: el
+F.ft = lambda v: float(v) / 304.8
+F.BuiltInParameter = type('BIP', (), {'BLEND_END_PARAM': 1})
+F.blend(FD(), [(0, 0), (500, 0)], [(100, 100), (400, 100)], 600)
+result = [round(p.z * 304.8, 1) for p in seen['base']] + [round(p.z * 304.8, 1) for p in seen['top']]
+");
+        Assert.Null(r.Error);
+        Assert.Equal("[0,0,600,600]", r.Value!.ToJsonString());
+    }
+
     // ── R18: flex sees the errors Revit reports at commit, and keeps nothing ───────────────────
 
     private const string FlexFamily = @"
