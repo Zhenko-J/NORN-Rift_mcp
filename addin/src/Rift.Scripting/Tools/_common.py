@@ -674,7 +674,15 @@ def commit_scope(scope, pre, what):
     """Commits an edit scope (StairsEditScope, SketchEditScope) with a WarningsRemover; raises when Revit rolls it back
     (R12). EditScope.Commit(IFailuresPreprocessor) answers void in Revit 2026 (IronPython: None; T-6), a status in other
     builds: a status is checked as before, no status means a rollback only when the preprocessor noted an error."""
-    status = scope.Commit(pre)
+    try:
+        status = scope.Commit(pre)
+    except Exception as e:
+        # An invalid sketch makes Commit throw "Failed to commit the edit scope." with no Revit text (T-12): say what
+        # the preprocessor noted, keeping the exception's own words.
+        noted = getattr(pre, "errors", None)
+        if not noted:
+            raise
+        raise ValueError("Revit rolled back the transaction '%s' (%s): %s" % (what, e, "; ".join(str(x) for x in noted[:5])))
     errors = getattr(pre, "errors", None)
     if status is None:
         if errors:
