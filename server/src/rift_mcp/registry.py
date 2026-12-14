@@ -640,7 +640,8 @@ TOOLS: tuple[ToolSpec, ...] = (
         "place_view_on_sheet",
         "M3",
         "sheets",
-        "Place a view on a sheet.",
+        "Place a view or a schedule on a sheet. x_mm and y_mm give the centre of a view but the "
+        "top-left corner of a schedule; the receipt's anchor says which (center or top_left).",
         "rvt-mcp:revit_place_view_on_sheet",
     ),
     _write("renumber_sheets", "M3", "sheets", "Renumber sheets.", "rvt-mcp:revit_renumber_sheets"),
@@ -755,7 +756,14 @@ TOOLS: tuple[ToolSpec, ...] = (
         "rvt-mcp:revit_unload_family",
         destructive=True,
     ),
-    _read("list_levels", "M3", "elements", "Levels with elevation.", "pyrevit:list_levels"),
+    _read(
+        "list_levels",
+        "M3",
+        "elements",
+        "Levels with elevation: elevation_mm is the value Revit shows; pass internal_elevation_mm "
+        "to create_level and as the z of points [x, y, z].",
+        "pyrevit:list_levels",
+    ),
     _read(
         "list_views",
         "M3",

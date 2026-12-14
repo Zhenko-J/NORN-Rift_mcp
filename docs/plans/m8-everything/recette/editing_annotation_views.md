@@ -14,6 +14,7 @@ Chaque écriture se joue d'abord à blanc (`dry_run` vrai, reçu lu), puis gard�
 6. **array_elements** — linéaire 5 × 1000 mm d'un bureau, `associate: false` : 4 copies ; `associate: true` : un groupe de réseau dont Revit change le nombre ; radial 6 × 60° autour d'un point ; vérifier qu'un réseau d'éléments de modèle accepte la vue active passée à l'API.
 7. **match_element_properties** — d'une porte vers trois portes d'un autre type, `parameters: ["Comments"]` : types et commentaires identiques ; d'un mur vers une porte : refusé (catégorie).
 8. **copy_elements_between** — `to_views` : lignes de détail et texte d'un plan collés dans deux autres plans aux mêmes coordonnées. `to_levels` : murs et sol du niveau 1 vers le niveau 2 : sur le niveau 2, décalage de base conservé, portes une seule fois ; noter ce que devient un mur contraint en haut à un niveau (le script recale la position, la hauteur est à regarder).
+8b. **align_elements, murs et verrou (R15, R16)** — `reference` = un mur, `lock: true` dans un plan : les éléments sont déplacés, aucun verrou, `warnings` dit pourquoi (la ligne de justification d'un mur n'est pas une référence). Même essai avec `reference_face: exterior` (puis `interior`) : l'alignement existe, déplacer le mur entraîne l'élément. Un mur aligné avec `lock` sans `wall_face` : déplacé, avertissement. Une famille dont l'origine n'est pas sur son plan central, `center` + `lock: true` : déplacée par son point d'insertion, verrou refusé par Revit, `warnings` le dit et l'alignement n'est pas créé ; si Revit accepte, noter l'écart entre le point d'insertion et le plan.
 
 ### Annotation (`annotation`)
 
@@ -26,6 +27,7 @@ Chaque écriture se joue d'abord à blanc (`dry_run` vrai, reçu lu), puis gard�
 15. **list_annotations** — relit ce qui précède (surcharges par segment, têtes d'étiquettes).
 16. **set_datum_extents** / **get_datum_extents** — dans un plan : grilles en `view_specific`, bulles au début seulement, `propagate_all_parallel` : les plans des autres niveaux montrent les mêmes étendues 2D ; `curve_mm` raccourcit une grille dans la vue ; `get_datum_extents` relit le tout.
 17. **create_keynote_legend** — une légende de notes clés avec ses champs par défaut ; `place_view_on_sheet` la pose.
+17b. **create_dimension, murs (R14)** — deux murs parallèles sans `reference` : `reference: auto` au reçu, chaque mur donne ses deux faces (4 références, segments épaisseur / vide / épaisseur). `reference: exterior`, puis `interior` : une face par mur. `reference: center` sur un mur : refusé avec le message qui renvoie à `auto` ; si Revit rend une référence d'axe, le dire pour réactiver le centre. Un mur + une porte en `auto` : faces du mur, centre de la porte. `references: [{id: <mur>}, {id: <mur>}]` sans `kind` : faces (kind par défaut `auto`), `reference` null au reçu. Un mur empilé (parent) : `GetSideFaces` rend-il des faces utilisables ? Un mur-rideau en `auto` : noter le message de refus (ou la référence rendue).
 
 ### Vues et feuilles (`views and sheets`)
 

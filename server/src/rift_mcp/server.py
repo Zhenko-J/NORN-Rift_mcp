@@ -39,6 +39,7 @@ from .errors import RiftError
 from .mode import ModeState
 from .prompts import M7_PROMPTS
 from .registry import FRAGMENTS, TOOLS, ToolSpec, get, get_prompt, get_resource
+from .share import describe as share_describe
 from .tools import audit as _audit
 from .tools import files as _files
 from .tools import history as _history
@@ -247,7 +248,11 @@ def build_server(
                 "target": response.get("target"),
                 "context": response.get("result"),
                 "elapsed_ms": response.get("elapsed_ms"),
-                "server": {"version": __version__, "mode": modes.describe()},
+                "server": {
+                    "version": __version__,
+                    "mode": modes.describe(),
+                    "share": share_describe(),  # ADR-049: is the field share pushing, and where
+                },
             }
 
         return await guarded(pid, context, spec.hosts)  # type: ignore[arg-type]
@@ -671,6 +676,10 @@ def build_server(
         write_to: Annotated[str, Field(description="absolute folder the user chose")],
         delimiter: Annotated[str, Field(description="',' (default), ';' or a tab")] = ",",
         overwrite: Annotated[bool, Field(description="replace an existing file")] = False,
+        raw: Annotated[
+            bool,
+            Field(description="keep cells starting with = + - @ as they are (default: ' prefix)"),
+        ] = False,
         expected_document: str | None = None,
         timeout_s: int = 120,
         pid: int | None = None,
@@ -685,6 +694,7 @@ def build_server(
                     write_to,
                     delimiter=delimiter,
                     overwrite=overwrite,
+                    raw=raw,
                     expected_document=expected_document,
                     timeout_s=timeout_s,
                 ),
@@ -706,6 +716,7 @@ def build_server(
         include_type: bool = True,
         format: Literal["csv", "json"] = "csv",
         overwrite: bool = False,
+        raw: bool = False,
         expected_document: str | None = None,
         timeout_s: int = 300,
         pid: int | None = None,
@@ -725,6 +736,7 @@ def build_server(
                     include_type=include_type,
                     format=format,
                     overwrite=overwrite,
+                    raw=raw,
                     expected_document=expected_document,
                     timeout_s=timeout_s,
                 ),

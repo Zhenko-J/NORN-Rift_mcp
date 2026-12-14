@@ -41,6 +41,8 @@ public static class PythonPolicy
     {
         "f_globals", "f_locals", "f_builtins", "f_back", "f_code", "f_trace", "tb_frame", "tb_next", "gi_frame", "gi_code",
         "cr_frame", "cr_code", "ag_frame", "ag_code", "co_code", "co_consts", "co_names",
+        // R4: typing evaluates a forward reference (a string) with its own eval and the real builtins.
+        "_eval_type", "_evaluate",
     };
 
     /// <summary>Double-underscore names a script may use: object protocol, operators, context managers, module name.</summary>
@@ -56,16 +58,28 @@ public static class PythonPolicy
         "__int__", "__float__", "__round__", "__index__",
     };
 
-    /// <summary>Checks <paramref name="source"/> with <paramref name="engine"/>'s parser; empty when it is allowed or does not parse.</summary>
-    public static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused, HostProfile? profile = null)
+    /// <summary>The reason given when the policy cannot analyse a script (fail closed).</summary>
+    public const string Unanalysable = "the policy could not analyse this script";
+
+    /// <summary>
+    /// Checks <paramref name="source"/> with <paramref name="engine"/>'s parser; empty when it is allowed. A source the
+    /// parser cannot analyse gives one violation, <see cref="Unanalysable"/> (fail closed: the caller decides whether it is a
+    /// plain syntax error).
+    /// </summary>
+    public static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused, HostProfile? profile = null) =>
+        Check(engine, source, refused, profile, ExceptNarrower.Parse);
+
+    internal static IReadOnlyList<PythonViolation> Check(ScriptEngine engine, string source, IReadOnlySet<string> refused, HostProfile? profile,
+        Func<ScriptEngine, string, PythonAst?> parse)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(refused);
-        PythonAst? ast = ExceptNarrower.Parse(engine, source);
+        ArgumentNullException.ThrowIfNull(parse);
+        PythonAst? ast = parse(engine, source);
         if (ast is null)
         {
-            return Array.Empty<PythonViolation>();
+            return new[] { new PythonViolation(1, "script", Unanalysable) };
         }
         var walker = new PolicyWalker(source, refused, profile);
         ast.Walk(walker);
@@ -105,6 +119,10 @@ public static class PythonPolicy
     private static string? HostReason(string name, IReadOnlySet<string> refused, HostProfile? profile) =>
         profile is null ? ScriptPolicy.Reason(name, refused) : refused.Contains(name) ? profile.Reason(name) ?? ScriptPolicy.Reason(name, refused) : null;
 
+    private const string DoubleUnderscoreString = "interpreter internals are not available to scripts (a string holding a double underscore)";
+
+    private static string Shorten(string s) => s.Length <= 40 ? s : s[..40] + "...";
+
     private static bool IsDunder(string name) => name.Length > 4 && name.StartsWith("__", StringComparison.Ordinal) && name.EndsWith("__", StringComparison.Ordinal);
 
     private sealed class PolicyWalker : PythonWalker
@@ -135,6 +153,14 @@ public static class PythonPolicy
             return true;
         }
 
+        public override bool Walk(FunctionDefinition node)
+        {
+            // R4 follow-up: a special method is defined by `def`, whose name is no NameExpression; only the allowed dunders
+            // (__init__, __enter__, __exit__...) may be defined. Lambdas and generator expressions carry compiler names.
+            Name(node.StartIndex, node.Name, "def " + node.Name);
+            return true;
+        }
+
         public override bool Walk(FromImportStatement node)
         {
             foreach (string name in node.Names ?? Array.Empty<string>())
@@ -146,10 +172,12 @@ public static class PythonPolicy
 
         public override bool Walk(ConstantExpression node)
         {
-            // getattr(obj, "Idling") and friends: a string that is exactly a refused member name.
-            if (node.Value is string s && (HostReason(s, _refused, _profile) is not null || (IsDunder(s) && !AllowedDunders.Contains(s))))
+            // getattr(obj, "Idling") and friends: a string that is exactly a refused member name. R4: a string that holds a
+            // double underscore anywhere ("0.__globals__", "__import__('clr')") is a path into interpreter internals for a
+            // function that parses it (format fields, forward references); only an allowed dunder name passes.
+            if (node.Value is string s && (HostReason(s, _refused, _profile) is not null || (s.Contains("__", StringComparison.Ordinal) && !AllowedDunders.Contains(s))))
             {
-                Add(node.StartIndex, "'" + s + "'", NameRefusal(s, _refused, _profile)!);
+                Add(node.StartIndex, "'" + Shorten(s) + "'", NameRefusal(s, _refused, _profile) ?? DoubleUnderscoreString);
             }
             return true;
         }

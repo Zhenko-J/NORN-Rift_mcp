@@ -106,6 +106,21 @@ async def test_create_family_sends_writes_beside_the_inputs() -> None:
     assert call["args"]["inputs"]["save_to"] == LIB
 
 
+@pytest.mark.parametrize("name", ["create_family", "edit_family"])
+async def test_r1_batch_refuses_the_family_tools_before_anything_is_sent(name: str) -> None:
+    # Field-delivery audit R1: their body is the assistant's code; inside batch it would lose the
+    # Heimdall policy (and its declared write paths). The add-in refuses it too.
+    addin = FakeAddin()
+    items = [{"tool": "create_material", "inputs": {"name": "M"}}, {"tool": name, "inputs": {}}]
+    with pytest.raises(RiftError) as exc:
+        await typed.call_typed(
+            _client(addin), "batch", True, {"items": items, "expected_document": "P"}
+        )
+    assert exc.value.code == "BAD_REQUEST"
+    assert "create_family and edit_family cannot run inside batch" in exc.value.message
+    assert addin.calls == []
+
+
 async def test_run_modify_passes_writes_and_refuses_a_relative_one() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)
@@ -179,7 +194,7 @@ async def test_a_dry_run_that_would_overwrite_a_file_makes_the_keep_ask_in_the_c
 async def test_a_dry_run_that_overwrites_nothing_keeps_without_asking() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)
-    addin.answer("tool", _dry("create_family"), _kept("create_family"))
+    addin.answer("tool", _dry("create_family", 0), _kept("create_family", 0))
     client = _client_in(addin, m.HEIMDALL)
     dry = _create(True, template="T", name="Table")
     await client.call("tool", dry, expected_document=DOC)

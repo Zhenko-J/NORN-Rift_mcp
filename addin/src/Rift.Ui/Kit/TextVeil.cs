@@ -49,15 +49,15 @@ internal static class TextVeil
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            Scan(window);
+            UiGuard.Run("text veil", () => Scan(window));
         };
         window.SetValue(TimerProperty, timer);
-        window.LayoutUpdated += (_, _) =>
+        window.LayoutUpdated += (_, _) => UiGuard.Run("text veil layout", () =>
         {
             if (!timer.IsEnabled && window.IsLoaded)
                 timer.Start();
-        };
-        window.Loaded += (_, _) => Scan(window);
+        });
+        window.Loaded += (_, _) => UiGuard.Run("text veil load", () => Scan(window));
         window.Closed += (_, _) => timer.Stop();
     }
 

@@ -18,7 +18,7 @@ raw = arg("points_mm", required=True)
 if len(raw) > 1000:
     raise ValueError("%d points: at most 1000 per call" % len(raw))
 # the sketch plane is the level's: every point is brought to its elevation
-z_mm = lv.Elevation * MM
+z_mm = lv.ProjectElevation * MM
 points = [pt(list(p)[:2], z_mm) for p in raw]
 segments = lines(points)
 with tx("create_room_separator"):

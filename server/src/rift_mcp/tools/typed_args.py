@@ -30,10 +30,16 @@ PAGE: list[tuple[str, Any, Any, str]] = [
 
 M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
     "create_level": [
-        ("elevation_mm", float, REQUIRED, "elevation, mm"),
+        (
+            "elevation_mm",
+            float,
+            REQUIRED,
+            "elevation, mm, internal coordinates (internal origin; the Z of the points [x, y, z])",
+        ),
         ("name", str | None, None, "level name (default: Revit's next name)"),
         ("view_plans", bool, True, "also create the floor plan and ceiling plan of the level"),
-        ("plan_template", Ref | None, None, "view template applied to the plans created"),
+        ("plan_template", Ref | None, None, "view template applied to the floor plan created"),
+        ("ceiling_template", Ref | None, None, "view template applied to the ceiling plan created"),
     ],
     "create_grid": [
         ("from_mm", Point, REQUIRED, "start point [x, y, z] mm"),
@@ -344,15 +350,20 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ),
         (
             "reference",
-            Literal["center", "faces", "both"],
-            "center",
-            "which references of each element: centreline, the two faces, or both",
+            Literal["auto", "center", "faces", "both", "exterior", "interior"],
+            "auto",
+            "which references of each element. auto (default): a wall by its two faces, any other "
+            "element by its centre; center: centreline (a wall gives none in its view geometry: "
+            "refused); faces: the two faces; both: centre and faces; exterior or interior: one "
+            "face of each wall (other elements: their centre). The receipt says the reference "
+            "used for each element",
         ),
         (
             "references",
             list[dict[str, Any]] | None,
             None,
-            "[{id, kind: center|face|grid|level|point, index?}] explicit references instead of "
+            "[{id, kind: auto|center|face|grid|level|point, index?; kind defaults to auto: a wall "
+            "by its faces, anything else by its centre}] explicit references instead of "
             "element_ids",
         ),
         ("kind", Literal["aligned", "linear", "angular", "radial"], "aligned", "dimension kind"),

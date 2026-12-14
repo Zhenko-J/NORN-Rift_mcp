@@ -30,8 +30,8 @@ height = arg("height_mm")
 slanted_to = arg("slanted_to_mm")
 top_ref = arg("top_level")
 
-base_z_mm = base.Elevation * MM
-base_point = XYZ(float(at[0]) / MM, float(at[1]) / MM, base.Elevation)
+base_z_mm = base.ProjectElevation * MM
+base_point = XYZ(float(at[0]) / MM, float(at[1]) / MM, base.ProjectElevation)
 
 if slanted_to is not None:
     if not structural:
@@ -61,13 +61,13 @@ else:
         top = base
         top_offset = base_offset + float(height)
     else:
-        above = [l for l in levels_by_elevation() if l.Elevation > base.Elevation + 1e-6]
+        above = [l for l in levels_by_elevation() if l.ProjectElevation > base.ProjectElevation + 1e-6]
         if not above:
             raise ValueError("no level above '%s': pass top_level or height_mm" % name_of(base))
         top = above[0]
-    if top.Elevation * MM + top_offset <= base_z_mm + base_offset + 0.5:
+    if top.ProjectElevation * MM + top_offset <= base_z_mm + base_offset + 0.5:
         raise ValueError("the top (%.1f mm) must be above the base (%.1f mm)" % (
-            top.Elevation * MM + top_offset, base_z_mm + base_offset))
+            top.ProjectElevation * MM + top_offset, base_z_mm + base_offset))
 
 
 def set_bip(el, name, value):

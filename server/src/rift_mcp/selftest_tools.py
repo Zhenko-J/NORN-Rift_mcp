@@ -14,8 +14,10 @@ write goes through :func:`dry_run_call`, which sends ``dry_run: true`` and ``pol
 
 Arguments may name things of the model with ``$<name>`` (an element id found by one read-only
 query before the tools run: ``$wall``, ``$level``, ``$plan``…, see :data:`PROBE`) and carry
-``{stamp}`` (the run's time, so that names are new). Two keys are not arguments: ``_expect``,
-the error codes that count as "refused as expected", and ``_skip``, why the tool is not played.
+``{stamp}`` (the run's time, so that names are new). Three keys are not arguments: ``_expect``,
+the error codes that count as "refused as expected", ``_skip``, why the tool is not played, and
+``_needs``, the ``$<name>`` references the model must have for the tool to be played (a tool
+without arguments that reads something the model may lack, e.g. its keynote table).
 """
 
 from __future__ import annotations
@@ -156,6 +158,8 @@ SELFTEST_ARGS: dict[str, dict[str, Any]] = {
     "create_filled_region": {"view": "$plan", "boundary_mm": [SQUARE]},
     "create_text_note": {"view": "$plan", "at_mm": [X, Y], "text": NAME},
     "set_element_keynote": {"element_ids": ["$wall"], "key": "none"},
+    # Recette T6: a project without a (loaded) keynote table is skipped, not failed.
+    "list_keynotes": {"_needs": ["$keynote_table"]},
     "tag_elements": {"view": "$plan", "element_ids": ["$wall"]},
     "create_revision": {"description": NAME},
     "save_selection_set": {"name": NAME, "element_ids": ["$wall"]},
@@ -267,6 +271,16 @@ above = sorted(
 def loadable(t):
     return isinstance(t, FamilySymbol)
 
+def keynote_table():
+    table = KeynoteTable.GetKeynoteTable(doc)
+    if table is None:
+        return None
+    try:
+        list(table.GetKeyBasedTreeEntries())
+    except Exception:
+        return None
+    return iid(table)
+
 placeable = nth(types(BuiltInCategory.OST_GenericModel), 0, loadable)
 if placeable is None:
     placeable = nth(types(BuiltInCategory.OST_Furniture), 0, loadable)
@@ -324,11 +338,12 @@ result = {
     "viewport": iid(viewport),
     "viewport_sheet": int(viewport.SheetId.Value) if viewport is not None else None,
     "analytical_member": iid(nth(instances(BuiltInCategory.OST_AnalyticalMember))),
+    "keynote_table": keynote_table(),
 }
 """
 
 #: Keys of a table entry that are not arguments.
-CONTROL_KEYS = frozenset({"_expect", "_skip"})
+CONTROL_KEYS = frozenset({"_expect", "_skip", "_needs"})
 #: What a write may never carry from the table: :func:`dry_run_call` sets them.
 WRITE_CONTROLS = ("dry_run", "policy", "allow_reference", "expected_document")
 
@@ -507,6 +522,7 @@ async def _play(
     expect = tuple(entry.get("_expect") or ())
     raw = {k: v for k, v in entry.items() if k not in CONTROL_KEYS}
     try:
+        resolve(list(entry.get("_needs") or ()), refs, stamp)
         args = resolve(raw, refs, stamp)
     except Missing as missing:
         report.checks.append(Check(name, "skipped", f"the model has no {missing} to play it on"))

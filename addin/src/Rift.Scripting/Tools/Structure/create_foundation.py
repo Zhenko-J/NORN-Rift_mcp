@@ -56,14 +56,14 @@ if kind == "isolated":
         base_param = col.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_PARAM)
         col_level = doc.GetElement(base_param.AsElementId()) if base_param is not None else doc.GetElement(col.LevelId)
         off = col.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_OFFSET_PARAM)
-        z = col_level.Elevation + (off.AsDouble() if off is not None else 0.0)
+        z = col_level.ProjectElevation + (off.AsDouble() if off is not None else 0.0)
         p = col.Location.Point
         point = XYZ(p.X, p.Y, z)
         lvl = level(level_ref) if level_ref else col_level
         extra["under_column"] = iid(col.Id)
     else:
         lvl = level(level_ref) if level_ref else lowest_level()
-        point = pt(at, z=lvl.Elevation * MM)
+        point = pt(at, z=lvl.ProjectElevation * MM)
 elif kind == "wall":
     if wall_ref is None:
         raise ValueError("a wall foundation takes wall (the wall id)")
@@ -100,7 +100,7 @@ else:
         ft = types[0]
     lvl = level(level_ref) if level_ref else lowest_level()
     loops = List[CurveLoop]()
-    loops.Add(curve_loop(pts(boundary, z=lvl.Elevation * MM)))
+    loops.Add(curve_loop(pts(boundary, z=lvl.ProjectElevation * MM)))
     if not BoundaryValidation.IsValidHorizontalBoundary(loops):
         raise ValueError("boundary_mm is not a valid closed horizontal boundary (self-intersecting or open)")
 if rotation and kind != "isolated":

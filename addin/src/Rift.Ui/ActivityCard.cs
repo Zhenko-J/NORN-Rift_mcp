@@ -83,7 +83,7 @@ public sealed partial class ActivityCard : IDisposable
         Look.Attach(_window);
         _window.SourceInitialized += (_, _) => ApplyNoActivate();
         _hide = new DispatcherTimer(DispatcherPriority.Background, _window.Dispatcher) { Interval = TimeSpan.FromSeconds(6) };
-        _hide.Tick += (_, _) => Hide();
+        _hide.Tick += (_, _) => UiGuard.Run("activity card hide", Hide);
         Enabled = true;
     }
 
@@ -122,9 +122,9 @@ public sealed partial class ActivityCard : IDisposable
             _hide.Stop();
             _hide.Start();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _log.Write("card show failed: " + ex.Message);
+            _log.Write("card show failed: " + ex.GetType().Name + ": " + ex.Message);
         }
     }
 
@@ -138,9 +138,9 @@ public sealed partial class ActivityCard : IDisposable
                 _window.Hide();
             }
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _log.Write("card hide failed: " + ex.Message);
+            _log.Write("card hide failed: " + ex.GetType().Name + ": " + ex.Message);
         }
     }
 

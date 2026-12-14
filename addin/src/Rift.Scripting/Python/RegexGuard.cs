@@ -12,9 +12,9 @@ namespace Rift.Scripting.Python;
 /// expression a script builds gets a match timeout instead: <see cref="Current"/>, the run's own timeout capped at
 /// <see cref="MaxMatchTimeout"/>. A match that takes longer throws <see cref="RegexMatchTimeoutException"/>, which ends the
 /// script with a clear error (<see cref="Message"/>). Two paths: the façade <c>System.Text.RegularExpressions.Regex</c> of an
-/// assistant's script is <see cref="TimedRegex"/>; the Python <c>re</c> module of every script (except in Loki) hands out
-/// patterns whose .NET regular expressions are rebuilt with the timeout (<see cref="Arm"/>, IronPython's
-/// <c>PythonRegex.Pattern</c>).
+/// assistant's script is <see cref="TimedRegex"/> (in Loki, the <c>Regex</c> of the real <c>System</c> the script imports,
+/// ADR-052); the Python <c>re</c> module of every script, Loki included, hands out patterns whose .NET regular expressions
+/// are rebuilt with the timeout (<see cref="Arm"/>, IronPython's <c>PythonRegex.Pattern</c>).
 /// </summary>
 public static class RegexGuard
 {

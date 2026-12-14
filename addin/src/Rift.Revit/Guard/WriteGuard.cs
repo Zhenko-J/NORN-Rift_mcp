@@ -81,6 +81,9 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
 
     public IReadOnlyList<FileWrite> Files => _owned.Files;
 
+    /// <inheritdoc/>
+    public IRunFiles RunFiles => _owned;
+
     public ChangeReceipt Changes => ChangeReceipt.From(
         _added.Select(kv => (kv.Key, kv.Value.Category, kv.Value.Name)),
         _modified.Select(kv => (kv.Key, kv.Value.Category, kv.Value.Name)),
@@ -211,6 +214,16 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         {
             _group?.Dispose();
             _group = null;
+        }
+        try
+        {
+            // ADR-050: staged files reach their targets only now, and only for a kept run; the staging folder goes either way.
+            _notes.AddRange(_owned.Settle(kept));
+        }
+        catch (Exception ex)
+        {
+            _notes.Add("staging_failed");
+            _log.Write("write guard: staged files could not be settled: " + ex.GetType().Name + ": " + ex.Message);
         }
         for (int i = _others.Count - 1; i >= 0; i--)
         {
@@ -486,32 +499,50 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
 #endif
     }
 
+    /// <summary>Fail-safe: whatever the bookkeeping does, the operation is cancelled when Revit lets it be.</summary>
     private void Block(RevitAPIPreEventArgs e, string what)
     {
-        if (!_blocked.Contains(what))
+        Rift.Ui.UiGuard.Cancelling("write guard " + what, () =>
         {
-            _blocked.Add(what);
-        }
-        if (e.Cancellable)
+            if (!_blocked.Contains(what))
+            {
+                _blocked.Add(what);
+            }
+        }, () =>
         {
-            e.Cancel();
-        }
+            if (e.Cancellable)
+            {
+                e.Cancel();
+            }
+        });
     }
 
     private void OnSaving(object? sender, DocumentSavingEventArgs e) => Block(e, "save");
 
-    private void OnSavingAs(object? sender, DocumentSavingAsEventArgs e)
+    private void OnSavingAs(object? sender, DocumentSavingAsEventArgs e) =>
+        Rift.Ui.UiGuard.FailSafe("write guard save_as", () => SavingAs(e), () => Block(e, "save_as"));
+
+    private void SavingAs(DocumentSavingAsEventArgs e)
     {
         Document? doc = SafeDocument(e);
-        if (doc is not null && _owned.DecideSaveAs(doc, e.PathName) == SaveAsDecision.Allowed)
+        SaveAsDecision decision = doc is null ? SaveAsDecision.NotOwned : _owned.DecideSaveAs(doc, e.PathName);
+        if (decision == SaveAsDecision.Allowed)
         {
-            _owned.Saved(doc, e.PathName);
+            // A staging path (ADR-050): the file reaches its declared target only if the run is kept.
+            _owned.Saved(doc!, e.PathName);
             return;
+        }
+        if (decision == SaveAsDecision.StagingRequired && !_notes.Contains("save_as_not_staged"))
+        {
+            _notes.Add("save_as_not_staged");
         }
         Block(e, "save_as");
     }
 
-    private void OnClosing(object? sender, DocumentClosingEventArgs e)
+    private void OnClosing(object? sender, DocumentClosingEventArgs e) =>
+        Rift.Ui.UiGuard.FailSafe("write guard close", () => Closing(e), () => Block(e, "close"));
+
+    private void Closing(DocumentClosingEventArgs e)
     {
         Document? doc = SafeDocument(e);
         if (doc is not null && _owned.MayClose(doc))
@@ -550,15 +581,23 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         {
             Block(e, "export");
         }
-        else if (!_notes.Contains("export_allowed"))
+        else
         {
-            _notes.Add("export_allowed");
+            Rift.Ui.UiGuard.Run("write guard export note", () =>
+            {
+                if (!_notes.Contains("export_allowed"))
+                {
+                    _notes.Add("export_allowed");
+                }
+            });
         }
     }
 
-    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) => NoteOpened(e.Document, OwnedHow.Opened);
+    private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs e) =>
+        Rift.Ui.UiGuard.Run("write guard opened", () => NoteOpened(e.Document, OwnedHow.Opened));
 
-    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) => NoteOpened(e.Document, OwnedHow.Created);
+    private void OnDocumentCreated(object? sender, DocumentCreatedEventArgs e) =>
+        Rift.Ui.UiGuard.Run("write guard created", () => NoteOpened(e.Document, OwnedHow.Created));
 
     private void NoteOpened(Document? doc, OwnedHow how)
     {
@@ -570,7 +609,27 @@ internal sealed class WriteGuard : IWriteGuard, IDisposable
         _owned.Note(doc, doc.Title, how);
     }
 
-    private void OnFailuresProcessing(object? sender, FailuresProcessingEventArgs e)
+    private void OnFailuresProcessing(object? sender, FailuresProcessingEventArgs e) =>
+        Rift.Ui.UiGuard.FailSafe("write guard failures", () => FailuresProcessing(e), () =>
+        {
+            // Fail-safe: if the commit cannot be inspected, it is rolled back and the run condemned.
+            bool committing = true;
+            try
+            {
+                committing = e.GetFailuresAccessor().IsTransactionBeingCommitted();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+            }
+            if (committing)
+            {
+                e.SetProcessingResult(FailureProcessingResult.ProceedWithRollBack);
+                FailureRolledBack = true;
+                _notes.Add("failure_rolled_back");
+            }
+        });
+
+    private void FailuresProcessing(FailuresProcessingEventArgs e)
     {
         // ADR-010: warnings are dropped; errors roll the transaction back silently and condemn the whole run.
         FailuresAccessor fa = e.GetFailuresAccessor();

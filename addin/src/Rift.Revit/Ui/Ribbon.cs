@@ -72,6 +72,7 @@ internal static partial class Ribbon
     public static void Build(UIControlledApplication app, string bootstrapPath, bool developer, FileLog log)
     {
         s_log = log;
+        Rift.Ui.UiGuard.UseLog(log);
         // Computed first: nothing between the panel's creation and its buttons may throw.
         s_scale = Scale(app.MainWindowHandle);
 
@@ -244,10 +245,18 @@ internal static partial class Ribbon
     private static void PaintToggle(PushButton toggle, Color ink)
     {
         _ = ink;
-        LedState state = !s_started ? LedState.Off : s_paused ? LedState.Paused : LedState.Connected;
-        LookTheme theme = Dark() ? LookTheme.Noir : LookTheme.Sable;
-        toggle.LargeImage = LedIcon.Render(state, theme, 32, s_scale);
-        toggle.Image = LedIcon.Render(state, theme, 16, s_scale);
+        try
+        {
+            LedState state = !s_started ? LedState.Off : s_paused ? LedState.Paused : LedState.Connected;
+            LookTheme theme = Dark() ? LookTheme.Noir : LookTheme.Sable;
+            toggle.LargeImage = LedIcon.Render(state, theme, 32, s_scale);
+            toggle.Image = LedIcon.Render(state, theme, 16, s_scale);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Called from Build (the buttons after it must still be created), SetPaused and the theme event: never throws.
+            s_log.Write("ribbon: toggle LEDs failed: " + ex.GetType().Name + ": " + ex.Message);
+        }
     }
 
     /// <summary>

@@ -17,6 +17,8 @@ from typing import Any, Literal, Protocol
 from pydantic import BaseModel, Field
 
 from ..errors import RiftError
+from ..lint import lint
+from ..mode import LOKI
 
 TOOL = "run_query"
 
@@ -103,10 +105,24 @@ def read_only_refusal(mode: str) -> dict[str, Any] | None:
     }
 
 
+def lint_hint(warnings: list[dict[str, Any]]) -> str:
+    """The lint warnings of a script as one short line, for an error message: a script that
+    failed on something the lint had flagged (a name an API year removed) says why."""
+    parts = [f"{w['code']} line {w['line']}: {w['message']}" for w in warnings[:3]]
+    return " | lint: " + "; ".join(parts) if parts else ""
+
+
 async def run_query(client: Caller, args: RunQueryInput) -> dict[str, Any]:
     refusal = read_only_refusal(args.mode)
     if refusal is not None:
         return refusal
+    # A query is read-only, so the lint never refuses it (the add-in still blocks a write);
+    # its warnings come back with the answer, or with the error when the script then fails.
+    warnings: list[dict[str, Any]] = []
+    if args.language == "python":
+        modes = getattr(client, "modes", None)
+        report = lint(args.script, unrestricted=getattr(modes, "mode", None) == LOKI)
+        warnings = [w.to_dict() for w in report.warnings]
     compiled = await client.call(
         "compile", {"script": args.script, "language": args.language}, timeout_s=30, tool=TOOL
     )
@@ -142,13 +158,20 @@ async def run_query(client: Caller, args: RunQueryInput) -> dict[str, Any]:
             expected_document=expected_document(args.expected_document),
         )
     except RiftError as exc:
-        raise readable(exc) from exc
+        failure = readable(exc)
+        if warnings and failure.code == "SCRIPT_ERROR":
+            failure = RiftError(
+                failure.code, failure.message + lint_hint(warnings), failure.details
+            )
+        raise failure from exc
     out: dict[str, Any] = {
         "ok": True,
         "target": response.get("target"),
         "run": response.get("result"),
         "elapsed_ms": response.get("elapsed_ms"),
     }
+    if warnings:
+        out["lint"] = {"warnings": warnings}
     if response.get("job"):
         out["job"] = response["job"]
     return out

@@ -210,7 +210,7 @@ internal static class ActivityEvents
         {
             record();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // A Revit event handler never throws into Revit: the activity log is a convenience.
             s_log?.Write("activity event not recorded: " + ex.GetType().Name + ": " + ex.Message);

@@ -29,6 +29,8 @@ from pathlib import Path
 from typing import Any
 
 SUCCESS = {"ok", "committed"}
+#: A response.json larger than this (once unpacked) is skipped, with a warning (zip bomb).
+MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 EXAMPLES = 3
 TOP = 25
 
@@ -143,6 +145,8 @@ def build(share: str | Path, days: int = 7, *, now: datetime | None = None) -> d
     outcomes: dict[str, dict[str, int]] = {}
     reasons, titles, errors, failures, notes, blocked = (Groups() for _ in range(6))
     unreadable = 0
+    skipped_large = 0
+    warnings: list[str] = []
     runs = _responses(root, cutoff)
     open_zips: dict[Path, zipfile.ZipFile] = {}
     try:
@@ -151,8 +155,14 @@ def build(share: str | Path, days: int = 7, *, now: datetime | None = None) -> d
             if zf is None:
                 zf = open_zips[path] = zipfile.ZipFile(path)
             try:
-                response = json.loads(zf.read(name).decode("utf-8", errors="replace"))
-            except (KeyError, ValueError, OSError):
+                with zf.open(name) as handle:  # bounded: the header's size is not trusted
+                    data = handle.read(MAX_RESPONSE_BYTES + 1)
+                if len(data) > MAX_RESPONSE_BYTES:
+                    skipped_large += 1
+                    warnings.append(f"{source}/{folder}: response.json over 8 MB, skipped")
+                    continue
+                response = json.loads(data.decode("utf-8", errors="replace"))
+            except (KeyError, ValueError, OSError, zipfile.BadZipFile):
                 unreadable += 1
                 continue
             if not isinstance(response, dict):
@@ -202,6 +212,8 @@ def build(share: str | Path, days: int = 7, *, now: datetime | None = None) -> d
         "since_utc": cutoff.isoformat(),
         "runs": total,
         "unreadable": unreadable,
+        "skipped_large": skipped_large,
+        "warnings": warnings[:TOP],
         "sources": {s: dict(sorted(v.items())) for s, v in sorted(outcomes.items())},
         "reasons": reasons.top(),
         "titles": titles.top(),
@@ -223,6 +235,11 @@ def markdown(report: dict[str, Any]) -> str:
         f"Generated {report['generated_utc']}, last {report['days']} day(s): "
         f"{report['runs']} run(s) from {len(report['sources'])} source(s).",
         "",
+        *(
+            [f"Warning: {w}" for w in report.get("warnings", [])] + [""]
+            if report.get("warnings")
+            else []
+        ),
         "## Runs per source",
         "",
     ]

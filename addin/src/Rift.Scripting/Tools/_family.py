@@ -18,7 +18,7 @@ _ctx = None
 #: ELEM_REFERENCE_NAME values: what a reference plane means to Revit (strong references, the family origin).
 REFERENCE = {
     "left": 0, "center_x": 1, "right": 2, "front": 3, "center_y": 4, "back": 5, "bottom": 6, "center_z": 7, "top": 8,
-    "strong": 12, "weak": 13, "none": 14,
+    "none": 12, "strong": 13, "weak": 14,   # read back in Revit 2026.3 (Is Reference): 12 Not a Reference, 13 Strong, 14 Weak (T-14)
 }
 _NAME_TO_REFERENCE = {
     "left": "left", "right": "right", "front": "front", "back": "back", "bottom": "bottom", "top": "top",
@@ -63,6 +63,17 @@ def may_write(path):
 
 def file_exists(path):
     return bool(_ctx.FileExists(path)) if _ctx is not None else False
+
+
+def _files():
+    """The run's staging (ADR-050): Stage(target, overwrite), Scratch(file_name), Record(path); None outside a modify run."""
+    return getattr(_ctx, "Files", None) if _ctx is not None else None
+
+
+def _title(fdoc):
+    """The family name a document loads under: its title without .rfa (Windows may or may not show the extension)."""
+    t = fdoc.Title
+    return t[:-4] if t.lower().endswith(".rfa") else t
 
 
 # ---- templates and documents ----------------------------------------------------------------------------------------
@@ -135,19 +146,34 @@ def open_family(project, family_or_path):
     return project.EditFamily(family)
 
 
+def _started(status, name):
+    if status != TransactionStatus.Started:
+        raise ValueError("Revit did not start the transaction '%s' in the family (status %s): nothing was changed" % (name, status))
+
+
+def _committed(status, name):
+    # R12: a RolledBack status is not an exception. Saving or loading the family after it would ship an empty family.
+    if status != TransactionStatus.Committed:
+        raise ValueError("Revit rolled back the transaction '%s' in the family (status %s): an error Revit reported at "
+                         "commit undid its changes (see failure_messages in the answer); the family was not built as "
+                         "asked" % (name, status))
+
+
 class family_tx(object):
-    """with family_tx(fdoc, 'what'): one transaction in the family document, rolled back on error."""
+    """with family_tx(fdoc, 'what'): one transaction in the family document, rolled back on error. Raises ValueError
+    when Revit does not start it or rolls it back at commit (R12)."""
 
     def __init__(self, fdoc, what):
-        self.t = Transaction(fdoc, "rift: " + what)
+        self.name = "rift: " + what
+        self.t = Transaction(fdoc, self.name)
 
     def __enter__(self):
-        self.t.Start()
+        _started(self.t.Start(), self.name)
         return self.t
 
     def __exit__(self, kind, value, tb):
         if kind is None:
-            self.t.Commit()
+            _committed(self.t.Commit(), self.name)
         elif self.t.HasStarted() and not self.t.HasEnded():
             self.t.RollBack()
         return False
@@ -653,7 +679,12 @@ def blend(fdoc, base_mm, top_mm, height_mm, on="ref_level", solid=True, material
         q = list(p) + [0]
         return pl.Origin + pl.XVec * ft(q[0]) + pl.YVec * ft(q[1])
 
-    bl = fdoc.FamilyCreate.NewBlend(bool(solid), _loop(top_mm, plane_xyz=to_plane), _loop(base_mm, plane_xyz=to_plane), sp)
+    def to_top(p):
+        # NewBlend answers "Unexpected internal error: code 1" when both profiles lie on the sketch plane (T-15):
+        # the top profile is drawn at the blend height above it.
+        return to_plane(p) + pl.Normal * ft(height_mm)
+
+    bl = fdoc.FamilyCreate.NewBlend(bool(solid), _loop(top_mm, plane_xyz=to_top), _loop(base_mm, plane_xyz=to_plane), sp)
     p = bl.get_Parameter(BuiltInParameter.BLEND_END_PARAM)
     if p is not None:
         p.Set(ft(height_mm))
@@ -747,17 +778,46 @@ def set_subcategory(fdoc, element, ref):
     p.Set(sub.Id)
 
 
-def visibility(fdoc, element, plan=True, front_back=True, left_right=True, coarse=True, medium=True, fine=True, when_cut=True):
-    """Where a solid or line shows: views and detail levels."""
-    s = FamilyElementVisibilitySettings()
-    s.IsShownInTopBottom = bool(plan)
-    s.IsShownInFrontBack = bool(front_back)
-    s.IsShownInLeftRight = bool(left_right)
+def _view_specific(element):
+    """Symbolic lines (and other view-specific family elements) take FamilyElementVisibilityType.ViewSpecific."""
+    if isinstance(element, SymbolicCurve):
+        return True
+    try:
+        return bool(element.ViewSpecific)
+    except Exception:
+        return False
+
+
+def visibility(fdoc, element, plan=True, front_back=True, left_right=True, coarse=True, medium=True, fine=True, when_cut=True,
+               only_when_cut=False):
+    """Where a family element shows (Revit's Visibility Settings dialog), set with FamilyElementVisibility and the
+    element's SetVisibility (solids, voids' forms, model and symbolic lines, model text, imports).
+    A model element (solid, model line): plan (Plan/RCP), front_back, left_right, the detail levels, and `when_cut`
+    = "When cut in Plan/RCP (if category permits)" (IsShownInPlanRCPCut: shown when the cut plane of a plan passes
+    through the instance; meaningful only for categories cut in the family). A view-specific element (symbolic line):
+    the detail levels, and `only_when_cut` = "Only when instance is cut" (IsShownOnlyWhenCut); plan, front_back,
+    left_right and when_cut do not apply to it. Returns what was set."""
+    if not hasattr(element, "SetVisibility"):
+        raise ValueError("this element has no visibility settings (solids, forms, model and symbolic lines, model text "
+                         "and imports have them)")
+    view_specific = _view_specific(element)
+    kind = FamilyElementVisibilityType.ViewSpecific if view_specific else FamilyElementVisibilityType.Model
+    s = FamilyElementVisibility(kind)
     s.IsShownInCoarse = bool(coarse)
     s.IsShownInMedium = bool(medium)
     s.IsShownInFine = bool(fine)
-    s.IsShownWhenCut = bool(when_cut)
+    out = {"type": "view_specific" if view_specific else "model", "coarse": bool(coarse), "medium": bool(medium), "fine": bool(fine)}
+    if view_specific:
+        s.IsShownOnlyWhenCut = bool(only_when_cut)
+        out["only_when_cut"] = bool(only_when_cut)
+    else:
+        s.IsShownInTopBottom = bool(plan)
+        s.IsShownInFrontBack = bool(front_back)
+        s.IsShownInLeftRight = bool(left_right)
+        s.IsShownInPlanRCPCut = bool(when_cut)
+        out.update({"plan": bool(plan), "front_back": bool(front_back), "left_right": bool(left_right), "when_cut": bool(when_cut)})
     element.SetVisibility(s)
+    return out
 
 
 def family_settings(fdoc, work_plane_based=None, always_vertical=None, shared=None, room_calculation_point=None, cut_with_voids=None):
@@ -947,27 +1007,92 @@ def nest(fdoc, path, type_name=None, at_mm=(0, 0, 0), on="ref_level", shared=Non
     return inst
 
 
+def _first_line(e):
+    s = str(e)
+    return s.splitlines()[0] if s else "an error with no message"
+
+
+def _flex_errors(accessor, errors):
+    """The failures preprocessor of one flex transaction (R18): the errors Revit reports at commit (unsatisfied
+    constraints, a dimension that cannot take a value) are noted, then the transaction is rolled back silently
+    (failures cleared after the rollback, so neither the user nor the write guard has to handle them). Warnings are
+    deleted here: the flex is rolled back anyway, so they must not reach the guard and the answer's failures."""
+    for f in accessor.GetFailureMessages():
+        if f.GetSeverity() == FailureSeverity.Warning:
+            accessor.DeleteWarning(f)
+        else:
+            errors.append(f.GetDescriptionText() or "an error Revit did not describe")
+    if not errors:
+        return FailureProcessingResult.Continue
+    options = accessor.GetFailureHandlingOptions()
+    options.SetClearAfterRollback(True)
+    accessor.SetFailureHandlingOptions(options)
+    return FailureProcessingResult.ProceedWithRollBack
+
+
+def _FlexFailures():
+    """IFailuresPreprocessor built when needed (the Revit API is absent from the engine of the tests)."""
+    class FlexFailures(IFailuresPreprocessor):
+        def __init__(self):
+            self.errors = []
+
+        def PreprocessFailures(self, accessor):
+            return _flex_errors(accessor, self.errors)
+
+    return FlexFailures()
+
+
 def flex(fdoc):
-    """Applies every type in turn and regenerates: {type: 'ok' | [messages]}. A family that fails here is not loaded."""
+    """Applies every type in turn, each in its own transaction committed under a failures preprocessor, inside a
+    transaction group that is always rolled back: the flex keeps nothing. {type: 'ok' | [messages]}: the messages are
+    the errors Revit reports when it commits the type (R18: unsatisfied constraints show at commit, not at
+    Regenerate()). Called outside any open transaction of the family. A family that fails here is not loaded."""
+    if fdoc.IsModifiable:
+        raise ValueError("F.flex opens and rolls back its own transactions: call it outside a transaction of the family "
+                         "(create_family and edit_family flex after the body)")
     fm = fdoc.FamilyManager
     out = {}
-    current = fm.CurrentType
-    for t in list(fm.Types):
-        try:
-            fm.CurrentType = t
-            fdoc.Regenerate()
-            out[t.Name] = "ok"
-        except Exception as e:
-            out[t.Name] = [str(e).splitlines()[0] if str(e) else type(e).__name__]
-    if current is not None:
-        fm.CurrentType = current
-        fdoc.Regenerate()
+    group = TransactionGroup(fdoc, "rift: flex")
+    if group.Start() != TransactionStatus.Started:
+        raise ValueError("Revit did not start the flex of the family")
+    try:
+        for t in list(fm.Types):
+            name = t.Name
+            pre = _FlexFailures()
+            tr = Transaction(fdoc, "rift: flex " + name)
+            options = tr.GetFailureHandlingOptions()
+            options.SetFailuresPreprocessor(pre)
+            tr.SetFailureHandlingOptions(options)
+            if tr.Start() != TransactionStatus.Started:
+                out[name] = ["Revit did not start the transaction to apply this type"]
+                continue
+            try:
+                fm.CurrentType = t
+                fdoc.Regenerate()
+            except Exception as e:
+                if tr.HasStarted() and not tr.HasEnded():
+                    tr.RollBack()
+                out[name] = pre.errors[:10] + [_first_line(e)]
+                continue
+            status = tr.Commit()
+            if pre.errors:
+                out[name] = pre.errors[:10]
+            elif status != TransactionStatus.Committed:
+                out[name] = ["Revit rolled back this type (status %s)" % status]
+            else:
+                out[name] = "ok"
+    finally:
+        if group.HasStarted() and not group.HasEnded():
+            group.RollBack()
     return out
 
 
 def save_as(fdoc, path, overwrite=False):
-    """Saves the family document to `path`: only to a path the request declared (save_to / writes), never during a
-    dry run (then only reported). Returns {path, existed, written}."""
+    """Saves the family document for `path`: only a path the request declared (save_to / writes). ADR-050: the document
+    is saved to a staging file of the run, and the guard moves it to `path` only if the run is kept; a failure, a Revit
+    failure, a Discard or a dry run leaves `path` as it was. During a dry run nothing is saved and the file is announced
+    to the receipt (`files`, with whether it exists). Returns {path, existed, written, staged|dry_run}; the run's `files`
+    says whether the file was really written."""
     path = _check_path(path, ".rfa" if fdoc.IsFamilyDocument else ".rvt")
     allowed, dry = may_write(path)
     existed = file_exists(path)
@@ -975,28 +1100,63 @@ def save_as(fdoc, path, overwrite=False):
         raise ValueError("this run may not write %s: pass it in save_to (family tools) or writes (run_modify)" % path)
     if existed and not overwrite:
         raise ValueError("%s exists: pass overwrite=True to replace it" % path)
+    files = _files()
     if dry:
+        if files is not None:
+            existed = bool(files.Record(path))
         return {"path": path, "existed": existed, "written": False, "dry_run": True}
+    if files is None:
+        raise ValueError("this run cannot save a file (no write guard): save in run_modify or a family tool")
+    staged = files.Stage(path, bool(overwrite))
     opts = SaveAsOptions()
-    opts.OverwriteExistingFile = bool(overwrite)
+    # The staging file is in the run's own folder: a second save to the same target replaces it. Whether the target
+    # itself may be replaced was decided above and by Stage.
+    opts.OverwriteExistingFile = True
     opts.Compact = True
-    fdoc.SaveAs(path, opts)
-    return {"path": path, "existed": existed, "written": True}
+    if str(fdoc.PathName).lower() == str(staged).lower():
+        # A second save to the same target: the document already lives at the staging path, and Revit takes a SaveAs to
+        # its own path for a Save, which the guard blocks (T-16). Leave through a temporary file of the run first.
+        fdoc.SaveAs(files.Scratch(str(staged).replace("/", "\\").split("\\")[-1]), opts)
+    fdoc.SaveAs(staged, opts)
+    return {"path": path, "existed": existed, "written": False, "staged": True}
 
 
-def load(fdoc, project, overwrite=False, overwrite_parameters=False):
-    """Loads the family document into the project (reloads over an existing family only with overwrite=True).
-    Returns the Family of the project, found again by name after a reload."""
-    name = fdoc.Title[:-4] if fdoc.Title.lower().endswith(".rfa") else fdoc.Title
-    before = dict((f.Name, f) for f in FilteredElementCollector(project).OfClass(Family))
-    if name in before and not overwrite:
+def _family_ids(project):
+    return dict((f.Id.Value, f.Name) for f in FilteredElementCollector(project).OfClass(Family))
+
+
+def load(fdoc, project, overwrite=False, overwrite_parameters=False, name=None):
+    """Loads the family document into the project under `name` (default: the document's title); reloads over an
+    existing family of that name only with overwrite=True. A document whose title is not `name` ("Family1" for a new
+    family) is first saved to a temporary file of the run named `name`.rfa, so Revit loads it under that name and never
+    over another family. Refused after the fact (the run then keeps nothing) when Revit loaded over a family of another
+    name, or when a reload returned nothing. Returns the Family of the project."""
+    name = str(name).strip() if name else _title(fdoc)
+    if not name:
+        raise ValueError("a family needs a name to be loaded")
+    if _title(fdoc) != name:
+        files = _files()
+        if files is None:
+            raise ValueError("the family document is titled '%s', not '%s': only a modify run can rename it before loading" % (_title(fdoc), name))
+        opts = SaveAsOptions()
+        opts.OverwriteExistingFile = False
+        fdoc.SaveAs(files.Scratch(name + ".rfa"), opts)
+        if _title(fdoc) != name:
+            raise ValueError("the family document could not be renamed '%s' before loading (title: '%s')" % (name, _title(fdoc)))
+    before = _family_ids(project)
+    if name in before.values() and not overwrite:
         raise ValueError("a family named '%s' is already in the project: pass overwrite=True to reload it" % name)
     fam = fdoc.LoadFamily(project, _LoadOptions(overwrite, overwrite_parameters))
     if fam is None or not fam.IsValidObject:
-        hits = [f for f in FilteredElementCollector(project).OfClass(Family) if f.Name == name]
+        if name in before.values():
+            raise ValueError("Revit did not reload '%s': the family in the project was not replaced" % name)
+        hits = [f for f in FilteredElementCollector(project).OfClass(Family) if f.Name == name and f.Id.Value not in before]
         if not hits:
             raise ValueError("Revit did not load '%s' into the project" % name)
         fam = hits[0]
+    was = before.get(fam.Id.Value)
+    if was is not None and was != name:
+        raise ValueError("Revit loaded '%s' over the family '%s' of the project: nothing is kept" % (name, was))
     return fam
 
 

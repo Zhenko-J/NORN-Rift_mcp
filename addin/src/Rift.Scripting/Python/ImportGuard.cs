@@ -34,9 +34,13 @@ public sealed record AgentRestrictions(Func<string, string?> Refusal, IReadOnlyL
 /// strings is checked by the policy too. Scripts shipped with the add-in keep the plain guard.
 /// </para>
 /// <para>
-/// M8 (reliability): except in Loki, <c>re</c> is a module whose patterns carry the run's match timeout
-/// (<see cref="RegexGuard"/>), wherever the script reaches it; an assistant's <c>time.sleep</c> sleeps in short slices so
-/// that the cooperative timeout still stops it.
+/// M8 (reliability): <c>re</c> is a module whose patterns carry the run's match timeout (<see cref="RegexGuard"/>),
+/// wherever an assistant's script reaches it; an assistant's <c>time.sleep</c> sleeps in short slices so that the
+/// cooperative timeout still stops it. ADR-052: in Loki too, <c>import re</c> gives the timed module and the
+/// <c>System.Text.RegularExpressions.Regex</c> the script imports or reads from <c>System</c> is <see cref="TimedRegex"/>
+/// (the rest of Loki's modules and namespaces are the real ones). ADR-053: in Loki (and in shipped scripts) too,
+/// <c>import time</c> gives the real module's names with a sliced <c>sleep</c>, so that the run's timeout and
+/// <c>cancel_job</c> stop a waiting script.
 /// </para>
 /// </summary>
 public static class ImportGuard
@@ -97,11 +101,23 @@ public static class ImportGuard
         "Globalization.DateTimeStyles", "Globalization.NumberFormatInfo",
     };
 
-    /// <summary>Functions taken out of the copies of standard-library modules (files, frames, code objects, attribute access by string).</summary>
+    /// <summary>
+    /// Functions taken out of the copies of standard-library modules (files, frames, code objects, attribute access by string).
+    /// A copied function keeps the module's real globals, so one that reads an attribute named by a string with the real
+    /// <c>getattr</c>, or evaluates a string with the real <c>eval</c>, bypasses the guarded builtins (field-delivery audit
+    /// R4): <c>string.Formatter</c> (<c>get_field</c>), <c>typing.get_type_hints</c> (string annotations),
+    /// <c>functools.update_wrapper</c> and <c>wraps</c> (attribute names in <c>assigned</c>/<c>updated</c>), <c>copy.copy</c>
+    /// and <c>deepcopy</c> (the state returned by <c>__reduce_ex__</c> is written with the real <c>setattr</c>).
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, string[]> ModuleDenied = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["codecs"] = new[] { "open", "EncodedFile" },
+        // copy._reconstruct writes the slot state of __reduce_ex__ with the real setattr (and __dict__.update).
+        ["copy"] = new[] { "copy", "deepcopy" },
+        ["functools"] = new[] { "update_wrapper", "wraps" },
         ["operator"] = new[] { "attrgetter", "methodcaller" },
+        ["string"] = new[] { "Formatter" },
+        ["typing"] = new[] { "get_type_hints" },
         ["traceback"] = new[] { "walk_stack", "walk_tb", "print_stack", "extract_stack", "format_stack" },
         ["types"] = new[] { "FunctionType", "LambdaType", "CodeType", "FrameType", "TracebackType", "MethodType", "CellType" },
     };
@@ -179,6 +195,56 @@ def timed_re(real, arm, real_getattr, real_setattr):
         real_setattr(module, f.__name__, f)
     return module
 
+_REGEX_PATH = ('System', 'Text', 'RegularExpressions')
+
+class TimedNamespace(object):
+    # ADR-052: in Loki, the real namespace on the way to Regex (System, System.Text); every other name is the real one.
+    def __init__(self, real, path, wrap):
+        object.__setattr__(self, '_rift_real', real)
+        object.__setattr__(self, '_rift_path', path)
+        object.__setattr__(self, '_rift_wrap', wrap)
+
+    def __getattr__(self, attr):
+        real = object.__getattribute__(self, '_rift_real')
+        path = object.__getattribute__(self, '_rift_path')
+        return object.__getattribute__(self, '_rift_wrap')(getattr(real, attr), path + (attr,))
+
+    def __setattr__(self, attr, value):
+        setattr(object.__getattribute__(self, '_rift_real'), attr, value)
+
+    def __dir__(self):
+        return dir(object.__getattribute__(self, '_rift_real'))
+
+    def __repr__(self):
+        return repr(object.__getattribute__(self, '_rift_real'))
+
+def loki_system(real_getattr, real_setattr, timed_regex):
+    # ADR-052: Loki's System is the real one, except that System.Text.RegularExpressions.Regex matches with the run's
+    # timeout (TimedRegex). Returns wrap(value, path): the value as the script sees it at that dotted path.
+    leaf = [None]
+
+    def regex_namespace(real):
+        if leaf[0] is None:
+            module = _types.ModuleType('System.Text.RegularExpressions')
+            for attr in dir(real):
+                if attr.startswith('_'):
+                    continue
+                try:
+                    real_setattr(module, attr, real_getattr(real, attr))
+                except AttributeError:
+                    pass
+            real_setattr(module, 'Regex', timed_regex)
+            leaf[0] = module
+        return leaf[0]
+
+    def wrap(value, path):
+        if path == _REGEX_PATH:
+            return regex_namespace(value)
+        if len(path) < len(_REGEX_PATH) and _REGEX_PATH[:len(path)] == path:
+            return TimedNamespace(value, path, wrap)
+        return value
+    return wrap
+
 def cooperative_sleep(real_sleep, monotonic):
     # M8: time.sleep in short slices, so that the cooperative timeout (a trace hook) still sees the script.
     def sleep(seconds):
@@ -190,7 +256,7 @@ def cooperative_sleep(real_sleep, monotonic):
             real_sleep(0.05 if left > 0.05 else left)
     return sleep
 
-def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None, denied=None, arm=None):
+def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None, denied=None, arm=None, timed_regex=None):
     real_import = _builtins.__import__
     real_exec = _builtins.exec
     real_eval = _builtins.eval
@@ -203,8 +269,30 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
     guarded = dict(_builtins.__dict__)
     agent = refusal is not None
     facade = build_facade(facade_pairs) if agent else None
+    loki = None
+    if not agent and timed_regex is not None:
+        loki = loki_system(real_getattr, real_setattr, timed_regex)
+        facade = loki(real_import('System'), ('System',))
     copies = {}
     timed = [None]
+    sliced = {}
+
+    def _sliced_time(module):
+        # ADR-053: outside Heimdall too (Loki, shipped scripts), `time` is the real module except that sleep is sliced,
+        # so that the run's timeout and cancel_job still stop a script waiting in time.sleep.
+        key = id(module)
+        if key not in sliced:
+            copy = _types.ModuleType('time')
+            for attr in dir(module):
+                if attr.startswith('_') and attr not in ('__name__', '__doc__', '__all__'):
+                    continue
+                try:
+                    real_setattr(copy, attr, real_getattr(module, attr))
+                except AttributeError:
+                    pass
+            real_setattr(copy, 'sleep', cooperative_sleep(real_getattr(module, 'sleep'), real_getattr(module, 'monotonic')))
+            sliced[key] = copy
+        return sliced[key]
 
     def _timed():
         if timed[0] is None:
@@ -269,8 +357,15 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
         if name == 're' and arm is not None:
             return _timed()
         module = real_import(name, globals, locals, fromlist, level)
+        if loki is not None and name.split('.')[0] == 'System':
+            path = tuple(name.split('.'))
+            if fromlist and '*' in fromlist:
+                return loki(module, path) if path == _REGEX_PATH else module
+            return loki(module, path if fromlist else ('System',))
         if agent and name.split('.')[0] != 'Autodesk':
             return _copy(module)
+        if name == 'time':
+            return _sliced_time(module)
         return module
 
     def _source(source):
@@ -396,7 +491,9 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
     /// With <paramref name="agent"/>, the script gets the restrictions of ADR-036; the façade <c>System</c> built for this
     /// run is returned (bind it to the script's <c>System</c> variable), null otherwise. With <paramref name="unrestricted"/>
     /// (an assistant's script in the Loki mode, ADR-037 §4) no import is refused: <c>clr</c>, <c>subprocess</c>,
-    /// <c>System.Diagnostics</c> and the rest are the real ones.
+    /// <c>System.Diagnostics</c> and the rest are the real ones, but regular expressions keep the run's match timeout
+    /// (ADR-052): <c>re</c> is the timed module and the returned <c>System</c> (bind it to the script's <c>System</c>
+    /// variable) is the real namespace whose <c>Text.RegularExpressions.Regex</c> is <see cref="TimedRegex"/>.
     /// </summary>
     public static object? Install(ScriptScope scope, ScriptEngine engine, Action<string> onRefused, Func<string, string>? narrow = null, AgentRestrictions? agent = null,
         bool unrestricted = false)
@@ -412,14 +509,16 @@ def guarded_builtins(check, narrow, on_refused, refusal=None, facade_pairs=None,
         Func<string?, object?, int, string?> check = unrestricted ? static (_, _, _) => null : Check;
         Func<string, string> narrowFn = narrow ?? (s => ExceptNarrower.Narrow(engine, s));
         Action<string> refused = onRefused;
-        // M8: re patterns get the run's match timeout, except in Loki (the real modules, unrestricted).
-        Func<object?, bool>? arm = unrestricted ? null : RegexGuard.Arm;
+        // M8: re patterns get the run's match timeout, in every mode. ADR-052: Loki too (a catastrophic pattern froze Revit
+        // in the T6 recette), and Loki's real System hands out the timed Regex.
+        Func<object?, bool> arm = RegexGuard.Arm;
+        object? timedRegex = unrestricted ? IronPython.Runtime.Types.DynamicHelpers.GetPythonTypeFromType(typeof(TimedRegex)) : null;
         object pair = agent is null
-            ? engine.Operations.Invoke(factory, check, narrowFn, refused, null, null, null, arm)
-            : engine.Operations.Invoke(factory, check, narrowFn, refused, agent.Refusal, FacadePairs(agent.SystemTypes), Denied(), arm);
+            ? engine.Operations.Invoke(factory, check, narrowFn, refused, null, null, null, arm, timedRegex)
+            : engine.Operations.Invoke(factory, check, narrowFn, refused, agent.Refusal, FacadePairs(agent.SystemTypes), Denied(), arm, null);
         var both = (IronPython.Runtime.PythonTuple)pair;
         scope.SetVariable("__builtins__", both[0]);
-        return agent is null ? null : both[1];
+        return agent is null && !unrestricted ? null : both[1];
     }
 
     private static object CreateFactory(ScriptEngine engine)

@@ -58,7 +58,7 @@ def test_push_is_incremental_and_leaves_keys_out(tmp_path: Path) -> None:
     _data(root)
     shared = tmp_path / "shared"
     shared.mkdir()
-    share.configure(str(shared), "pc-a", root=root)
+    share.configure(str(shared), "pc-a", root=root, now=NOW - timedelta(days=30))
     old = _run(root, NOW - timedelta(days=20), "old", {"outcome": "ok"})
     first = _run(root, NOW - timedelta(days=1), "aaa", {"outcome": "error", "reason": "x"})
 
@@ -95,7 +95,7 @@ def test_a_folder_with_a_variable_is_kept_as_given(
 ) -> None:
     monkeypatch.setenv("RIFT_TEST_PROFILE", str(tmp_path))
     root = tmp_path / "rift"
-    settings = share.configure("%RIFT_TEST_PROFILE%/shared", root=root)
+    settings = share.configure("%RIFT_TEST_PROFILE%/shared", root=root, now=NOW - timedelta(days=1))
     assert settings["dir"] == str(tmp_path / "shared") and not settings["from_env"]
     stored = json.loads((root / share.SHARE_FILE).read_text(encoding="utf-8"))
     assert stored["dir"] == "%RIFT_TEST_PROFILE%/shared"
@@ -136,7 +136,7 @@ def test_field_report_groups_every_source(tmp_path: Path) -> None:
     ):
         root = tmp_path / name
         _data(root)
-        share.configure(str(shared), name, root=root)
+        share.configure(str(shared), name, root=root, now=NOW - timedelta(days=30))
         _run(
             root,
             NOW - timedelta(hours=3),
@@ -203,11 +203,13 @@ def test_cli_share_and_field_report(
 ) -> None:
     root = tmp_path / "rift"
     _data(root)
-    _run(root, datetime.now(UTC) - timedelta(hours=1), "c1", {"outcome": "ok", "title": "t"})
     shared = tmp_path / "shared"
     shared.mkdir()
     monkeypatch.setenv("RIFT_HOME", str(root))
-    assert main(["share", "--dir", str(shared), "--label", "pc-c", "--push"]) == 0
+    assert main(["share", "--dir", str(shared), "--label", "pc-c"]) == 0
+    capsys.readouterr()
+    _run(root, datetime.now(UTC) + timedelta(seconds=2), "c1", {"outcome": "ok", "title": "t"})
+    assert main(["share", "--push"]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["settings"]["source"] == "pc-c" and report["push"]["pushed"]
     assert main(["share"]) == 0
@@ -216,3 +218,218 @@ def test_cli_share_and_field_report(
     assert json.loads(capsys.readouterr().out)["runs"] == 1
     assert main(["share", "--off"]) == 0
     assert json.loads(capsys.readouterr().out)["settings"]["dir"] is None
+
+
+# --- lot F2: R25 (the share pushes only what field-report reads), R70 (zip bomb) ---------------
+
+
+def _full_run(root: Path, when: datetime, run_id: str) -> str:
+    folder = _run(
+        root,
+        when,
+        run_id,
+        {
+            "outcome": "error",
+            "reason": "script_error",
+            "title": "run_modify",
+            "result": {"secret_value": "CLIENT-NAME-IN-RESULT"},
+            "error": {"type": "ValueError", "message": "ValueError: boom 3"},
+            "writes": [{"parameter": "Comments", "value": "WRITTEN-VALUE"}],
+        },
+    )
+    run_dir = root / "runs" / folder
+    for name in ("script.py", "request.json", "result.json"):
+        (run_dir / name).write_text("PRIVATE-CONTENT", encoding="utf-8")
+    (root / "history").mkdir(exist_ok=True)
+    (root / "history" / "doc.jsonl").write_text("PRIVATE-HISTORY\n", encoding="utf-8")
+    (root / "logs").mkdir(exist_ok=True)
+    (root / "logs" / "a.log").write_text("PRIVATE-LOG\n", encoding="utf-8")
+    (root / "config.json").write_text('{"x": "PRIVATE-CONFIG"}', encoding="utf-8")
+    return folder
+
+
+def test_r25_the_share_pushes_only_what_field_report_reads(tmp_path: Path) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    share.configure(str(shared), "pc-a", root=root, now=NOW - timedelta(days=3))
+    folder = _full_run(root, NOW - timedelta(hours=2), "r25")
+    result = share.push(root=root, now=NOW)
+    assert result["pushed"]
+    with zipfile.ZipFile(result["path"]) as zf:
+        names = set(zf.namelist())
+        blob = b"".join(zf.read(n) for n in names)
+        response = json.loads(zf.read(f"runs/{folder}/response.json"))
+    assert names == {f"runs/{folder}/response.json", "runs/runs-index.jsonl", "manifest.json"}
+    for private in (b"PRIVATE", b"CLIENT-NAME-IN-RESULT", b"WRITTEN-VALUE"):
+        assert private not in blob
+    assert "result" not in response and "writes" not in response
+    assert response["error"]["type"] == "ValueError" and response["reason"] == "script_error"
+
+
+def test_r25_nothing_older_than_the_first_activation_is_pushed(tmp_path: Path) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    before = _full_run(root, NOW - timedelta(days=5), "before")
+    share.configure(str(shared), "pc-a", root=root, now=NOW - timedelta(days=2))
+    after = _full_run(root, NOW - timedelta(days=1), "after")
+    assert share.load(root)["first_active_utc"] == NOW - timedelta(days=2)
+    result = share.push(root=root, now=NOW)
+    with zipfile.ZipFile(result["path"]) as zf:
+        names = set(zf.namelist())
+        index = zf.read("runs/runs-index.jsonl").decode()
+    assert f"runs/{after}/response.json" in names
+    assert f"runs/{before}/response.json" not in names
+    assert before not in index
+
+
+def test_r25_the_first_activation_is_stamped_for_an_environment_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    monkeypatch.setenv(share.ENV_DIR, str(shared))
+    _full_run(root, NOW - timedelta(days=1), "old")
+    first = share.push(root=root, now=NOW)
+    assert not first["pushed"]  # the run is older than the first activation
+    assert share.load(root)["first_active_utc"] == NOW
+
+
+def test_r25_an_old_share_json_without_first_activation_sends_nothing_older(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (root / share.SHARE_FILE).write_text(
+        json.dumps(
+            {
+                "dir": str(shared),
+                "label": "pc-a",
+                "last_push_utc": (NOW - timedelta(days=2)).isoformat(),
+            }
+        ),
+        encoding="utf-8",
+    )
+    _full_run(root, NOW - timedelta(days=1), "before")
+    result = share.push(root=root, now=NOW)  # must not crash
+    assert result["ok"] and not result["pushed"]
+    assert share.load(root)["first_active_utc"] == NOW
+    after = _full_run(root, NOW + timedelta(hours=1), "after")
+    later = share.push(root=root, now=NOW + timedelta(hours=2))
+    with zipfile.ZipFile(later["path"]) as zf:
+        names = set(zf.namelist())
+    assert names == {f"runs/{after}/response.json", "runs/runs-index.jsonl", "manifest.json"}
+
+
+def test_r25_describe_says_whether_the_share_is_active(tmp_path: Path) -> None:
+    assert share.describe(tmp_path / "rift") == {"active": False, "dir": None}
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    share.configure(str(shared), root=tmp_path / "rift", now=NOW)
+    assert share.describe(tmp_path / "rift") == {"active": True, "dir": str(shared)}
+
+
+def test_r25_the_server_says_on_stderr_that_the_share_is_active(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    root = tmp_path / "rift"
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    monkeypatch.setenv("RIFT_HOME", str(root))
+    share.configure(str(shared), root=root, now=NOW)
+    stop = __import__("threading").Event()
+    stop.set()
+    thread = share.start_background(stop)
+    assert thread is not None
+    thread.join(5)
+    assert "field share is active" in capsys.readouterr().err
+
+
+def test_r25_push_then_report_end_to_end(tmp_path: Path) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    share.configure(str(shared), "pc-a", root=root, now=NOW - timedelta(days=3))
+    _full_run(root, NOW - timedelta(hours=2), "e2e")
+    assert share.push(root=root, now=NOW)["pushed"]
+    report = field.build(shared, 7, now=NOW + timedelta(hours=1))
+    assert report["runs"] == 1 and report["unreadable"] == 0
+    assert report["errors"][0]["key"] == "ValueError: boom #"
+    assert report["titles"][0]["key"] == "run_modify — script_error"
+
+
+def test_r70_an_oversized_response_is_skipped_with_a_warning(tmp_path: Path) -> None:
+    shared = tmp_path / "shared" / "pc-a"
+    shared.mkdir(parents=True)
+    big = "runs/20261209T100000Z-big/response.json"
+    ok = "runs/20261209T110000Z-ok/response.json"
+    with zipfile.ZipFile(
+        shared / "rift-logs-20261209T120000Z.zip", "w", zipfile.ZIP_DEFLATED
+    ) as zf:
+        zf.writestr(big, '{"outcome":"ok","pad":"' + "a" * (field.MAX_RESPONSE_BYTES + 10) + '"}')
+        zf.writestr(ok, '{"outcome":"ok"}')
+    report = field.build(tmp_path / "shared", 7, now=NOW)
+    assert report["runs"] == 1
+    assert report["skipped_large"] == 1
+    assert any("big" in w for w in report["warnings"])
+
+
+def test_r70_a_header_that_understates_the_size_does_not_defeat_the_cap(tmp_path: Path) -> None:
+    import struct
+
+    shared = tmp_path / "shared" / "pc-a"
+    shared.mkdir(parents=True)
+    path = shared / "rift-logs-20261209T120000Z.zip"
+    name = "runs/20261209T100000Z-liar/response.json"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(name, '{"outcome":"ok","pad":"' + "a" * (field.MAX_RESPONSE_BYTES + 10) + '"}')
+    raw = bytearray(path.read_bytes())
+    for signature, offset in ((b"PK\x01\x02", 24), (b"PK\x03\x04", 22)):
+        i = raw.find(signature)
+        raw[i + offset : i + offset + 4] = struct.pack("<I", 10)  # uncompressed size: 10
+    path.write_bytes(bytes(raw))
+    report = field.build(tmp_path / "shared", 7, now=NOW)  # must not raise or read it all
+    assert report["runs"] == 0 or report["runs"] == 1
+    assert report["skipped_large"] + report["unreadable"] + report["runs"] == 1
+
+
+def test_final_review_i2_off_stops_a_share_set_by_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "rift"
+    _data(root)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    monkeypatch.setenv(share.ENV_DIR, str(shared))
+    assert share.describe(root)["active"]
+    settings = share.configure(off=True, root=root)
+    assert settings["dir"] is None and settings["disabled"]
+    assert not share.describe(root)["active"]
+    _full_run(root, NOW + timedelta(hours=1), "after-off")
+    result = share.push(root=root, now=NOW + timedelta(hours=2))
+    assert not result["pushed"]
+    assert not list(shared.rglob("*.zip"))
+    # --dir turns it back on.
+    share.configure(str(shared), root=root, now=NOW)
+    assert share.describe(root)["active"]
+    assert not share.load(root)["disabled"]
+
+
+def test_final_review_i2_off_survives_a_push_and_reload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "rift"
+    monkeypatch.setenv(share.ENV_DIR, str(tmp_path))
+    share.configure(off=True, root=root)
+    stored = json.loads((root / share.SHARE_FILE).read_text(encoding="utf-8"))
+    assert stored["disabled"] is True
+    share.configure(label="pc-a", root=root)  # another setting keeps it off
+    assert share.load(root)["dir"] is None

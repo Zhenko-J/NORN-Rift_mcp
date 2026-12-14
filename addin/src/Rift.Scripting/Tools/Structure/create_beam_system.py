@@ -3,12 +3,12 @@
 # with an optional beam type and elevation (M8). inputs: boundary_mm, level, direction_edge=0, beam_type, elevation_mm
 
 lvl = level(arg("level", required=True))
-corners = pts(arg("boundary_mm", required=True), lvl.Elevation * MM)
+corners = pts(arg("boundary_mm", required=True), lvl.ProjectElevation * MM)
 if len(corners) > 3 and corners[0].DistanceTo(corners[-1]) < 1e-6:
     corners = corners[:-1]
 if len(corners) < 3:
     raise ValueError("a beam system boundary needs at least three points")
-corners = [XYZ(c.X, c.Y, lvl.Elevation) for c in corners]
+corners = [XYZ(c.X, c.Y, lvl.ProjectElevation) for c in corners]
 edges = lines(corners, True)
 edge = int(arg("direction_edge", 0) or 0)
 if edge < 0 or edge >= len(edges):
