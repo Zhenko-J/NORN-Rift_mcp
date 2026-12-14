@@ -24,6 +24,7 @@ if name and any(name_of(t) == name for t in collect(AssemblyType)):
     raise ValueError("an assembly type is already named '%s'" % name)
 
 warnings = []
+name_error = None
 with tx("create_assembly"):
     assembly = AssemblyInstance.Create(doc, ids, naming.Id)
     doc.Regenerate()
@@ -32,10 +33,19 @@ with tx("create_assembly"):
         try:
             assembly.AssemblyTypeName = name
         except Exception as e:
-            warnings.append("name not applied before the change is kept (%s): rename_family_type on type %d afterwards"
-                            % (getattr(e, "Message", str(e)), iid(assembly.GetTypeId())))
+            name_error = getattr(e, "Message", str(e))
 
-result = {"id": iid(assembly.Id), "type_id": iid(assembly.GetTypeId()), "name": assembly.AssemblyTypeName,
+# The type is read once the transaction is over: inside it Revit may not have made the type yet (the invalid id, -1).
+type_id = iid(assembly.GetTypeId())
+if name_error is not None:
+    if type_id > 0:
+        warnings.append("name not applied before the change is kept (%s): rename_family_type on type %d afterwards"
+                        % (name_error, type_id))
+    else:
+        warnings.append("name not applied before the change is kept (%s): Revit gave the assembly no assembly type to "
+                        "rename; read it with get_element on the assembly once the change is kept" % name_error)
+
+result = {"id": iid(assembly.Id), "type_id": type_id, "name": assembly.AssemblyTypeName,
           "naming_category": naming.Name, "members": listed([iid(i) for i in assembly.GetMemberIds()]),
           "center_mm": pt_mm(assembly.GetCenter()), "warnings": warnings,
           "next": "create_assembly_views with assembly %d once this change is kept" % iid(assembly.Id)}

@@ -782,7 +782,7 @@
         "rvt-mcp:revit_place_view_on_sheet",
         "rvt-mcp:revit_place_schedule_on_sheet"
       ],
-      "description": "Place a view on a sheet."
+      "description": "Place a view or a schedule on a sheet. x_mm and y_mm give the centre of a view but the top-left corner of a schedule; the receipt's anchor says which (center or top_left)."
     },
     {
       "name": "renumber_sheets",
