@@ -93,7 +93,7 @@ def test_readme_markers_are_required() -> None:
 
 def test_prompts_and_resources_of_rvt_mcp_have_a_fate() -> None:
     """Coverage decision of 2026-10-13: every rvt-mcp prompt and resource is either planned
-    or excluded on purpose (docs/plans/tool-catalogue/01-couverture-2026-10-13.md)."""
+    or excluded on purpose (docs/plans/tool-catalogue/01-coverage-2026-10-13.md)."""
     from rift_mcp.registry import EXCLUDED, PROMPTS, RESOURCES, validate_surfaces
 
     validate_surfaces()

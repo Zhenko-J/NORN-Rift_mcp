@@ -1,14 +1,14 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 """Assemble the per-domain files of M8 (ADR-043) into the shared ones. Integrator only.
 
-Each M8 domain writes ``docs/plans/m8-everything/recette/<domain>.md`` and
+Each M8 domain writes ``docs/plans/m8-everything/acceptance/<domain>.md`` and
 ``docs/plans/m8-everything/changelog/<domain>.md``, and may declare ``to_check_in_revit`` notes in
-its fragment. This script builds ``docs/plans/m8-everything/05-recette.md`` from them (domains in
+its fragment. This script builds ``docs/plans/m8-everything/05-acceptance.md`` from them (domains in
 fragment order) and, on request, puts the changelog lines under ``## [Unreleased]`` / ``### Added``
 of ``CHANGELOG.md``. Domain branches never run it: they would all change the same files.
 
 Usage (from the repository root):
-    uv run --directory server python ../tools/assemble_recette.py [--check] [--changelog]
+    uv run --directory server python ../tools/assemble_acceptance.py [--check] [--changelog]
 """
 
 from __future__ import annotations
@@ -19,12 +19,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / "docs" / "plans" / "m8-everything"
-RECETTE = PLAN / "05-recette.md"
+RECETTE = PLAN / "05-acceptance.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 
 HEADER = """# Recette M8 — à jouer dans Revit
 
-Fichier assemblé par `tools/assemble_recette.py` depuis `recette/<domaine>.md` et les notes
+Fichier assemblé par `tools/assemble_acceptance.py` depuis `recette/<domaine>.md` et les notes
 `to_check_in_revit` des fragments (`server/src/rift_mcp/domains/<domaine>.py`) : ne pas l'éditer à la
 main, éditer la source du domaine puis relancer l'assembleur.
 
@@ -123,14 +123,14 @@ def merge_changelog(text: str, lines: list[str]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="fail when 05-recette.md is stale")
+    parser.add_argument("--check", action="store_true", help="fail when 05-acceptance.md is stale")
     parser.add_argument("--changelog", action="store_true", help="merge into CHANGELOG.md")
     args = parser.parse_args()
     recette = render_recette()
     if args.check:
         current = RECETTE.read_text(encoding="utf-8") if RECETTE.is_file() else ""
         if current != recette:
-            print("05-recette.md is stale: run tools/assemble_recette.py")
+            print("05-acceptance.md is stale: run tools/assemble_acceptance.py")
             return 1
         return 0
     RECETTE.write_text(recette, encoding="utf-8", newline="\n")

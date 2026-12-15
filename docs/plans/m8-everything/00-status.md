@@ -4,12 +4,12 @@ Ouvert le 2026-11-12 à la demande du mainteneur, après la livraison de M7 (196
 
 Particularité de M8 : les tranches sont des **domaines** confiés à une dizaine d'agents qui travaillent **en parallèle**, chacun dans son propre arbre de travail Git coupé du commit du socle, puis fusionnés. Le socle (tranche 0) rend l'ajout d'un outil M8 purement additif : un agent crée des fichiers, il n'en modifie aucun de partagé (`02-architecture.md`, `RECIPE.md`).
 
-Revit et AutoCAD restent ouverts et appartiennent à l'utilisateur pendant le chantier : aucune commande `rift-mcp` qui parle à Revit, aucune installation, rien n'est fermé. Vérification hors Revit (build `Release R26`, xUnit, pytest, ruff, listings générés, termes privés) ; ce qui reste à jouer dans Revit va dans `recette/<domaine>.md`, assemblé dans `05-recette.md`.
+Revit et AutoCAD restent ouverts et appartiennent à l'utilisateur pendant le chantier : aucune commande `rift-mcp` qui parle à Revit, aucune installation, rien n'est fermé. Vérification hors Revit (build `Release R26`, xUnit, pytest, ruff, listings générés, termes privés) ; ce qui reste à jouer dans Revit va dans `recette/<domaine>.md`, assemblé dans `05-acceptance.md`.
 
-- Porte 1 — Produit : écrite 2026-11-12 (`01-produit.md`), enchaînée sans validation sur demande du mainteneur
+- Porte 1 — Produit : écrite 2026-11-12 (`01-product.md`), enchaînée sans validation sur demande du mainteneur
 - Porte 2 — Architecture : écrite 2026-11-12 (`02-architecture.md` : les fragments)
-- Porte 3 — Conception : écrite 2026-11-12 (`03-conception.md`)
-- Porte 4 — Plan de tranches : écrite 2026-11-12 (`04-tranches.md`, socle + 10 domaines)
+- Porte 3 — Conception : écrite 2026-11-12 (`03-design.md`)
+- Porte 4 — Plan de tranches : écrite 2026-11-12 (`04-slices.md`, socle + 10 domaines)
 
 ## Tranches
 - [x] 0 — Socle (`core`) : vague M8 dans le registre, mécanique des fragments côté serveur (`fragment.py`, `m8/`, `spec.py`, `tools/served.py`) et côté add-in (`[DiscoveredToolHandler]`, `ToolHandlerDiscovery`, `RevitToolServices`, `AcadToolServices`), premier outil `list_scope_boxes`, tests génériques (`test_m8.py`, `ToolHandlerDiscoveryTests`) et du domaine (`test_m8_core.py`), assembleur `tools/assemble_m8.py`, ADR-043, `RECIPE.md`. Vérifié hors Revit le 2026-11-12 : build `Release R26` sans avertissement ; 1 853 tests xUnit, 1 851 réussis, 2 en échec connus (§ « Constaté ») ; 365 tests serveur réussis, 1 ignoré (aucune opération M8 encore) ; ruff ; `rift-mcp tools|schemas|permissions --check` et pamphlet à jour ; termes privés : aucun. **Pas joué dans Revit**.
@@ -24,9 +24,9 @@ Revit et AutoCAD restent ouverts et appartiennent à l'utilisateur pendant le ch
 - [x] 9 — `autocad` (fusionné, `85f68b2`) : 20 outils `acad_*`, garde d'écriture AutoCAD (ADR-044), lint E070–E074. **Pas joué dans AutoCAD**.
 - [x] 10 — `beyond` (fusionné, `ca028ff`) : instantanés, comparaison, `revert_to_snapshot`, `for_each_document`, `check_rules`, cinq prompts, `FleetOp` ; `get_activity` ajouté à l'intégration. **Pas joué dans Revit**.
 - [ ] 11 — Intégration (code fini ; recette dans Revit et AutoCAD à faire)
-  - [x] Phase 1 (2026-11-12) : fusion de `reliability`, `years`, `know`, `see`, `modelling` dans cet ordre ; listings régénérés ; notes « Pour l'intégrateur » appliquées (instructions MCP réécrites sous 5 000 caractères, `PROTOCOL.md` § M8, `SECURITY.md` avec une ligne M8 au tableau d'état, `agents/first-session.md`, `agents/install.md`, `AGENTS.md`, ADR-021, prompt `data_roundtrip`, `RECIPE.md`) ; `list_toolsets` et `describe_tool` en `auto` ; enregistreur de dialogues armé au démarrage ; question de Heimdall qui nomme le bouton ; `WarningsRemover` dans `_common.py` ; `selftest_args` de `modelling` et `know` ; `test_m8_integration.py` ; `05-recette.md` et `CHANGELOG.md` assemblés (l'assembleur s'arrête au premier titre ou commentaire HTML d'un fichier de domaine). Vérifié hors Revit : builds `Release R26` et `Release R25` sans avertissement ; 2 594 tests xUnit réussis (0 échec) ; 522 tests serveur réussis ; ruff ; listings, pamphlet et recette à jour ; termes privés : aucun. 230 outils (34 de vague M8), 13 prompts.
+  - [x] Phase 1 (2026-11-12) : fusion de `reliability`, `years`, `know`, `see`, `modelling` dans cet ordre ; listings régénérés ; notes « Pour l'intégrateur » appliquées (instructions MCP réécrites sous 5 000 caractères, `PROTOCOL.md` § M8, `SECURITY.md` avec une ligne M8 au tableau d'état, `agents/first-session.md`, `agents/install.md`, `AGENTS.md`, ADR-021, prompt `data_roundtrip`, `RECIPE.md`) ; `list_toolsets` et `describe_tool` en `auto` ; enregistreur de dialogues armé au démarrage ; question de Heimdall qui nomme le bouton ; `WarningsRemover` dans `_common.py` ; `selftest_args` de `modelling` et `know` ; `test_m8_integration.py` ; `05-acceptance.md` et `CHANGELOG.md` assemblés (l'assembleur s'arrête au premier titre ou commentaire HTML d'un fichier de domaine). Vérifié hors Revit : builds `Release R26` et `Release R25` sans avertissement ; 2 594 tests xUnit réussis (0 échec) ; 522 tests serveur réussis ; ruff ; listings, pamphlet et recette à jour ; termes privés : aucun. 230 outils (34 de vague M8), 13 prompts.
   - [x] Phase 2 (2026-11-13) : fusion de `editing_annotation_views`, `mep_structure`, `settings_schedules_worksharing_documents`, `autocad`, `beyond` dans cet ordre ; notes « Pour l'intégrateur » appliquées ; `get_activity` ajouté ; textes partagés, README, recette et journal des modifications mis à jour. Détail au § « Intégration phase 2 — état final ». Vérifié hors Revit et AutoCAD : builds `Release R26` et `Release R25` sans avertissement ; 3 845 tests xUnit réussis (0 échec) ; 812 tests serveur réussis ; ruff ; listings, pamphlet et recette à jour ; termes privés : aucun.
-  - [ ] Recette dans Revit de toute la vague (`05-recette.md`), puis `rift-mcp selftest --tools` sur une copie SANDBOX.
+  - [ ] Recette dans Revit de toute la vague (`05-acceptance.md`), puis `rift-mcp selftest --tools` sur une copie SANDBOX.
 
 Chaque agent coche sa tranche **dans son fichier de domaine** (`changelog/<domaine>.md`, `recette/<domaine>.md`), pas ici : ce fichier est mis à jour par l'intégrateur.
 
@@ -91,6 +91,6 @@ Chaque agent coche sa tranche **dans son fichier de domaine** (`changelog/<domai
 - Le cheminement réel des événements de `get_activity` (attribution, coût sur un gros modèle) et la garde d'écriture AutoCAD (une entrée `U`, dessins surveillés) sont à mesurer.
 
 ### Suite
-- Jouer `05-recette.md` dans l'ordre de son « Par où commencer », puis Revit 2025 et 2027.
+- Jouer `05-acceptance.md` dans l'ordre de son « Par où commencer », puis Revit 2025 et 2027.
 - Trancher les recouvrements ci-dessus.
 - Mettre à jour ce fichier après la recette.

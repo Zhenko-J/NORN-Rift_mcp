@@ -29,7 +29,7 @@ Hits are first order only. *Does not hit* names the neighbour people expect to m
 
 | You change | Hits | Does not hit |
 | --- | --- | --- |
-| A tool's name, arguments, description or toolset (`registry.py`, a fragment) | The four generated listings: `rift-mcp tools --format md --write`, `tools --format json --write`, `schemas --format json --write`, `permissions --format claude --write`, then `python tools/gen_pamphlet.py`; `tools/assemble_recette.py` when the tool belongs to a fragment. `Rift.Ui` embeds `tools.json`: rebuild the add-in | The script, unless an argument it reads changed |
+| A tool's name, arguments, description or toolset (`registry.py`, a fragment) | The four generated listings: `rift-mcp tools --format md --write`, `tools --format json --write`, `schemas --format json --write`, `permissions --format claude --write`, then `python tools/gen_pamphlet.py`; `tools/assemble_acceptance.py` when the tool belongs to a fragment. `Rift.Ui` embeds `tools.json`: rebuild the add-in | The script, unless an argument it reads changed |
 | A tool's toolset | The folder of its script: `Tools/<Toolset>/` must follow (`test_registry.py`) | The embedded resource name: scripts are embedded under their file name alone |
 | A typed tool's script (`Tools/**/<name>.py`) | The server lint (`lint.py`, IronPython 3.4 only); the tests that read scripts (`server/tests/unit/scripts_dir.py`); a Revit API name one year lacks needs a `# rift-years:` line (`ScriptApiYearsTests`). The installed add-in keeps the old script until it is rebuilt and reinstalled, Revit closed | The listings |
 | `Tools/_common.py` or `_family.py` | Every typed tool: run the whole add-in and server suites, then play the affected tools in Revit | — |

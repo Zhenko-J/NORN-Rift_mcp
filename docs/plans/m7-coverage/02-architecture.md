@@ -63,7 +63,7 @@ Pourquoi les liens sont des opérations et non des scripts : `RevitLinkType.Crea
 - Les espaces de noms `Autodesk.Revit.DB.Architecture/Mechanical/Plumbing/Electrical/Structure` passent déjà l'`ImportGuard` (premier segment `Autodesk`).
 - Un document partagé est nécessaire aux sous-projets ; un modèle analytique aux charges ; une vue 3D au lancer de rayon ; un fichier de notes clés aux keynotes : chaque outil le vérifie et refuse par `ValueError` avec l'équivalent.
 - Données écrites ou lues hors modèle : dossiers choisis par l'utilisateur (`ExportPaths` côté add-in, `paths.py` côté serveur), `Revit.ini` lu côté serveur, jamais les dossiers de RIFT.
-- Revit fermé pendant le chantier : tout ce qui est noté *à vérifier dans Revit* par les experts est consigné dans `05-recette.md` (à jouer) et dans `prototypes/model_recette.py`.
+- Revit fermé pendant le chantier : tout ce qui est noté *à vérifier dans Revit* par les experts est consigné dans `05-acceptance.md` (à jouer) et dans `prototypes/model_recette.py`.
 
 ## Points d'arbitrage de l'expert A, tranchés
 

@@ -14,7 +14,7 @@ Date : 2026-11-12. Références : `server/src/rift_mcp/fragment.py` (le contrat)
 | Découverte C# | `Rift.Scripting/Runs/ToolHandlerDiscovery.cs` | `[DiscoveredToolHandler]`, `ToolHandlerDiscovery.Create/Marked` |
 | Services d'hôte | `Rift.Revit/Ops/RevitToolServices.cs`, `Rift.AutoCAD/Ops/AcadToolServices.cs` | ce qu'un gestionnaire découvert reçoit |
 | Script | `Rift.Scripting/Tools/list_scope_boxes.py` | première lecture M8 |
-| Assembleur | `tools/assemble_m8.py` | `05-recette.md` et `CHANGELOG.md` depuis les fichiers de domaine (intégrateur) |
+| Assembleur | `tools/assemble_m8.py` | `05-acceptance.md` et `CHANGELOG.md` depuis les fichiers de domaine (intégrateur) |
 
 ## 2. Signatures
 

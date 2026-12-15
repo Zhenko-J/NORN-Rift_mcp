@@ -1,6 +1,6 @@
 # Porte 4 — Tranches
 
-Règles communes : tests d'abord ; puis code ; puis `dotnet build addin/rift.sln -c "Release R26"`, `dotnet test addin/tests/Rift.Tests`, `uv run --directory server pytest -q`, `rift-mcp tools|schemas|permissions --write` puis `--check`, `gen_pamphlet.py`, ruff, contrôle des termes privés. Revit est fermé : chaque tranche dit ce qui reste à vérifier dans Revit (`05-recette.md`). `CHANGELOG.md` suit chaque tranche. Rien n'est poussé.
+Règles communes : tests d'abord ; puis code ; puis `dotnet build addin/rift.sln -c "Release R26"`, `dotnet test addin/tests/Rift.Tests`, `uv run --directory server pytest -q`, `rift-mcp tools|schemas|permissions --write` puis `--check`, `gen_pamphlet.py`, ruff, contrôle des termes privés. Revit est fermé : chaque tranche dit ce qui reste à vérifier dans Revit (`05-acceptance.md`). `CHANGELOG.md` suit chaque tranche. Rien n'est poussé.
 
 | # | Tranche | Ce qui devient vrai | Tests |
 |---|---|---|---|
@@ -11,4 +11,4 @@ Règles communes : tests d'abord ; puis code ; puis `dotnet build addin/rift.sln
 | 5 | **Documenter et matériaux** : vues, cartels, propriétés de vue, duplication de feuille, mise en page, jeux, configurations, noms de vues ; matériaux ; relations, audit des familles ; extensions des outils existants (`offset`, GUID, `placeholder`, `category`, formules, ids de nomenclature) | 15 outils + extensions | T5, T12 |
 | 6 | **Échanger** : `export_views`, `link_model`, `reload_link`, `unload_link` (`LinkOp`), `import_cad`, `acquire_shared_coordinates`, `list_links`, `export_elements_csv`, `export_shared_parameters`, `list_recent_documents` ; coexistence étendue aux documents et liens ; politique `OutsideUndoMembers` ; lint E015–E018, W007–W010 | 10 outils | T6, T8, T9, T13, T14, T15 |
 | 7 | **Structure et MEP** | 15 outils | T12 |
-| 8 | **Prompts et documentation** : 7 prompts, `--toolsets`, instructions MCP, README par jeu d'outils, PROTOCOL, SECURITY, first-session, CHANGELOG, pamphlet, `prototypes/model_recette.py`, selftest M7, `05-recette.md` | couverture rvt-mcp stricte (T2) ; tout est généré et vérifié | T2, T10 |
+| 8 | **Prompts et documentation** : 7 prompts, `--toolsets`, instructions MCP, README par jeu d'outils, PROTOCOL, SECURITY, first-session, CHANGELOG, pamphlet, `prototypes/model_recette.py`, selftest M7, `05-acceptance.md` | couverture rvt-mcp stricte (T2) ; tout est généré et vérifié | T2, T10 |

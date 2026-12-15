@@ -71,7 +71,7 @@ Aucune nouvelle mécanique d'exécution : comme M7, M8 passe par les chemins exi
 
 | Ajouter… | Fichiers créés |
 |---|---|
-| (a) une lecture typée | `server/src/rift_mcp/m8/<domaine>.py` (ou une entrée de plus dedans) ; `addin/src/Rift.Scripting/Tools/<nom>.py` ; `server/tests/unit/test_m8_<domaine>.py` ; `docs/plans/m8-everything/recette/<domaine>.md` ; `docs/plans/m8-everything/changelog/<domaine>.md` |
+| (a) une lecture typée | `server/src/rift_mcp/m8/<domaine>.py` (ou une entrée de plus dedans) ; `addin/src/Rift.Scripting/Tools/<nom>.py` ; `server/tests/unit/test_m8_<domaine>.py` ; `docs/plans/m8-everything/acceptance/<domaine>.md` ; `docs/plans/m8-everything/changelog/<domaine>.md` |
 | (b) une écriture typée | les mêmes ; script `# rift-tool: write` (ou `write deletes`) avec une seule transaction `with tx("<nom>")` |
 | (c) une opération C# | les fichiers serveur de (a) sans script ; `addin/src/Rift.Revit/Ops/<Nom>Op.cs` (ou `Rift.AutoCAD/Ops/`) ; ses décisions pures dans `addin/src/Rift.Scripting/<Domaine>/…` et `addin/tests/Rift.Tests/<Nom>Tests.cs` |
 | (d) un outil servi par le serveur | les fichiers serveur de (a) sans script ; code long dans `server/src/rift_mcp/m8/_<domaine>_<sujet>.py` |
@@ -87,8 +87,8 @@ Puis **régénérer** (jamais éditer à la main) : `README.md` (table), `docs/p
 | `addin/src/Rift.Scripting/Tools/_common.py` | prélude de tous les scripts | un agent n'y ajoute rien : il écrit l'aide dans son script ; une aide utile à plusieurs domaines est signalée dans `changelog/<domaine>.md` pour l'intégrateur |
 | `server.py` (`INSTRUCTIONS`, < 5 000 caractères) | un seul texte pour le client | l'intégrateur l'écrit à la fin ; un domaine propose sa phrase dans `changelog/<domaine>.md` |
 | `docs/PROTOCOL.md`, `SECURITY.md`, `agents/first-session.md` | documents uniques | idem : proposés dans le fichier du domaine, intégrés à la fin |
-| `CHANGELOG.md`, `05-recette.md`, `00-status.md` | documents uniques | assemblés par l'intégrateur (`tools/assemble_m8.py --changelog`) |
-| Code de cœur (`client.py`, transport, `RequestRouter`, `Directory.Build.props`, `.csproj`, `rift.sln`) | `reliability` et `years` sont du code partagé par nature | ces deux domaines sont fusionnés **en premier** ; `know` (jeux d'outils activés en session) peut toucher `server.py` et passe ensuite ; une image se rend déjà par `Served(content=True)` (`04-tranches.md`) |
+| `CHANGELOG.md`, `05-acceptance.md`, `00-status.md` | documents uniques | assemblés par l'intégrateur (`tools/assemble_m8.py --changelog`) |
+| Code de cœur (`client.py`, transport, `RequestRouter`, `Directory.Build.props`, `.csproj`, `rift.sln`) | `reliability` et `years` sont du code partagé par nature | ces deux domaines sont fusionnés **en premier** ; `know` (jeux d'outils activés en session) peut toucher `server.py` et passe ensuite ; une image se rend déjà par `Served(content=True)` (`04-slices.md`) |
 
 ## Flux de bout en bout (exemple : `list_scope_boxes`)
 

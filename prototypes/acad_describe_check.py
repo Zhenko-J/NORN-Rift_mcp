@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M6 tranche 3 acceptance (check A7 of docs/plans/m6-autocad/03-conception.md).
+"""M6 tranche 3 acceptance (check A7 of docs/plans/m6-autocad/03-design.md).
 
 Run with AutoCAD open on a SANDBOX copy of a drawing received from outside, active:
 

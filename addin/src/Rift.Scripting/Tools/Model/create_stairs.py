@@ -4,7 +4,7 @@
 # railings with them on request. inputs: kind, base_level, top_level, type, start_mm, direction_deg, width_mm,
 # riser_count, riser_height_mm, tread_depth_mm, first_run_risers, turn, landing_depth_mm, gap_mm, runs, landings,
 # railings, railing_type, railing_position
-# How it nests (to check in Revit, recette/modelling.md): StairsEditScope is an edit scope, started while no transaction
+# How it nests (to check in Revit, acceptance/modelling.md): StairsEditScope is an edit scope, started while no transaction
 # is open, inside the run's transaction group; the tool's single transaction runs inside the scope, then the scope is
 # committed. A dry run rolls back the run's group, scope included. On any error the scope is cancelled (finally).
 from Autodesk.Revit.DB.Architecture import Stairs, StairsType, StairsRun, StairsLanding, StairsRunJustification

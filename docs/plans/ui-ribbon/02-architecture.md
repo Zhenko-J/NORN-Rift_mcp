@@ -1,6 +1,6 @@
 # Architecture : chantier UI — bandeau, fenêtres et carte d'activité (M5)
 
-Porte 2, rédigée le 2026-10-13 après l'approbation de la porte 1 (`01-produit.md`) et la lecture du code de M1 tranche 3 renommé RIFT (`672f181`). Conception seulement : rien de ce document n'entre dans le code avant la livraison de M2, sauf les éléments « tôt » (§ Calendrier) qui passent en M1 tranche 6.
+Porte 2, rédigée le 2026-10-13 après l'approbation de la porte 1 (`01-product.md`) et la lecture du code de M1 tranche 3 renommé RIFT (`672f181`). Conception seulement : rien de ce document n'entre dans le code avant la livraison de M2, sauf les éléments « tôt » (§ Calendrier) qui passent en M1 tranche 6.
 
 ## Code existant lu
 
@@ -22,7 +22,7 @@ Porte 2, rédigée le 2026-10-13 après l'approbation de la porte 1 (`01-produit
 | `docs/pamphlet/tools.json` | catalogue généré par `catalog.py` (ADR-027) : nom, vague, risque, statut, annotations, origine, description | embarqué tel quel dans `Rift.Revit` pour la fenêtre catalogue |
 | `server/src/rift_mcp/` (client, outils) | traduit les codes add-in en erreurs MCP | ajoute le message de `PAUSED` (« paused by the user in Revit ») sans nouvel essai automatique |
 | `addin/tests/Rift.Tests/ArchitectureTests.cs` | règles d'architecture (dépendances, pas de XAML…) | étendu par les règles du chantier (couleurs, nom, focus) |
-| Z_D01 `design.md` (dépôt de design du mainteneur, hors dépôt RIFT) | valeurs reprises dans `01-produit.md` § Langage visuel | référence ; seules les valeurs de la porte 1 entrent dans `Theme.cs` |
+| Z_D01 `design.md` (dépôt de design du mainteneur, hors dépôt RIFT) | valeurs reprises dans `01-product.md` § Langage visuel | référence ; seules les valeurs de la porte 1 entrent dans `Theme.cs` |
 
 Constats qui orientent l'architecture :
 
