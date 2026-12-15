@@ -19,28 +19,7 @@ namespace Rift.Tests;
 /// <summary>UI work stream, tranche 1 (plan tests 10, 15 in part, 20 in part): theme values, the activity card, the boundaries of Rift.Ui.</summary>
 public sealed class UiTests
 {
-    private static void OnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null)
-        {
-            throw new Xunit.Sdk.XunitException("on STA: " + failure);
-        }
-    }
+    private static void OnSta(Action action) => Sta.Run(action);
 
     // ── 10 ─────────────────────────────────────────────────────────────────────────────────
 

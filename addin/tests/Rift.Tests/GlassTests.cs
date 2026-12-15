@@ -160,28 +160,7 @@ public sealed class GlassTests
         });
     }
 
-    private static void OnSta(Action body)
-    {
-        Exception? error = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                body();
-            }
-            catch (Exception ex)
-            {
-                error = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (error is not null)
-        {
-            throw new Xunit.Sdk.XunitException(error.ToString());
-        }
-    }
+    private static void OnSta(Action body) => Sta.Run(body);
 
     private sealed class PanelHost : IUiHost
     {
