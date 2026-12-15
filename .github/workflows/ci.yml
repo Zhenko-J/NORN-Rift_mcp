@@ -80,7 +80,15 @@ jobs:
       - name: build (no Revit installed — reference packages only)
         run: dotnet build addin/rift.sln -c "Release R${{ matrix.revit }}" --no-restore
       - name: test
-        run: dotnet test addin/tests/Rift.Tests -c "Release R${{ matrix.revit }}" --no-build --logger trx
+        run: dotnet test addin/tests/Rift.Tests -c "Release R${{ matrix.revit }}" --no-build --logger trx --blame-crash
+      - name: test results and crash dump
+        # --blame-crash writes the sequence file and a dump under TestResults when the test host crashes.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rift-test-results-20${{ matrix.revit }}
+          path: addin/tests/Rift.Tests/TestResults
+          retention-days: 7
       - name: Revit API names of the embedded scripts are checked against up-to-date data (tools/revit_api_years)
         if: matrix.revit == '26'
         run: dotnet run --project tools/revit_api_years -- --check
