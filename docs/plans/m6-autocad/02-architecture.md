@@ -1,125 +1,125 @@
-# Architecture : M6 — RIFT dans AutoCAD
+# Architecture: M6 — RIFT in AutoCAD
 
-Rédigée le 2026-10-29 après lecture du code au commit `34a6960`. Porte 1 approuvée : une seule installation, deux logiciels.
+Written on 2026-10-29 after reading the code at commit `34a6960`. Gate 1 approved: one installation, two applications.
 
-## Code existant lu
+## Existing code read
 
-| Fichier | Ce qu'il fait aujourd'hui | Ce que M6 en fait |
+| File | What it does today | What M6 does with it |
 |---|---|---|
-| `addin/src/Rift.Core/**` (transport, sécurité, bail, tâches, journal, routeur, découverte, politique) | cœur sans référence à Revit, testé hors Revit | **réutilisé tel quel** par le côté AutoCAD ; quelques noms à rendre neutres (voir « Ce qui est propre à Revit dans le cœur ») |
-| `Rift.Core/Protocol/RequestRouter.cs` | décode, authentifie, mène le bail, met la tâche en file sur le fil API via `IJobRunner`, renvoie `REVIT_BUSY` si la tâche ne démarre pas | réutilisé ; le code d'occupation devient un paramètre de l'hôte (`REVIT_BUSY` reste pour Revit) |
-| `Rift.Core/Discovery/DiscoveryFile.cs`, `InstanceInfo.cs` | `instances\revit-<pid>.json` + `.key`, champ `revit_version` | préfixe paramétré (`acad-<pid>`) et champs additifs `host`, `host_version` |
-| `Rift.Scripting/Runs/IRunHost.cs` | contrat d'hôte d'un script : cible, variables ajoutées, convertisseur, garde de lecture, garde d'écriture (une entrée d'annulation), dialogue | **le point d'entrée d'AutoCAD** : un `AcadRunHost` l'implémente comme `RevitRunHost` |
-| `Rift.Scripting/Runs/RunQueryOp.cs` (747 l.) | tout le chemin d'un `run` : politique, compilation, garde, délai, reçu, essai à blanc, journal, Heimdall/Loki | réutilisé sans fourche ; les rares phrases « Revit » deviennent le nom de l'hôte |
-| `Rift.Scripting/Python/*` (moteur IronPython 3.4, garde d'import, politique) | moteur générique ; `ImportGuard` n'autorise que les racines `System` et `Autodesk` | réutilisé ; la racine `Autodesk` couvre déjà `Autodesk.AutoCAD.*` |
-| `Rift.Scripting/ScriptPolicy.cs`, `Runs/BlockedCalls.cs` | noms refusés : membres différés + **événements Revit** ; appels bloqués repérés par une expression sur `Autodesk.Revit.DB.Document.(Save|Close|…)` | extraits dans un **profil d'hôte** ; le profil Revit reprend les valeurs actuelles à l'identique, le profil AutoCAD a les siennes |
-| `Rift.Scripting/CSharp/CSharpEngine.cs`, `CSharpPolicy.cs`, `CheckpointRewriter.cs` | Roslyn ; `CSharpHostShape.Revit(...)` fixe les `using`, les paramètres `doc, uidoc, uiapp, app` et les espaces de noms permis ; les types de transaction Revit sont repérés pour les points de contrôle | `CSharpHostShape` existe déjà comme abstraction : ajout de `CSharpHostShape.AutoCad(...)` ; espaces de noms et types de transaction passent dans le profil d'hôte |
-| `Rift.Scripting/Tools/TypedToolCatalog.cs` + `Tools/*.py` (66 scripts) | outils typés = scripts Python embarqués sur l'API Revit | catalogue paramétré par hôte ; nouveaux scripts AutoCAD dans un dossier à part |
-| `Rift.Scripting/Presets/*` | audits p1-p6 de gabarit Revit | non concernés (rien pour AutoCAD) |
-| `Rift.Revit/Host.cs` (559 l.) | assemble config, secret, découverte, répartiteur, moteur, journal, routeur, écouteur, ruban, carte | **modèle** de `Rift.AutoCAD/AcadHost.cs` ; rien n'y change |
-| `Rift.Revit/Dispatch/RevitDispatcher.cs`, `BusyProbe.cs` | un seul `ExternalEvent` qui exécute les tâches sur le fil API ; sonde « fenêtre modale » | équivalent AutoCAD à écrire (`AcadDispatcher`) |
-| `Rift.Revit/Guard/ReadGuard.cs`, `WriteGuard.cs` | groupes de transactions annulés ou assimilés, événements de document, reçu | équivalents AutoCAD à écrire sur les transactions de la base de dessin |
-| `Rift.Addin/App.cs`, `RiftLoadContext.cs` | amorce Revit : contexte de chargement isolé `rift`, charge `Rift.Revit` par réflexion | même schéma pour une amorce AutoCAD ; `RiftLoadContext` est copié à l'identique (code d'amorce, sans dépendance) |
-| `Rift.Ui/*` | fenêtres WPF Revit (état, carte d'activité) | non utilisé dans AutoCAD (porte 1 : pas d'interface) |
-| `server/src/rift_mcp/discovery.py` | lit `revit-*.json`, vérifie le pid, `choose_target` → `AMBIGUOUS_TARGET` dès deux instances | lit aussi `acad-*.json` ; `Instance.host` ; choix de cible par hôte |
-| `server/src/rift_mcp/registry.py` (`ToolSpec`) | 1 138 lignes : chaque outil avec vague, jeu, risque, op distante | champ `hosts` ajouté ; outils AutoCAD déclarés à part |
-| `server/src/rift_mcp/server.py`, `client.py`, `mode.py` | expose les outils, tient le bail, Heimdall/Loki, confirmation dans le chat | réutilisés ; aiguillage par hôte et refus `WRONG_HOST` |
-| `setup.ps1`, `install.ps1` | dépose l'add-in dans `%APPDATA%\Autodesk\Revit\Addins\<année>\` | étape AutoCAD ajoutée, ignorée si AutoCAD 2026 est absent |
-| `addin/Directory.Build.props` | configurations `Release R26` → `net8.0-windows`, `RevitVersion` | configuration AutoCAD ajoutée (`Release A26`) |
+| `addin/src/Rift.Core/**` (transport, security, lease, jobs, log, router, discovery, policy) | core with no reference to Revit, tested outside Revit | **reused as is** by the AutoCAD side; a few names to make neutral (see "What is Revit-specific in the core") |
+| `Rift.Core/Protocol/RequestRouter.cs` | decodes, authenticates, handles the lease, queues the job on the API thread through `IJobRunner`, returns `REVIT_BUSY` if the job does not start | reused; the busy code becomes a host parameter (`REVIT_BUSY` stays for Revit) |
+| `Rift.Core/Discovery/DiscoveryFile.cs`, `InstanceInfo.cs` | `instances\revit-<pid>.json` + `.key`, field `revit_version` | parameterised prefix (`acad-<pid>`) and additive fields `host`, `host_version` |
+| `Rift.Scripting/Runs/IRunHost.cs` | host contract of a script: target, added variables, converter, read guard, write guard (one undo entry), dialog | **the AutoCAD entry point**: an `AcadRunHost` implements it like `RevitRunHost` |
+| `Rift.Scripting/Runs/RunQueryOp.cs` (747 lines) | the whole path of a `run`: policy, compilation, guard, timeout, receipt, dry run, log, Heimdall/Loki | reused without a fork; the few "Revit" phrases become the host's name |
+| `Rift.Scripting/Python/*` (IronPython 3.4 engine, import guard, policy) | generic engine; `ImportGuard` only allows the `System` and `Autodesk` roots | reused; the `Autodesk` root already covers `Autodesk.AutoCAD.*` |
+| `Rift.Scripting/ScriptPolicy.cs`, `Runs/BlockedCalls.cs` | refused names: deferred members + **Revit events**; blocked calls detected by an expression on `Autodesk.Revit.DB.Document.(Save|Close|…)` | extracted into a **host profile**; the Revit profile takes the current values unchanged, the AutoCAD profile has its own |
+| `Rift.Scripting/CSharp/CSharpEngine.cs`, `CSharpPolicy.cs`, `CheckpointRewriter.cs` | Roslyn; `CSharpHostShape.Revit(...)` sets the `using`s, the parameters `doc, uidoc, uiapp, app` and the allowed namespaces; Revit transaction types are detected for checkpoints | `CSharpHostShape` already exists as an abstraction: add `CSharpHostShape.AutoCad(...)`; namespaces and transaction types move into the host profile |
+| `Rift.Scripting/Tools/TypedToolCatalog.cs` + `Tools/*.py` (66 scripts) | typed tools = embedded Python scripts on the Revit API | catalogue parameterised by host; new AutoCAD scripts in a separate folder |
+| `Rift.Scripting/Presets/*` | Revit template audits p1-p6 | not concerned (nothing for AutoCAD) |
+| `Rift.Revit/Host.cs` (559 lines) | assembles config, secret, discovery, dispatcher, engine, log, router, listener, ribbon, card | **model** for `Rift.AutoCAD/AcadHost.cs`; nothing changes in it |
+| `Rift.Revit/Dispatch/RevitDispatcher.cs`, `BusyProbe.cs` | a single `ExternalEvent` that runs jobs on the API thread; "modal window" probe | AutoCAD equivalent to write (`AcadDispatcher`) |
+| `Rift.Revit/Guard/ReadGuard.cs`, `WriteGuard.cs` | transaction groups rolled back or assimilated, document events, receipt | AutoCAD equivalents to write on the drawing database's transactions |
+| `Rift.Addin/App.cs`, `RiftLoadContext.cs` | Revit loader: isolated load context `rift`, loads `Rift.Revit` by reflection | same pattern for an AutoCAD loader; `RiftLoadContext` is copied unchanged (loader code, no dependency) |
+| `Rift.Ui/*` | Revit WPF windows (status, activity card) | not used in AutoCAD (gate 1: no interface) |
+| `server/src/rift_mcp/discovery.py` | reads `revit-*.json`, checks the pid, `choose_target` → `AMBIGUOUS_TARGET` as soon as there are two instances | also reads `acad-*.json`; `Instance.host`; target choice by host |
+| `server/src/rift_mcp/registry.py` (`ToolSpec`) | 1,138 lines: each tool with wave, set, risk, remote op | `hosts` field added; AutoCAD tools declared separately |
+| `server/src/rift_mcp/server.py`, `client.py`, `mode.py` | exposes the tools, holds the lease, Heimdall/Loki, confirmation in the chat | reused; routing by host and `WRONG_HOST` refusal |
+| `setup.ps1`, `install.ps1` | drops the add-in into `%APPDATA%\Autodesk\Revit\Addins\<year>\` | AutoCAD step added, skipped if AutoCAD 2026 is absent |
+| `addin/Directory.Build.props` | configurations `Release R26` → `net8.0-windows`, `RevitVersion` | AutoCAD configuration added (`Release A26`) |
 
-**Constats qui fondent la faisabilité.**
-- AutoCAD 2026 (R25.1) tourne sur **.NET 8**, comme Revit 2026 (`acdbmgd.runtimeconfig.json` : `net8.0`, `Microsoft.WindowsDesktop.App 8.0`). Même cible de compilation, même moteur IronPython, même Roslyn.
-- `Rift.Core` ne référence pas Revit. Dans `Rift.Scripting`, l'adhérence à Revit se limite à `ScriptPolicy.RevitEvents`, à l'expression de `BlockedCalls`, à `CSharpPolicy` (espaces de noms), à `CSharpHostShape.Revit` et aux types de transaction de `CheckpointRewriter`. Tout le reste passe déjà par `IRunHost`.
+**Findings the feasibility rests on.**
+- AutoCAD 2026 (R25.1) runs on **.NET 8**, like Revit 2026 (`acdbmgd.runtimeconfig.json`: `net8.0`, `Microsoft.WindowsDesktop.App 8.0`). Same compilation target, same IronPython engine, same Roslyn.
+- `Rift.Core` does not reference Revit. In `Rift.Scripting`, the coupling to Revit is limited to `ScriptPolicy.RevitEvents`, the `BlockedCalls` expression, `CSharpPolicy` (namespaces), `CSharpHostShape.Revit` and the transaction types of `CheckpointRewriter`. Everything else already goes through `IRunHost`.
 
-### Ce qui est propre à Revit dans le cœur
+### What is Revit-specific in the core
 
-À rendre neutre **sans rien changer pour Revit** (critère 6) :
+To make neutral **without changing anything for Revit** (criterion 6):
 
-| Élément | Aujourd'hui | M6 |
+| Element | Today | M6 |
 |---|---|---|
-| `ErrorCodes.RevitBusy` | seul code d'occupation | inchangé pour Revit ; AutoCAD renvoie `ACAD_BUSY` (ajout mineur du protocole) |
-| `DiscoveryFile` | préfixe `revit-` en dur | préfixe passé au constructeur ; Revit garde `revit-` |
-| `InstanceInfo.revit_version` | seul champ de version | gardé ; ajout de `host` (`revit` ou `autocad`) et `host_version` ; absent = `revit` |
-| `PauseGate.Message`, phrases de `BakedStore`, `RunQueryOp` | « in Revit » | « in <hôte> » ; texte Revit identique |
-| `Coexistence` | motifs d'add-ins MCP pour Revit, pyRevit | motifs par hôte ; liste AutoCAD vide au départ, complétée par `config.json` |
+| `ErrorCodes.RevitBusy` | only busy code | unchanged for Revit; AutoCAD returns `ACAD_BUSY` (minor protocol addition) |
+| `DiscoveryFile` | hard-coded `revit-` prefix | prefix passed to the constructor; Revit keeps `revit-` |
+| `InstanceInfo.revit_version` | only version field | kept; `host` (`revit` or `autocad`) and `host_version` added; absent = `revit` |
+| `PauseGate.Message`, phrases of `BakedStore`, `RunQueryOp` | "in Revit" | "in <host>"; Revit text identical |
+| `Coexistence` | patterns of MCP add-ins for Revit, pyRevit | patterns per host; AutoCAD list empty at first, completed by `config.json` |
 
-## Ce que ça touche
+## What it touches
 
 **Add-in (`addin/`)**
 
-- **`Rift.Scripting`** : un `HostProfile` (noms refusés, appels bloqués, espaces de noms C#, types de transaction, nom affiché) remplace les constantes Revit ; `HostProfile.Revit` reprend leurs valeurs exactes. `CSharpHostShape.AutoCad`. `TypedToolCatalog` filtré par hôte. Nouveaux scripts `Tools/AutoCad/*.py`.
-- **`Rift.AutoCAD`** (nouveau, références AutoCAD seulement) :
-  - `AcadHost` : même assemblage que `Rift.Revit/Host.cs`, sans ruban ni carte ; commande `RIFTSTATUS` (texte en ligne de commande).
-  - `AcadDispatcher` (`IJobRunner`) : file de tâches exécutée en **contexte de commande** (`DocumentCollection.ExecuteInCommandContextAsync`), pour qu'une modification gardée soit une commande, donc une entrée d'annulation ; sonde d'occupation (commande en cours, boîte modale).
-  - `AcadRunHost` (`IRunHost`) : cible = document actif (chemin, titre, classe SANDBOX/référence par `DocumentClassifier`), variables ajoutées `DbS` (`DatabaseServices`), `Geo` (`Geometry`), `Acad` (`ApplicationServices`), `System`, `h` (handle → `ObjectId`), convertisseur `AcadJson`.
-  - `AcadReadGuard` (`IRunGuard`) : transaction de haut niveau **toujours annulée** sur chaque base ouverte, écoute de `ObjectAppended / ObjectModified / ObjectErased` pour détecter une écriture, sauvegarde, fermeture, traçage et commandes interdits repérés et annulés.
-  - `AcadWriteGuard` (`IWriteGuard`) : transaction de haut niveau nommée dans la commande RIFT ; reçu par calque et par classe d'objet ; validée (gardée) ou annulée (essai à blanc, refus, échec).
-  - `AcadJson` : `ObjectId` → handle, `Point3d` → `[x, y, z]`, `Extents3d`, couleurs, unités.
-- **`Rift.AutoCAD.Bootstrap`** (nouveau, l'amorce chargée par AutoCAD) : `IExtensionApplication` qui crée le contexte isolé et charge `Rift.AutoCAD` par réflexion, comme `Rift.Addin`.
-- **Paquet AutoCAD** : `RIFT.bundle\PackageContents.xml` (chargement au démarrage, `SeriesMin="R25.1" SeriesMax="R25.1"`, plateforme `AutoCAD*` complète — LT n'a pas de .NET et ne le chargera pas).
-- **`Rift.Tests`** : profils d'hôte (le profil Revit rend exactement les anciennes listes), découverte multi-hôte, catalogue filtré ; **`Rift.PipeHost`** gagne un faux hôte AutoCAD pour le test de bout en bout du serveur en CI.
+- **`Rift.Scripting`**: a `HostProfile` (refused names, blocked calls, C# namespaces, transaction types, display name) replaces the Revit constants; `HostProfile.Revit` takes their exact values. `CSharpHostShape.AutoCad`. `TypedToolCatalog` filtered by host. New scripts `Tools/AutoCad/*.py`.
+- **`Rift.AutoCAD`** (new, AutoCAD references only):
+  - `AcadHost`: same assembly as `Rift.Revit/Host.cs`, without ribbon or card; `RIFTSTATUS` command (text on the command line).
+  - `AcadDispatcher` (`IJobRunner`): job queue run in **command context** (`DocumentCollection.ExecuteInCommandContextAsync`), so that a kept change is a command, hence one undo entry; busy probe (command in progress, modal box).
+  - `AcadRunHost` (`IRunHost`): target = active document (path, title, SANDBOX/reference class via `DocumentClassifier`), added variables `DbS` (`DatabaseServices`), `Geo` (`Geometry`), `Acad` (`ApplicationServices`), `System`, `h` (handle → `ObjectId`), converter `AcadJson`.
+  - `AcadReadGuard` (`IRunGuard`): top-level transaction **always rolled back** on each open database, listening to `ObjectAppended / ObjectModified / ObjectErased` to detect a write; forbidden saving, closing, plotting and commands detected and cancelled.
+  - `AcadWriteGuard` (`IWriteGuard`): top-level transaction named within the RIFT command; receipt by layer and by object class; committed (kept) or rolled back (dry run, refusal, failure).
+  - `AcadJson`: `ObjectId` → handle, `Point3d` → `[x, y, z]`, `Extents3d`, colours, units.
+- **`Rift.AutoCAD.Bootstrap`** (new, the loader loaded by AutoCAD): `IExtensionApplication` that creates the isolated context and loads `Rift.AutoCAD` by reflection, like `Rift.Addin`.
+- **AutoCAD bundle**: `RIFT.bundle\PackageContents.xml` (load at startup, `SeriesMin="R25.1" SeriesMax="R25.1"`, full `AutoCAD*` platform — LT has no .NET and will not load it).
+- **`Rift.Tests`**: host profiles (the Revit profile returns exactly the old lists), multi-host discovery, filtered catalogue; **`Rift.PipeHost`** gains a fake AutoCAD host for the server's end-to-end test in CI.
 
-**Serveur (`server/`)**
+**Server (`server/`)**
 
-- `discovery.py` : lit `revit-*.json` et `acad-*.json` ; `Instance.host`.
-- `registry.py` : `ToolSpec.hosts` (défaut `("revit",)`, donc rien ne bouge pour Revit) ; outils AutoCAD préfixés **`acad_`** (`acad_describe_drawing`, `acad_list_layers`, `acad_map_layers`, `acad_set_block_attributes`, `acad_export_pdf`, `acad_purge`, …) — un nom ne peut pas désigner deux logiciels.
-- Choix de la cible : un outil `acad_*` va au seul AutoCAD ouvert, un outil Revit au seul Revit ; les outils communs (`get_context`, `run_query`, `run_modify`, `list_targets`, `switch_target`, `choose_mode`, `confirm_change`, `record_change`, tâches) vont à la cible épinglée, ou refusent `AMBIGUOUS_TARGET` s'il y en a plusieurs. Un outil envoyé au mauvais logiciel est refusé (`WRONG_HOST`) avant tout envoi.
-- `mode.py` : Heimdall/Loki inchangés, valables pour les deux logiciels (un mode par session d'assistant).
-- Règles de permission et table des outils générées (`rift-mcp tools --check`) étendues aux outils `acad_*`.
+- `discovery.py`: reads `revit-*.json` and `acad-*.json`; `Instance.host`.
+- `registry.py`: `ToolSpec.hosts` (default `("revit",)`, so nothing moves for Revit); AutoCAD tools prefixed **`acad_`** (`acad_describe_drawing`, `acad_list_layers`, `acad_map_layers`, `acad_set_block_attributes`, `acad_export_pdf`, `acad_purge`, …) — a name cannot designate two applications.
+- Target choice: an `acad_*` tool goes to the only open AutoCAD, a Revit tool to the only Revit; the common tools (`get_context`, `run_query`, `run_modify`, `list_targets`, `switch_target`, `choose_mode`, `confirm_change`, `record_change`, jobs) go to the pinned target, or refuse `AMBIGUOUS_TARGET` if there are several. A tool sent to the wrong application is refused (`WRONG_HOST`) before anything is sent.
+- `mode.py`: Heimdall/Loki unchanged, valid for both applications (one mode per assistant session).
+- Permission rules and the generated tool table (`rift-mcp tools --check`) extended to the `acad_*` tools.
 
-**Installation** : `setup.ps1` détecte AutoCAD 2026 (registre `HKLM\SOFTWARE\Autodesk\AutoCAD\R25.1`) et dépose le paquet dans `%APPDATA%\Autodesk\ApplicationPlugins\RIFT.bundle\` ; AutoCAD doit être fermé, comme Revit. `rift-mcp doctor` signale chaque logiciel séparément.
+**Installation**: `setup.ps1` detects AutoCAD 2026 (registry `HKLM\SOFTWARE\Autodesk\AutoCAD\R25.1`) and drops the bundle into `%APPDATA%\Autodesk\ApplicationPlugins\RIFT.bundle\`; AutoCAD must be closed, like Revit. `rift-mcp doctor` reports each application separately.
 
-**Hors code** : `docs/DECISIONS.md` (ADR-038 multi-logiciel et profil d'hôte, ADR-039 garde et annulation dans AutoCAD), `docs/PROTOCOL.md` 2.1 (`host`, `host_version`, `ACAD_BUSY`, `WRONG_HOST` — tous additifs), README (feuille de route, table des outils générée), `agents/first-session.md` et `agents/install.md`, CHANGELOG.
+**Outside code**: `docs/DECISIONS.md` (ADR-038 multi-application and host profile, ADR-039 guard and undo in AutoCAD), `docs/PROTOCOL.md` 2.1 (`host`, `host_version`, `ACAD_BUSY`, `WRONG_HOST` — all additive), README (roadmap, generated tool table), `agents/first-session.md` and `agents/install.md`, CHANGELOG.
 
-## Flux de bout en bout
+## End-to-end flow
 
-1. **Installation.** `pwsh -File setup.ps1` (Revit et AutoCAD fermés) dépose l'add-in Revit et, si AutoCAD 2026 est présent, le paquet AutoCAD. Le serveur est inchangé côté assistant.
-2. **Démarrage d'AutoCAD.** AutoCAD lit `PackageContents.xml`, charge l'amorce ; `Initialize` crée le contexte isolé et appelle `AcadHost.Start` : config, moteur IronPython et auto-test de trace, secret, `instances\acad-<pid>.json` + `.key` (`host: "autocad"`), répartiteur, écouteur sur `\\.\pipe\rift-acad-<pid>`. Revit, s'il tourne, a son propre tube et son propre secret : les deux sont indépendants.
-3. **Premier contact.** Le serveur lit toutes les instances, vérifie pid et date de création, envoie `health` puis `lease` au logiciel visé. `list_targets` montre par exemple `revit 2026 · pid 1234 · Projet.rvt` et `autocad 2026 · pid 5678 · Relevé.dwg`.
-4. **Lecture (`acad_describe_drawing`, `run_query`).** `op: tool` ou `op: run mode: query` → tâche en file → exécution en contexte de commande sur le fil d'AutoCAD → `AcadReadGuard` ouvre une transaction sur chaque dessin ouvert et écoute les changements → script → **annulation inconditionnelle** → réponse signée avec `target.document` (chemin du DWG). Une écriture tentée est annulée et rendue `WRITE_IN_QUERY`, comme dans Revit.
-5. **Modification en Heimdall (`acad_map_layers`).** Le serveur exige `expected_document` ; l'add-in compare au document actif (sinon refus `DOCUMENT_CHANGED`). Essai à blanc : `AcadWriteGuard` fait le travail dans la transaction, construit le reçu (objets ajoutés, modifiés, supprimés par calque et par classe), **annule**. L'assistant lit le reçu, rappelle avec `dry_run: false` : même travail, transaction **validée** dans la commande RIFT → une entrée « RIFT: <titre> » dans la pile d'annulation d'AutoCAD.
-6. **Suppression, purge, fermeture en Heimdall.** Le serveur renvoie `CONFIRM_IN_CHAT` ; l'assistant demande dans le chat ; `confirm_change` avec le jeton seulement sur un oui. Rien n'est demandé dans AutoCAD (ADR-037).
-7. **Export PDF (`acad_export_pdf`).** Hors transaction de garde (le traçage ne modifie pas le dessin) : moteur de traçage d'AutoCAD, un PDF par présentation, dossier choisi par l'utilisateur, chemins vérifiés par `ExportPaths` comme pour Revit.
-8. **Occupation.** Si une commande est en cours ou une boîte modale ouverte, la tâche ne démarre pas : après le délai, `ACAD_BUSY` avec la raison (nom de la commande en cours). L'assistant ne force rien.
-9. **Arrêt.** `Terminate` : fermeture de l'écouteur, suppression de `acad-<pid>.json` et `.key`.
+1. **Installation.** `pwsh -File setup.ps1` (Revit and AutoCAD closed) drops the Revit add-in and, if AutoCAD 2026 is present, the AutoCAD bundle. The server is unchanged on the assistant side.
+2. **AutoCAD startup.** AutoCAD reads `PackageContents.xml`, loads the loader; `Initialize` creates the isolated context and calls `AcadHost.Start`: config, IronPython engine and trace self-test, secret, `instances\acad-<pid>.json` + `.key` (`host: "autocad"`), dispatcher, listener on `\\.\pipe\rift-acad-<pid>`. Revit, if running, has its own pipe and its own secret: the two are independent.
+3. **First contact.** The server reads all instances, checks pid and creation date, sends `health` then `lease` to the targeted application. `list_targets` shows for example `revit 2026 · pid 1234 · Project.rvt` and `autocad 2026 · pid 5678 · Survey.dwg`.
+4. **Read (`acad_describe_drawing`, `run_query`).** `op: tool` or `op: run mode: query` → job queued → run in command context on AutoCAD's thread → `AcadReadGuard` opens a transaction on each open drawing and listens for changes → script → **unconditional rollback** → signed answer with `target.document` (path of the DWG). An attempted write is rolled back and returned as `WRITE_IN_QUERY`, as in Revit.
+5. **Change in Heimdall (`acad_map_layers`).** The server requires `expected_document`; the add-in compares it with the active document (otherwise `DOCUMENT_CHANGED` refusal). Dry run: `AcadWriteGuard` does the work in the transaction, builds the receipt (objects added, modified, deleted by layer and by class), **rolls back**. The assistant reads the receipt, calls again with `dry_run: false`: same work, transaction **committed** within the RIFT command → one "RIFT: <title>" entry in AutoCAD's undo stack.
+6. **Deletion, purge, closing in Heimdall.** The server returns `CONFIRM_IN_CHAT`; the assistant asks in the chat; `confirm_change` with the token only on a yes. Nothing is asked in AutoCAD (ADR-037).
+7. **PDF export (`acad_export_pdf`).** Outside the guard transaction (plotting does not modify the drawing): AutoCAD's plot engine, one PDF per layout, folder chosen by the user, paths checked by `ExportPaths` as for Revit.
+8. **Busy.** If a command is in progress or a modal box is open, the job does not start: after the timeout, `ACAD_BUSY` with the reason (name of the command in progress). The assistant forces nothing.
+9. **Shutdown.** `Terminate`: listener closed, `acad-<pid>.json` and `.key` deleted.
 
-**Fils** : *tube* (écoute, signature, attente de la tâche), *principal d'AutoCAD* (scripts, gardes, traçage), *serveur CPython* (inchangé). Une requête en vol par logiciel ; une tâche à la fois par logiciel.
+**Threads**: *pipe* (listening, signature, waiting for the job), *AutoCAD main* (scripts, guards, plotting), *CPython server* (unchanged). One request in flight per application; one job at a time per application.
 
-## Données lues et écrites
+## Data read and written
 
-**Lues dans le dessin** : table des calques (nom, état, couleur, type de ligne, épaisseur, gelé/verrouillé), table des blocs (définitions, attributs, références dynamiques), références externes (`XrefGraph` : chemin, état chargé/non trouvé, imbrication), présentations (`Layout`, cartouche = référence de bloc à attributs), objets de l'espace objet et des espaces papier (classe, calque, handle, emprise), unités (`INSUNITS`, `MEASUREMENT`), styles de texte et de cote, types de ligne. Le comptage d'objets par calque compte l'espace objet et les espaces papier, **pas** le contenu des définitions de blocs (convention à confirmer contre AutoCAD au critère 1).
+**Read in the drawing**: layer table (name, state, colour, linetype, lineweight, frozen/locked), block table (definitions, attributes, dynamic references), external references (`XrefGraph`: path, loaded/not found state, nesting), layouts (`Layout`, title block = block reference with attributes), objects of model space and paper spaces (class, layer, handle, extents), units (`INSUNITS`, `MEASUREMENT`), text and dimension styles, linetypes. The object count per layer counts model space and paper spaces, **not** the contents of block definitions (convention to confirm against AutoCAD in criterion 1).
 
-**Écrites dans le dessin** (Heimdall : essai à blanc d'abord) : renommage et fusion de calques selon une table fournie, propriétés de calque, déplacement d'objets d'un calque à un autre, valeurs d'attributs de blocs, création de textes, lignes et insertions de blocs simples, purge (toujours confirmée dans le chat), effacement d'objets (toujours confirmé).
+**Written in the drawing** (Heimdall: dry run first): renaming and merging of layers according to a supplied table, layer properties, moving objects from one layer to another, block attribute values, creation of texts, lines and simple block insertions, purge (always confirmed in the chat), erasing objects (always confirmed).
 
-**Écrites hors du dessin** (sous `%LOCALAPPDATA%\rift\`) : `instances\acad-<pid>.json` et `.key`, `logs\addin-acad-<pid>.log`, `runs\<utc>-<run_id>\` (journal expurgé, même format que Revit). PDF uniquement dans le dossier donné à `acad_export_pdf`.
+**Written outside the drawing** (under `%LOCALAPPDATA%\rift\`): `instances\acad-<pid>.json` and `.key`, `logs\addin-acad-<pid>.log`, `runs\<utc>-<run_id>\` (redacted log, same format as Revit). PDFs only in the folder given to `acad_export_pdf`.
 
-**Rien dans Revit, rien dans Notion, aucun gabarit, aucun fichier de paramètres partagés.**
+**Nothing in Revit, nothing in Notion, no template, no shared parameter file.**
 
-## Dépendances et runtime
+## Dependencies and runtime
 
-| Composant | Version | Remarque |
+| Component | Version | Note |
 |---|---|---|
-| AutoCAD | 2026 (R25.1), .NET 8 | seule version visée ; AutoCAD LT exclu (pas d'API .NET) ; les variantes verticales chargent le paquet et ne voient que les objets AutoCAD |
-| API AutoCAD | paquet NuGet officiel `AutoCAD.NET` 25.1.x, référence seule (`acdbmgd`, `acmgd`, `accoremgd`), `Private=false` | jamais copiée dans le dépôt ni dans la livraison |
-| .NET SDK | 8.0.400 (`global.json`), C# 12 | inchangé ; `BannedApiAnalyzers` s'applique à `Rift.AutoCAD` |
-| IronPython | 3.4.2 | inchangé ; options de trace obligatoires (ADR-016) ; auto-test de trace refait au démarrage d'AutoCAD |
-| Roslyn | version actuelle de `Rift.Scripting` | compile contre les assemblages AutoCAD chargés par AutoCAD |
-| Revit | 2026.3 | **inchangé** ; recette Revit rejouée en fin de M6 (critère 6) |
-| CPython, `mcp`, `pydantic`, `psutil`, `anyio` | inchangés | — |
+| AutoCAD | 2026 (R25.1), .NET 8 | only targeted version; AutoCAD LT excluded (no .NET API); the vertical variants load the bundle and only see AutoCAD objects |
+| AutoCAD API | official NuGet package `AutoCAD.NET` 25.1.x, reference only (`acdbmgd`, `acmgd`, `accoremgd`), `Private=false` | never copied into the repository or the delivery |
+| .NET SDK | 8.0.400 (`global.json`), C# 12 | unchanged; `BannedApiAnalyzers` applies to `Rift.AutoCAD` |
+| IronPython | 3.4.2 | unchanged; mandatory trace options (ADR-016); trace self-test redone at AutoCAD startup |
+| Roslyn | current version of `Rift.Scripting` | compiles against the AutoCAD assemblies loaded by AutoCAD |
+| Revit | 2026.3 | **unchanged**; Revit acceptance replayed at the end of M6 (criterion 6) |
+| CPython, `mcp`, `pydantic`, `psutil`, `anyio` | unchanged | — |
 
-## Points à trancher à la porte 2 (proposés, à confirmer)
+## Points to decide at gate 2 (proposed, to confirm)
 
-1. **Profil d'hôte dans `Rift.Scripting` plutôt qu'une fourche** du chemin d'exécution : `RunQueryOp`, les moteurs et le journal restent uniques ; Revit garde ses valeurs actuelles à l'identique, vérifiées par test. → ADR-038.
-2. **Exécution en contexte de commande** (`ExecuteInCommandContextAsync`) plutôt que sur l'événement `Idle` : c'est ce qui doit donner **une seule** entrée d'annulation par modification gardée (critère 3). À prouver en tranche 1 ; repli si ça ne tient pas : `Idle` + verrou de document + marques `UNDO Début/Fin`. → ADR-039.
-3. **Garde de lecture par transaction annulée + événements de base**. AutoCAD ne permet pas de refuser une sauvegarde par événement comme Revit : la sauvegarde, la fermeture, le traçage et l'envoi de commandes sont **refusés dans la politique des scripts** (noms interdits, comme `BlockedCalls` pour Revit), et les événements ne servent qu'à détecter et signaler. Moins fort que dans Revit, à écrire dans `SECURITY.md`. → ADR-039.
-4. **Outils AutoCAD préfixés `acad_`**, outils communs sans préfixe, aiguillage automatique quand il n'y a qu'un logiciel de chaque sorte, `WRONG_HOST` sinon (critère 4).
-5. **Un tube et un secret par logiciel** (`rift-acad-<pid>`, `acad-<pid>.key`) : aucun changement de trame ni de signature ; le protocole passe en 2.1 par ajouts seulement.
-6. **Document visé = document actif seulement** à ce jalon : une demande sur un autre dessin ouvert est refusée (`DOCUMENT_CHANGED`) plutôt que d'agir en arrière-plan. Cibler un dessin non actif est reporté.
-7. **Pas d'interface dans AutoCAD** : ni ruban, ni carte d'activité, seulement `RIFTSTATUS` en ligne de commande. `Rift.Ui` n'est pas chargé par AutoCAD.
-8. **Pas de mise en pause** à ce jalon (la pause de Revit est un bouton du ruban) ; `RIFTSTATUS PAUSE` est une option si tu la veux.
+1. **Host profile in `Rift.Scripting` rather than a fork** of the execution path: `RunQueryOp`, the engines and the log stay single; Revit keeps its current values unchanged, checked by test. → ADR-038.
+2. **Execution in command context** (`ExecuteInCommandContextAsync`) rather than on the `Idle` event: this is what should give **a single** undo entry per kept change (criterion 3). To prove in slice 1; fallback if it does not hold: `Idle` + document lock + `UNDO Begin/End` marks. → ADR-039.
+3. **Read guard by rolled-back transaction + database events**. AutoCAD does not allow refusing a save through an event as Revit does: saving, closing, plotting and sending commands are **refused in the script policy** (forbidden names, like `BlockedCalls` for Revit), and the events only serve to detect and report. Weaker than in Revit, to be written in `SECURITY.md`. → ADR-039.
+4. **AutoCAD tools prefixed `acad_`**, common tools without prefix, automatic routing when there is only one application of each kind, `WRONG_HOST` otherwise (criterion 4).
+5. **One pipe and one secret per application** (`rift-acad-<pid>`, `acad-<pid>.key`): no change to framing or signature; the protocol moves to 2.1 by additions only.
+6. **Targeted document = active document only** at this milestone: a request on another open drawing is refused (`DOCUMENT_CHANGED`) rather than acting in the background. Targeting a non-active drawing is deferred.
+7. **No interface in AutoCAD**: neither ribbon nor activity card, only `RIFTSTATUS` on the command line. `Rift.Ui` is not loaded by AutoCAD.
+8. **No pause** at this milestone (Revit's pause is a ribbon button); `RIFTSTATUS PAUSE` is an option if you want it.
 
-## Incertitudes à lever en tranche 1 (balle traçante)
+## Uncertainties to lift in slice 1 (tracer bullet)
 
-- Une transaction validée en contexte de commande depuis un add-in donne-t-elle bien **une** entrée d'annulation nommée ?
-- Une transaction de haut niveau peut-elle rester ouverte sur un dessin non actif pendant la garde de lecture, ou faut-il ne garder que le dessin actif ?
-- IronPython et le contexte de chargement isolé se comportent-ils dans AutoCAD comme dans Revit (résolution de `acdbmgd` dans le contexte par défaut, une seule identité de type) ?
+- Does a transaction committed in command context from an add-in really give **one** named undo entry?
+- Can a top-level transaction stay open on a non-active drawing during the read guard, or should only the active drawing be guarded?
+- Do IronPython and the isolated load context behave in AutoCAD as in Revit (resolution of `acdbmgd` in the default context, a single type identity)?

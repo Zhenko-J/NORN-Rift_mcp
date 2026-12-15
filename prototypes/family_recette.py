@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""Family authoring acceptance (criteria 1 to 6 of docs/plans/family-authoring/01-produit.md).
+"""Family authoring acceptance (criteria 1 to 6 of docs/plans/family-authoring/01-product.md).
 
 Run with Revit open on a SANDBOX document (its file name carries a SANDBOX marker), through the
 server's own code path, in Heimdall as rift-mcp selftest does (dry run, then keep):

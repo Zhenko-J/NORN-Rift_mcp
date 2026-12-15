@@ -1,49 +1,49 @@
-# État : M6 — RIFT dans AutoCAD
+# Status: M6 — RIFT in AutoCAD
 
-Dossier ouvert le 2026-10-29. Question de départ : « tu serais capable de connecter RIFT à AutoCAD ? ». Réponse de faisabilité donnée en session : oui, le cœur de RIFT (tube signé, bail, journal, tâches, politique des scripts) ne dépend pas de Revit ; il faut un deuxième point d'entrée chargé dans AutoCAD et un jeu d'outils propre au dessin.
+Folder opened on 2026-10-29. Starting question: "could you connect RIFT to AutoCAD?". Feasibility answer given in session: yes, the core of RIFT (signed pipe, lease, log, jobs, script policy) does not depend on Revit; it needs a second entry point loaded in AutoCAD and a tool set specific to the drawing.
 
-- Porte 1 — Produit : APPROUVÉE 2026-10-29 (option « une seule installation, deux logiciels » retenue)
-- Porte 2 — Architecture : APPROUVÉE 2026-10-29 (les 8 points tels que proposés ; pas de pause à ce jalon)
-- Porte 3 — Conception : APPROUVÉE 2026-10-29
-- Porte 4 — Plan de tranches : APPROUVÉE 2026-10-29 — tranche 1 ouverte
+- Gate 1 — Product: APPROVED 2026-10-29 (option "one installation, two applications" chosen)
+- Gate 2 — Architecture: APPROVED 2026-10-29 (the 8 points as proposed; no pause at this milestone)
+- Gate 3 — Design: APPROVED 2026-10-29
+- Gate 4 — Slice plan: APPROVED 2026-10-29 — slice 1 opened
 
-## Tranches
-- [x] Tranche 1 — balle traçante : `get_context` AutoCAD par le vrai tube, amorce + contexte isolé, `list_targets` montre Revit et AutoCAD ; preuve « une entrée d'annulation » (2026-10-29, recetté dans AutoCAD 2026 build 25.1.122 ; mesures dans ADR-039 **Evidence**)
-- [x] Tranche 2 — `run_query` dans AutoCAD sous profil d'hôte et garde de lecture (2026-10-29, recettée : 8 contrôles sur 8 de `prototypes/acad_query_check.py`)
-- [ ] Tranche 3 — lecture typée : `acad_describe_drawing` et les 5 outils de liste
-- [ ] Tranche 4 — écritures gardées : calques et unités (`run_modify`, `acad_map_layers`…)
-- [ ] Tranche 5 — cartouches et création simple
-- [ ] Tranche 6 — suppressions confirmées dans le chat
-- [ ] Tranche 7 — dessins et PDF
-- [ ] Tranche 8 — installation, occupation, multi-logiciel complet
-- [ ] Tranche 9 — recette, documentation, recette Revit
+## Slices
+- [x] Slice 1 — tracer bullet: AutoCAD `get_context` through the real pipe, loader + isolated context, `list_targets` shows Revit and AutoCAD; evidence of "one undo entry" (2026-10-29, accepted in AutoCAD 2026 build 25.1.122; measurements in ADR-039 **Evidence**)
+- [x] Slice 2 — `run_query` in AutoCAD under a host profile and read guard (2026-10-29, accepted: 8 checks out of 8 of `prototypes/acad_query_check.py`)
+- [ ] Slice 3 — typed reads: `acad_describe_drawing` and the 5 list tools
+- [ ] Slice 4 — guarded writes: layers and units (`run_modify`, `acad_map_layers`…)
+- [ ] Slice 5 — title blocks and simple creation
+- [ ] Slice 6 — deletions confirmed in the chat
+- [ ] Slice 7 — drawings and PDF
+- [ ] Slice 8 — installation, busy state, full multi-application
+- [ ] Slice 9 — acceptance, documentation, Revit acceptance
 
-## Décisions reportées au journal
-(aucune pour l'instant — le journal du dépôt est `docs/DECISIONS.md`, format ADR-NNN)
+## Decisions carried to the log
+(none for now — the repository's log is `docs/DECISIONS.md`, format ADR-NNN)
 
-## Pour une session neuve
-- Numéro du jalon : M6. Le dossier s'appelait `m5-autocad` jusqu'au 2026-10-29 ; renuméroté à la fin de la tranche 1, M5 étant déjà le jalon « ribbon and in-Revit UI » du README. Les commits antérieurs disent encore « M5 ».
-- Repérages faits le 2026-10-29 : AutoCAD 2026 est installé sur le poste de développement avec son API .NET ; `Rift.Core` ne référence pas Revit ; dans `Rift.Scripting`, seuls `CSharp/CSharpEngine.cs`, `CSharp/CSharpPolicy.cs` et `CSharp/CheckpointRewriter.cs` citent l'API Revit ; `Rift.Revit` et `Rift.Addin` sont propres à Revit.
-- Porte 1 tranchée le 2026-10-29 : RIFT devient multi-logiciel (une installation, l'assistant voit Revit et AutoCAD, mêmes modes Heimdall/Loki).
-- Porte 2 rédigée le 2026-10-29 : profil d'hôte dans `Rift.Scripting`, nouveau projet `Rift.AutoCAD` + amorce, outils `acad_*`, protocole 2.1 additif ; 8 points à trancher et 3 incertitudes pour la balle traçante listés en fin de `02-architecture.md`.
-- Porte 3 rédigée le 2026-10-29 : `HostProfile`, 20 outils `acad_*` (16 scripts + export PDF + 3 opérations de dessin), `resolve_target` côté serveur, 14 tests automatiques et 11 contrôles de recette, 6 décisions les moins sûres en fin de `03-conception.md`.
-- Tranche 1, écarts au plan constatés en codant (2026-10-29) :
-  - pas de configuration `A26` : une seule version d'AutoCAD, donc `Rift.AutoCAD` et son amorce se construisent dans toutes les configurations de la solution (`Release R26` compris) et se déposent dans `addin/dist/acad-2026/RIFT.bundle` ; la CI vérifie leurs empreintes ;
-  - paquet `AutoCAD.NET` **25.1.0** (net8.0) : la 25.1.1 ne vise que net10.0 et ne correspond pas à l'AutoCAD 2026 du poste (.NET 8, build 25.1.122) ;
-  - le refus « document changé » reprend le code existant `DOCUMENT_MISMATCH` au lieu d'un nouveau `DOCUMENT_CHANGED` ;
-  - `ExecuteInCommandContextAsync` rend un `DocumentCollection.ExecutionResult` attendable (pas une `Task`) ; les tâches partent du `Dispatcher` du fil principal capturé au démarrage (priorité `ApplicationIdle`), avec reprise toutes les 250 ms tant qu'AutoCAD n'est pas au repos ;
-  - le prototype d'annulation est une opération `probe.*` de l'add-in (refusée hors dessin SANDBOX, absente des outils MCP) pilotée par `prototypes/acad_undo_probe.py` ; elle disparaîtra ou deviendra un contrôle de `selftest` une fois ADR-039 complété.
-- Tranche 1, résultats de la recette (2026-10-29) — à reprendre dans les tranches suivantes :
-  - les trois incertitudes de la porte 2 sont levées : une tâche qui écrit = une entrée d'annulation (nommée `EXECUTEFUNCTION`, pas le titre) ; transaction possible sur un dessin non actif sous `LockDocument` ; contexte isolé et IronPython conformes ;
-  - **toute tâche en contexte de commande laisse une entrée d'annulation et écrit deux `*Annuler*`** : les lectures doivent déclarer `MayWrite = false` (`IOperationHandler`, `IToolHandler`) ; en tranche 2, `run_query` (mode query) et les outils `# rift-tool: read` le déclarent ;
-  - `SendStringToExecute` est perdu depuis le contexte de commande : envoyer une commande est une opération du contexte d'application ;
-  - le bac à sable de Claude Code bloque l'écriture dans `%APPDATA%` : le déploiement de développement se lance hors bac à sable ; `Copy-Item -Path` lit les crochets du chemin du dépôt comme un motif — `setup.ps1` est à vérifier sur ce point en tranche 8 ;
-  - un dessin de test doit porter le marqueur exact (`SANDBOX`…), une faute de frappe le classe « non marqué ».
-- Tranche 2, résultats de la recette (2026-10-29) — à reprendre dans les tranches suivantes :
-  - les événements d'objets d'AutoCAD ne partent qu'à la validation d'une transaction : une garde qui annule doit lire `TransactionManager.GetAllObjects()` (nouveaux, modifiés, effacés) avant d'annuler ; même méthode pour le reçu de la garde d'écriture (tranche 4) ;
-  - `TopTransaction` rend un nouvel objet à chaque appel : jamais de comparaison par référence ; annuler par l'objet propriétaire ; un objet `Transaction` d'une transaction terminée ne doit jamais atteindre le finaliseur (plantage d'AutoCAD constaté une fois) ;
-  - une écriture annulée met `DBMOD` à 1 : le critère A2 se mesure sur des lectures seulement, et `WRITE_IN_QUERY` fait foi pour A3 ;
-  - décision n° 4 de la porte 3 tranchée : la liste AutoCAD refuse `DocumentManager` au lieu de `Add`, et laisse de côté les événements par objet (`Modified`, `Erased`…), trop courants comme noms ; la sentinelle entre deux runs arrête un gestionnaire laissé sur un objet ;
-  - les scripts AutoCAD lisent par `db.TransactionManager.TopTransaction` (la transaction de la garde) ; `tx` n'est pas fourni.
-- Règle du mainteneur : ne jamais retirer un élément existant sans demande explicite. D'où : `acad_map_layers` ne retire jamais un calque vidé ; le retrait passe par `acad_purge`, confirmé dans le chat.
-- Dépôt public : aucun nom d'organisation, de client, de projet, de gabarit ni de chemin de poste dans ces documents.
+## For a fresh session
+- Milestone number: M6. The folder was called `m5-autocad` until 2026-10-29; renumbered at the end of slice 1, M5 already being the README's "ribbon and in-Revit UI" milestone. Earlier commits still say "M5".
+- Survey done on 2026-10-29: AutoCAD 2026 is installed on the development machine with its .NET API; `Rift.Core` does not reference Revit; in `Rift.Scripting`, only `CSharp/CSharpEngine.cs`, `CSharp/CSharpPolicy.cs` and `CSharp/CheckpointRewriter.cs` cite the Revit API; `Rift.Revit` and `Rift.Addin` are Revit-specific.
+- Gate 1 decided on 2026-10-29: RIFT becomes multi-application (one installation, the assistant sees Revit and AutoCAD, same Heimdall/Loki modes).
+- Gate 2 written on 2026-10-29: host profile in `Rift.Scripting`, new project `Rift.AutoCAD` + loader, `acad_*` tools, additive protocol 2.1; 8 points to decide and 3 uncertainties for the tracer bullet listed at the end of `02-architecture.md`.
+- Gate 3 written on 2026-10-29: `HostProfile`, 20 `acad_*` tools (16 scripts + PDF export + 3 drawing operations), server-side `resolve_target`, 14 automated tests and 11 acceptance checks, the 6 least certain decisions at the end of `03-design.md`.
+- Slice 1, deviations from the plan found while coding (2026-10-29):
+  - no `A26` configuration: a single AutoCAD version, so `Rift.AutoCAD` and its loader build in every configuration of the solution (`Release R26` included) and are dropped into `addin/dist/acad-2026/RIFT.bundle`; CI checks their hashes;
+  - `AutoCAD.NET` package **25.1.0** (net8.0): 25.1.1 targets net10.0 only and does not match the machine's AutoCAD 2026 (.NET 8, build 25.1.122);
+  - the "document changed" refusal reuses the existing code `DOCUMENT_MISMATCH` instead of a new `DOCUMENT_CHANGED`;
+  - `ExecuteInCommandContextAsync` returns an awaitable `DocumentCollection.ExecutionResult` (not a `Task`); jobs start from the main thread's `Dispatcher` captured at startup (priority `ApplicationIdle`), retried every 250 ms as long as AutoCAD is not idle;
+  - the undo prototype is a `probe.*` operation of the add-in (refused outside a SANDBOX drawing, absent from the MCP tools) driven by `prototypes/acad_undo_probe.py`; it will disappear or become a `selftest` check once ADR-039 is complete.
+- Slice 1, acceptance results (2026-10-29) — to carry into the following slices:
+  - the three uncertainties of gate 2 are lifted: a job that writes = one undo entry (named `EXECUTEFUNCTION`, not the title); a transaction is possible on a non-active drawing under `LockDocument`; isolated context and IronPython as expected;
+  - **every job in command context leaves an undo entry and writes two `*Annuler*`** (French install): reads must declare `MayWrite = false` (`IOperationHandler`, `IToolHandler`); in slice 2, `run_query` (query mode) and the `# rift-tool: read` tools declare it;
+  - `SendStringToExecute` is lost from the command context: sending a command is an application-context operation;
+  - the Claude Code sandbox blocks writing to `%APPDATA%`: the development deployment runs outside the sandbox; `Copy-Item -Path` reads the brackets of the repository path as a pattern — `setup.ps1` must be checked on this point in slice 8;
+  - a test drawing must carry the exact marker (`SANDBOX`…); a typo classifies it as "unmarked".
+- Slice 2, acceptance results (2026-10-29) — to carry into the following slices:
+  - AutoCAD's object events only fire when a transaction is committed: a guard that rolls back must read `TransactionManager.GetAllObjects()` (new, modified, erased) before rolling back; same method for the write guard's receipt (slice 4);
+  - `TopTransaction` returns a new object on each call: never compare by reference; roll back through the owning object; a `Transaction` object of a finished transaction must never reach the finalizer (AutoCAD crash observed once);
+  - a rolled-back write sets `DBMOD` to 1: criterion A2 is measured on reads only, and `WRITE_IN_QUERY` is authoritative for A3;
+  - decision no. 4 of gate 3 decided: the AutoCAD list refuses `DocumentManager` instead of `Add`, and leaves out per-object events (`Modified`, `Erased`…), too common as names; the sentinel between two runs stops a handler left on an object;
+  - AutoCAD scripts read through `db.TransactionManager.TopTransaction` (the guard's transaction); `tx` is not provided.
+- Maintainer's rule: never remove an existing element without an explicit request. Hence: `acad_map_layers` never removes an emptied layer; removal goes through `acad_purge`, confirmed in the chat.
+- Public repository: no organisation, client, project or template name, nor any machine path, in these documents.

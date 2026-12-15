@@ -3,7 +3,7 @@
 shape editing, extrusion roofs, model lines, reference planes, DirectShapes, walls further, parts
 and assemblies. What is proved here: the kinds and risks, what is sent to the add-in, what the MCP
 schema refuses before anything is sent, the takeover of rvt-mcp's stairs prompt, the lint rule
-and the selftest checks. Behaviour inside Revit is in ``recette/modelling.md``."""
+and the selftest checks. Behaviour inside Revit is in ``acceptance/modelling.md``."""
 
 from __future__ import annotations
 

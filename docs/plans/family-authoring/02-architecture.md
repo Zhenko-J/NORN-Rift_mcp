@@ -1,140 +1,140 @@
-# Architecture : création de familles et parité avec l'utilisateur
+# Architecture: family creation and parity with the user
 
-## Code existant lu
+## Existing code read
 
-- `addin/src/Rift.Revit/Guard/WriteGuard.cs` — groupe `Agent: <titre>` sur le document cible, groupes de lecture sur les autres documents (toujours annulés), annulation de enregistrer / enregistrer sous / fermer / synchroniser / exporter sur **tous** les documents, `DocumentOpened` / `DocumentCreated` notés (F-R14), échecs annulés sans boîte (ADR-010), boîtes de dialogue forcées à Annuler (ADR-009).
-- `addin/src/Rift.Scripting/Runs/RunQueryOp.cs` (`RunModify`) — document attendu, politique, essai à blanc, armement, exécution, décision ; **un run qui a ouvert ou créé un document n'est jamais gardé** (`ReasonDocumentOpened`), ni un run qui a écrit dans un autre document (`ReasonOtherDocumentWrite`).
+- `addin/src/Rift.Revit/Guard/WriteGuard.cs` — `Agent: <title>` group on the target document, read groups on the other documents (always rolled back), cancellation of save / save as / close / synchronise / export on **all** documents, `DocumentOpened` / `DocumentCreated` recorded (F-R14), failures rolled back without a dialog (ADR-010), dialog boxes forced to Cancel (ADR-009).
+- `addin/src/Rift.Scripting/Runs/RunQueryOp.cs` (`RunModify`) — expected document, policy, dry run, arming, execution, decision; **a run that opened or created a document is never kept** (`ReasonDocumentOpened`), nor a run that wrote to another document (`ReasonOtherDocumentWrite`).
 - `addin/src/Rift.Scripting/Runs/IRunHost.cs` — `IWriteGuard`, `GuardReport.DocumentsOpened`, `RunTarget`.
-- `addin/src/Rift.Revit/Ops/RevitRunHost.cs` — la cible est **toujours le document actif** (`uiapp.ActiveUIDocument`).
-- `addin/src/Rift.Revit/Ops/DocumentOp.cs` — `document.open` (`OpenAndActivateDocument`, `.rft` ouvert tel quel), `document.save` (refuse un document jamais enregistré, pas d'enregistrer sous), `document.close` (pas le document actif), `document.sync`.
-- `addin/src/Rift.Scripting/ScriptPolicy.cs` — `OpenDocumentFile`, `NewFamilyDocument`… refusés aux scripts de l'assistant en Heimdall ; `EditFamily` absent de la liste (trou).
-- `addin/src/Rift.Scripting/Tools/_common.py`, `load_family.py`, `duplicate_family_type.py`, `create_shared_parameter.py` (motif `rift_dry_run` pour un effet hors maquette, ADR-032 §4).
-- `server/src/rift_mcp/lint.py` — E011 (`Save/SaveAs/Close/Synchronize…`) et E014 (`IFailuresPreprocessor`) arrêtent `run_modify` dans les deux modes ; seules E012 et W005 tombent en Loki.
-- `server/src/rift_mcp/mode.py` — Heimdall : empreinte (outil, arguments, document) d'un essai à blanc valable 30 min, un essai = une conservation ; accord dans le chat (`CONFIRM_IN_CHAT`) pour une liste **fixe** d'outils (`DELETES`, `DOCUMENT_AGREEMENT`).
-- `server/src/rift_mcp/tools/typed.py` (`ARGS`), `registry.py` — un outil typé = un `ToolSpec` + un script embarqué.
-- `docs/DECISIONS.md` — ADR-006/007/009/010 (gardes), ADR-027 §4 (création d'éléments hors catalogue), ADR-031 (écritures gardées), ADR-032 (outils typés en scripts), ADR-036 (politique des scripts), ADR-037 (Heimdall / Loki).
+- `addin/src/Rift.Revit/Ops/RevitRunHost.cs` — the target is **always the active document** (`uiapp.ActiveUIDocument`).
+- `addin/src/Rift.Revit/Ops/DocumentOp.cs` — `document.open` (`OpenAndActivateDocument`, `.rft` opened as is), `document.save` (refuses a document never saved, no save as), `document.close` (not the active document), `document.sync`.
+- `addin/src/Rift.Scripting/ScriptPolicy.cs` — `OpenDocumentFile`, `NewFamilyDocument`… refused to the assistant's scripts in Heimdall; `EditFamily` missing from the list (gap).
+- `addin/src/Rift.Scripting/Tools/_common.py`, `load_family.py`, `duplicate_family_type.py`, `create_shared_parameter.py` (`rift_dry_run` pattern for an effect outside the model, ADR-032 §4).
+- `server/src/rift_mcp/lint.py` — E011 (`Save/SaveAs/Close/Synchronize…`) and E014 (`IFailuresPreprocessor`) stop `run_modify` in both modes; only E012 and W005 drop in Loki.
+- `server/src/rift_mcp/mode.py` — Heimdall: fingerprint (tool, arguments, document) of a dry run valid for 30 min, one dry run = one keep; agreement in the chat (`CONFIRM_IN_CHAT`) for a **fixed** list of tools (`DELETES`, `DOCUMENT_AGREEMENT`).
+- `server/src/rift_mcp/tools/typed.py` (`ARGS`), `registry.py` — a typed tool = a `ToolSpec` + an embedded script.
+- `docs/DECISIONS.md` — ADR-006/007/009/010 (guards), ADR-027 §4 (element creation outside the catalogue), ADR-031 (guarded writes), ADR-032 (typed tools as scripts), ADR-036 (script policy), ADR-037 (Heimdall / Loki).
 
-## Le verrou central
+## The central lock
 
-Tout ce que la porte 1 demande bute sur une seule règle : **pendant un run, aucun autre document que la cible ne peut vivre**. Un document créé ou ouvert par le script est signalé et condamne le run ; il ne peut être ni enregistré, ni fermé (le garde annule les deux) ; et la cible est forcément le document affiché. Les blocages 1 à 5 de `00-status.md` en découlent.
+Everything gate 1 asks for runs into a single rule: **during a run, no document other than the target may live**. A document created or opened by the script is reported and condemns the run; it can be neither saved nor closed (the guard cancels both); and the target is necessarily the document shown. Blockers 1 to 5 of `00-status.md` follow from it.
 
-La pièce nouvelle est donc une notion de **document possédé par le run** : un document que le run a créé (`NewFamilyDocument`, `NewProjectDocument`) ou ouvert (`EditFamily`, `OpenDocumentFile`) pendant son exécution. Le garde le suit du début à la fin, laisse le script y écrire, l'enregistrer **seulement vers un chemin que la requête a déclaré**, et le **referme toujours sans enregistrer** au désarmement, quoi qu'il soit arrivé. Les documents que l'utilisateur avait déjà ouverts gardent les règles d'aujourd'hui.
+The new piece is therefore a notion of **document owned by the run**: a document the run created (`NewFamilyDocument`, `NewProjectDocument`) or opened (`EditFamily`, `OpenDocumentFile`) during its execution. The guard follows it from start to finish, lets the script write to it, save it **only to a path the request declared**, and **always closes it without saving** on disarming, whatever happened. Documents the user had already opened keep today's rules.
 
-## Ce que ça touche
+## What it touches
 
 ### Add-in (C#)
 
-| Composant | Changement |
+| Component | Change |
 |---|---|
-| `WriteGuard` | Suit les documents possédés (`DocumentCreated` / `DocumentOpened` pendant le run). Laisse passer `SaveAs` sur un document possédé si le chemin figure dans la liste des écritures autorisées de la requête et que le run n'est pas un essai à blanc ; laisse passer `Close` d'un document possédé. Au désarmement : annule ce qui reste ouvert dans chaque document possédé, puis le ferme sans enregistrer (`Close(false)`), dans un `finally`, avant de décider pour la cible. Les documents de l'utilisateur : inchangés. |
-| `RunQueryOp.RunModify` | Un document possédé et refermé ne condamne plus le run. Restent condamnants : une écriture dans un document de l'utilisateur, un document possédé qui n'a pas pu être refermé. Nouveaux champs du reçu : `documents` (possédés : titre, ouvert/créé, enregistré vers quel chemin, refermé oui/non), `files` (écrits ou, en essai à blanc, qui l'auraient été, avec `exists` pour signaler un écrasement). |
-| `RevitRunHost` | La cible peut être **n'importe quel document ouvert non lié** nommé par `expected_document`, pas seulement le document affiché (`uidoc` vaut alors `null` dans le script). Par défaut : le document affiché, comme aujourd'hui. |
-| `ScriptPolicy` / `PythonPolicy` / `CSharpPolicy` | En Heimdall, `NewFamilyDocument`, `EditFamily`, `OpenDocumentFile`, `NewProjectDocument` sortent des membres refusés **dans un run modify** (ils restent refusés dans `run_query`, où rien n'est gardé). `EditFamily` entre dans la liste pour `run_query` (trou actuel). `OpenAndActivateDocument`, `PostCommand`, événements : toujours refusés en Heimdall. |
-| `DocumentOp` | `document.save` avec `save_as` (chemin absolu) : enregistrer sous, y compris un document jamais enregistré ; `document.open` avec `background: true` : `OpenDocumentFile` sans activer (le document devient une cible possible). `.rft` passé à `open` : refusé avec le conseil d'utiliser `create_family` (ne plus jamais ouvrir le gabarit lui-même). |
-| `Rift.Scripting/Tools/_family.py` (nouveau, prélude des outils de famille) | Aides réutilisables, livrées et relues avec le code : trouver un gabarit (`FamilyTemplatePath` + sous-dossier de langue, liste plutôt que deviner), transaction de famille avec un préprocesseur d'échecs **livré par RIFT** (pas écrit par l'assistant, E014 reste), plans de référence, cotes étiquetées, paramètres et formules, types (`NewType` avant `Set`), extrusion / extrusion par chemin / révolution verrouillées, sous-catégories, matériaux, textes et étiquettes d'annotation, essai de flexion de tous les types, `IFamilyLoadOptions` paramétré. Les mêmes aides sont exposées aux scripts de l'assistant dans `run_modify` (module `rift_family`). |
-| Outils typés (nouveaux scripts embarqués) | `list_family_templates` (lecture), `create_family`, `edit_family`, `set_type_layers` (écriture). Détail ci-dessous. |
+| `WriteGuard` | Tracks the owned documents (`DocumentCreated` / `DocumentOpened` during the run). Lets `SaveAs` through on an owned document if the path is in the request's list of allowed writes and the run is not a dry run; lets `Close` of an owned document through. On disarming: rolls back what remains open in each owned document, then closes it without saving (`Close(false)`), in a `finally`, before deciding for the target. The user's documents: unchanged. |
+| `RunQueryOp.RunModify` | An owned document that was closed again no longer condemns the run. Still condemning: a write to a user document, an owned document that could not be closed again. New receipt fields: `documents` (owned: title, opened/created, saved to which path, closed yes/no), `files` (written or, in a dry run, that would have been, with `exists` to flag an overwrite). |
+| `RevitRunHost` | The target can be **any open non-linked document** named by `expected_document`, not only the document shown (`uidoc` is then `null` in the script). By default: the document shown, as today. |
+| `ScriptPolicy` / `PythonPolicy` / `CSharpPolicy` | In Heimdall, `NewFamilyDocument`, `EditFamily`, `OpenDocumentFile`, `NewProjectDocument` leave the refused members **in a modify run** (they stay refused in `run_query`, where nothing is kept). `EditFamily` enters the list for `run_query` (current gap). `OpenAndActivateDocument`, `PostCommand`, events: still refused in Heimdall. |
+| `DocumentOp` | `document.save` with `save_as` (absolute path): save as, including a document never saved; `document.open` with `background: true`: `OpenDocumentFile` without activating (the document becomes a possible target). `.rft` passed to `open`: refused with the advice to use `create_family` (never open the template itself again). |
+| `Rift.Scripting/Tools/_family.py` (new, prelude of the family tools) | Reusable helpers, shipped and reviewed with the code: find a template (`FamilyTemplatePath` + language subfolder, list rather than guess), family transaction with a failure preprocessor **shipped by RIFT** (not written by the assistant, E014 stays), reference planes, labelled dimensions, parameters and formulas, types (`NewType` before `Set`), locked extrusion / sweep / revolution, subcategories, materials, annotation text and labels, flex test of all types, parameterised `IFamilyLoadOptions`. The same helpers are exposed to the assistant's scripts in `run_modify` (module `rift_family`). |
+| Typed tools (new embedded scripts) | `list_family_templates` (read), `create_family`, `edit_family`, `set_type_layers` (write). Details below. |
 
-### Serveur (Python)
+### Server (Python)
 
-| Composant | Changement |
+| Component | Change |
 |---|---|
-| `registry.py` + `tools/typed.py` (`ARGS`) | Quatre outils typés, risque `never_auto` pour les écritures ; arguments `save_to`, `load`, `overwrite`, `body`, `layers`. Listes générées régénérées (README, `tools.json`, `schemas.json`, `permissions.claude.json`). |
-| `run_modify` | Nouvel argument `writes` : chemins absolus que le run a le droit d'écrire (enregistrer sous un document possédé). Transmis à l'add-in, part de l'empreinte Heimdall. |
-| `lint.py` | E011 se scinde : `Save` / `SynchronizeWithCentral` / `SaveCloudModel` restent des erreurs ; `SaveAs` et `Close` deviennent un avertissement (« autorisé seulement sur un document créé ou ouvert par le run, vers un chemin de `writes` ») — c'est l'add-in qui tranche. E014 reste une erreur : le préprocesseur passe par `rift_family`. |
-| `mode.py` (Heimdall) | L'accord dans le chat n'est plus seulement une liste fixe d'outils : un reçu d'essai à blanc qui annonce un **écrasement** (`files[].exists`, ou une famille déjà chargée qui serait remplacée) rend l'accord obligatoire pour la conservation correspondante. Même jeton, même `confirm_change`. |
-| `save_document` / `open_document` | Arguments `save_as` et `background`. `save_document` avec `save_as` vers un fichier existant : accord en Heimdall. |
-| Instructions MCP, `agents/first-session.md` | Quand utiliser `create_family` / `edit_family` / `set_type_layers`, ce que Revit ne permet pas (in situ, nouvelle famille système, fermer le document affiché) et l'équivalent à proposer. |
+| `registry.py` + `tools/typed.py` (`ARGS`) | Four typed tools, risk `never_auto` for the writes; arguments `save_to`, `load`, `overwrite`, `body`, `layers`. Generated lists regenerated (README, `tools.json`, `schemas.json`, `permissions.claude.json`). |
+| `run_modify` | New argument `writes`: absolute paths the run is allowed to write (save as of an owned document). Passed to the add-in, part of the Heimdall fingerprint. |
+| `lint.py` | E011 splits: `Save` / `SynchronizeWithCentral` / `SaveCloudModel` remain errors; `SaveAs` and `Close` become a warning ("allowed only on a document created or opened by the run, to a path in `writes`") — the add-in decides. E014 remains an error: the preprocessor goes through `rift_family`. |
+| `mode.py` (Heimdall) | Agreement in the chat is no longer only a fixed list of tools: a dry-run receipt that announces an **overwrite** (`files[].exists`, or an already loaded family that would be replaced) makes agreement mandatory for the corresponding keep. Same token, same `confirm_change`. |
+| `save_document` / `open_document` | Arguments `save_as` and `background`. `save_document` with `save_as` to an existing file: agreement in Heimdall. |
+| MCP instructions, `agents/first-session.md` | When to use `create_family` / `edit_family` / `set_type_layers`, what Revit does not allow (in-place, new system family, closing the document shown) and the equivalent to propose. |
 
-### Journal de décisions
+### Decision log
 
-Un ADR (ADR-041) avant tout code : documents possédés par le run, cible non active, chemins d'écriture déclarés, accord sur écrasement. Il amende ADR-027 §4 (la création d'éléments entre au catalogue pour les familles et les types), ADR-031 §4 et F-R14 (un document possédé refermé ne condamne plus le run), ADR-036 §2 (membres de création de document permis dans un run modify en Heimdall).
+One ADR (ADR-041) before any code: documents owned by the run, non-active target, declared write paths, agreement on overwrite. It amends ADR-027 §4 (element creation enters the catalogue for families and types), ADR-031 §4 and F-R14 (an owned document closed again no longer condemns the run), ADR-036 §2 (document creation members allowed in a modify run in Heimdall).
 
-## Les outils
+## The tools
 
-- **`list_family_templates`** (lecture) : les `.rft` installés, par dossier de langue, avec la catégorie que chacun produit. L'assistant choisit dans la liste au lieu de deviner un chemin.
-- **`create_family`** (écriture) : `template` (nom ou chemin `.rft`), `name`, `body` (code exécuté **dans le document de famille**, avec `doc` = la famille, `project` = la cible, et les aides `rift_family`), `save_to` (dossier ou chemin `.rfa`, facultatif), `load` (oui par défaut), `overwrite`, `place` (facultatif : type, niveau, point, pour l'essai réel). Un seul run : créer → `body` → essai de flexion → enregistrer sous (si `save_to`, pas en essai à blanc) → charger dans la cible → refermer.
-- **`edit_family`** (écriture) : `family` (nom dans le projet) ou `path` (`.rfa` de la bibliothèque), `body`, `save_to` (par défaut : rien, ou réécrire le `.rfa` d'origine si `path` et `overwrite`), `reload` (oui par défaut), `overwrite_parameters`. Refus clair pour une famille in situ ou système (`Family.IsEditable`).
-- **`set_type_layers`** (écriture) : `type` (mur, sol, toit, plafond), `new_name` (duplique d'abord si donné), `layers` (fonction, matériau, épaisseur en mm, noyau, enveloppement), `wrapping`. `Get/SetCompoundStructure`. Les types de texte, de cote, de ligne, de garde-corps : `duplicate_family_type` + `set_type_parameters` existants suffisent ; les gestes qu'ils ne couvrent pas passent par `run_modify`.
+- **`list_family_templates`** (read): the installed `.rft` files, by language folder, with the category each one produces. The assistant chooses from the list instead of guessing a path.
+- **`create_family`** (write): `template` (name or `.rft` path), `name`, `body` (code executed **in the family document**, with `doc` = the family, `project` = the target, and the `rift_family` helpers), `save_to` (folder or `.rfa` path, optional), `load` (yes by default), `overwrite`, `place` (optional: type, level, point, for the real trial). A single run: create → `body` → flex test → save as (if `save_to`, not in a dry run) → load into the target → close again.
+- **`edit_family`** (write): `family` (name in the project) or `path` (library `.rfa`), `body`, `save_to` (by default: nothing, or rewrite the original `.rfa` if `path` and `overwrite`), `reload` (yes by default), `overwrite_parameters`. Clear refusal for an in-place or system family (`Family.IsEditable`).
+- **`set_type_layers`** (write): `type` (wall, floor, roof, ceiling), `new_name` (duplicates first if given), `layers` (function, material, thickness in mm, core, wrapping), `wrapping`. `Get/SetCompoundStructure`. Text, dimension, line and railing types: the existing `duplicate_family_type` + `set_type_parameters` suffice; actions they do not cover go through `run_modify`.
 
-Le corps (`body`) plutôt qu'une description JSON complète : « n'importe quelle famille » ne tient dans aucun schéma, alors que des aides nommées donnent la même lisibilité pour les cas courants (une table paramétrique tient en quinze lignes d'appels `rift_family`). C'est la décision dont je suis le moins sûr à ce stade ; elle est reprise en porte 3.
+The body (`body`) rather than a complete JSON description: "any family" fits in no schema, whereas named helpers give the same readability for common cases (a parametric table fits in fifteen lines of `rift_family` calls). This is the decision I am least sure of at this stage; it is taken up again at gate 3.
 
-## Flux de bout en bout
+## End-to-end flow
 
-### Créer une famille (Heimdall)
+### Create a family (Heimdall)
 
-1. L'utilisateur décrit la famille dans le chat. L'assistant appelle `list_family_templates`, choisit le gabarit.
-2. `create_family(..., dry_run=true)`. Serveur : lint du `body`, empreinte. Add-in : arme le garde sur la cible (groupe `Agent: create_family <nom>`) ; `NewFamilyDocument` → document **possédé** ; transaction de famille avec le préprocesseur livré ; `body` ; essai de flexion ; enregistrer sous **sauté** (essai à blanc), le chemin est noté dans `files` avec `exists` ; `LoadFamily(cible)` dans le groupe ; si `place`, une instance posée ; désarmement : document de famille refermé sans enregistrer, groupe de la cible **annulé**.
-3. Reçu : famille, catégorie, types et paramètres, résultat de la flexion, éléments ajoutés à la cible, fichier qui serait écrit (et s'il existe déjà), documents ouverts puis refermés. Rien ne reste : ni fichier, ni document, ni changement.
-4. Si le reçu annonce un écrasement : le serveur demande l'accord (formulaire ou `CONFIRM_IN_CHAT`).
-5. `create_family(..., dry_run=false)` avec les mêmes arguments : même chemin, mais enregistrer sous vers `save_to`, groupe **assimilé** (une entrée « Annuler » dans le projet), historique écrit.
+1. The user describes the family in the chat. The assistant calls `list_family_templates`, chooses the template.
+2. `create_family(..., dry_run=true)`. Server: lint of the `body`, fingerprint. Add-in: arms the guard on the target (group `Agent: create_family <name>`); `NewFamilyDocument` → **owned** document; family transaction with the shipped preprocessor; `body`; flex test; save as **skipped** (dry run), the path is recorded in `files` with `exists`; `LoadFamily(target)` in the group; if `place`, one instance placed; disarming: family document closed without saving, target group **rolled back**.
+3. Receipt: family, category, types and parameters, flex result, elements added to the target, file that would be written (and whether it already exists), documents opened then closed again. Nothing remains: no file, no document, no change.
+4. If the receipt announces an overwrite: the server asks for agreement (form or `CONFIRM_IN_CHAT`).
+5. `create_family(..., dry_run=false)` with the same arguments: same path, but save as to `save_to`, group **assimilated** (one "Undo" entry in the project), history written.
 
-En Loki : l'étape 5 directement, sans accord.
+In Loki: step 5 directly, without agreement.
 
-### Modifier puis recharger une famille
+### Edit then reload a family
 
-`edit_family` : `EditFamily(famille)` → document possédé → `body` → enregistrer sous si demandé → `LoadFamily(cible, options)` avec écrasement → refermé. Dans le projet, les 20 instances suivent ; une seule entrée « Annuler ». Après rechargement, la famille est retrouvée par son nom (l'objet d'origine n'est plus valide).
+`edit_family`: `EditFamily(family)` → owned document → `body` → save as if requested → `LoadFamily(target, options)` with overwrite → closed again. In the project, the 20 instances follow; a single "Undo" entry. After the reload, the family is found again by name (the original object is no longer valid).
 
-### Type système
+### System type
 
-`set_type_layers` : `Duplicate` → `GetCompoundStructure` → couches → `SetCompoundStructure`, dans le run modify classique. Rien de nouveau dans le garde.
+`set_type_layers`: `Duplicate` → `GetCompoundStructure` → layers → `SetCompoundStructure`, in the classic modify run. Nothing new in the guard.
 
-### Travailler dans un autre document
+### Work in another document
 
-`open_document(path, background=true)` ouvre sans activer. Tout outil d'écriture qui nomme ce document dans `expected_document` le prend pour cible. `save_document(document=…, save_as=…)` l'enregistre ; `close_document` le ferme (pas le document affiché).
+`open_document(path, background=true)` opens without activating. Any write tool that names this document in `expected_document` takes it as its target. `save_document(document=…, save_as=…)` saves it; `close_document` closes it (not the document shown).
 
-## Données et paramètres Revit
+## Revit data and parameters
 
-- **Créés dans le projet** : familles chargées et leurs types, instances posées sur demande, types système dupliqués, structures composées.
-- **Créés hors du projet** : fichiers `.rfa` (et `.rvt` par enregistrer sous) **uniquement** aux chemins déclarés par la requête (`save_to`, `writes`, `save_as`).
-- **Lus** : `Application.FamilyTemplatePath`, liste des `.rft`, `Family.IsEditable`, `FamilyCategory`, `FamilyManager` (paramètres, formules, types), structures composées.
-- **Aucun paramètre partagé ni binding** n'est créé par ces outils ; un paramètre partagé dans une famille passe par le fichier de paramètres partagés existant (`create_shared_parameter` et son motif `rift_dry_run`).
-- **Historique** : une ligne par run comme aujourd'hui, plus `documents` et `files`. Journal de run : le `body` y est, comme tout script.
+- **Created in the project**: loaded families and their types, instances placed on request, duplicated system types, compound structures.
+- **Created outside the project**: `.rfa` files (and `.rvt` through save as) **only** at the paths declared by the request (`save_to`, `writes`, `save_as`).
+- **Read**: `Application.FamilyTemplatePath`, list of `.rft` files, `Family.IsEditable`, `FamilyCategory`, `FamilyManager` (parameters, formulas, types), compound structures.
+- **No shared parameter or binding** is created by these tools; a shared parameter in a family goes through the existing shared parameter file (`create_shared_parameter` and its `rift_dry_run` pattern).
+- **History**: one line per run as today, plus `documents` and `files`. Run log: the `body` is in it, like any script.
 
-## Dépendances et runtime
+## Dependencies and runtime
 
-- Revit 2026 (.NET 8, comme l'add-in actuel) ; aucune API propre à 2027 utilisée. La compilation conditionnelle `REVIT2024_OR_GREATER` existante suffit.
-- IronPython 3.4 pour les scripts embarqués et les `body` ; C# (Roslyn) possible pour un `body` via `language: csharp` comme `run_modify`.
-- Aucun nouveau paquet NuGet ni Python.
-- Gabarits de famille : ceux installés avec Revit (`FamilyTemplatePath`). Revit 2026 n'installe qu'une partie de la bibliothèque : un gabarit absent est signalé avec la liste de ceux qui existent.
-- Comportements de Revit à vérifier en premier dans Revit (porte 4, balle traçante) : `familyDoc.LoadFamily(projet)` pendant qu'un groupe de transactions est ouvert sur le projet ; `SaveAs` d'un document possédé pendant que le groupe de la cible est ouvert ; `DocumentCreated` levé par `NewFamilyDocument` ; `Close(false)` d'un document de famille pendant le run. Si l'un échoue, le flux passe à un enchaînement en deux temps (famille construite et enregistrée hors groupe, puis chargement sous groupe) — repli décrit en porte 3.
+- Revit 2026 (.NET 8, like the current add-in); no 2027-specific API used. The existing `REVIT2024_OR_GREATER` conditional compilation suffices.
+- IronPython 3.4 for the embedded scripts and the `body`; C# (Roslyn) possible for a `body` via `language: csharp` as in `run_modify`.
+- No new NuGet or Python package.
+- Family templates: those installed with Revit (`FamilyTemplatePath`). Revit 2026 installs only part of the library: a missing template is reported with the list of those that exist.
+- Revit behaviours to check first in Revit (gate 4, tracer bullet): `familyDoc.LoadFamily(project)` while a transaction group is open on the project; `SaveAs` of an owned document while the target's group is open; `DocumentCreated` raised by `NewFamilyDocument`; `Close(false)` of a family document during the run. If one fails, the flow moves to a two-stage sequence (family built and saved outside the group, then loaded under the group) — fallback described in gate 3.
 
-## Ce qui ne change pas
+## What does not change
 
-Le canal signé et le bail, `expected_document` obligatoire, une entrée « Annuler » par changement gardé, les reçus et l'historique, `run_query` toujours annulé, les délais, l'annulation d'un run en échec, l'interdiction d'écrire dans un document de l'utilisateur autre que la cible, le refus de fermer le document affiché, le bouton pause et la carte d'activité dans Revit. Aucune boîte de dialogue nouvelle dans Revit.
+The signed pipe and the lease, `expected_document` required, one "Undo" entry per kept change, receipts and history, `run_query` always rolled back, timeouts, rollback of a failed run, the ban on writing to a user document other than the target, the refusal to close the document shown, the pause button and the activity card in Revit. No new dialog box in Revit.
 
-## Annexe — les 30 gestes du critère 5 (à valider)
+## Appendix — the 30 actions of criterion 5 (to approve)
 
-Colonne « Voie » : l'outil prévu (existant ou nouveau), `run_modify` (script de l'assistant avec les aides) ou « impossible » avec l'équivalent proposé.
+"Route" column: the planned tool (existing or new), `run_modify` (assistant script with the helpers) or "impossible" with the proposed equivalent.
 
-| # | Geste du modeleur | Voie |
+| # | Modeller action | Route |
 |---|---|---|
-| 1 | Créer une famille de mobilier paramétrique (L × P × H, matériau, 3 types) | `create_family` |
-| 2 | Créer un modèle générique basé sur une face | `create_family` (gabarit basé face) |
-| 3 | Créer une famille d'éclairage avec source lumineuse | `create_family` (préprocesseur livré) |
-| 4 | Créer une étiquette de porte (numéro, largeur) | `create_family` (gabarit étiquette) |
-| 5 | Créer un symbole d'annotation générique | `create_family` |
-| 6 | Créer un cartouche A3 lié aux paramètres de feuille | `create_family` (gabarit cartouche) |
-| 7 | Créer un composant de détail paramétrique | `create_family` |
-| 8 | Créer un profil (plinthe, corniche) | `create_family` (gabarit profil) |
-| 9 | Ajouter un paramètre et une formule à une famille chargée, recharger | `edit_family` |
-| 10 | Ajouter un type à une famille chargée | `edit_family` |
-| 11 | Imbriquer une famille dans une autre | `edit_family` / `create_family` (charger dans le document possédé) |
-| 12 | Enregistrer une famille chargée dans la bibliothèque (`.rfa`) | `edit_family` avec `save_to`, sans modification |
-| 13 | Charger une famille de la bibliothèque | `load_family` (existant) |
-| 14 | Créer un type de mur de 5 couches | `set_type_layers` |
-| 15 | Créer un type de sol, de toit, de plafond avec couches | `set_type_layers` |
-| 16 | Créer un type de texte (police, taille, fond transparent) | `duplicate_family_type` + `set_type_parameters` |
-| 17 | Créer un type de cote | `duplicate_family_type` + `set_type_parameters` |
-| 18 | Créer un style de ligne (sous-catégorie, épaisseur, couleur, motif) | `run_modify` |
-| 19 | Créer un type de mur-rideau (quadrillage, montants, panneau) | `duplicate_family_type` + `set_type_parameters` |
-| 20 | Créer un type de garde-corps | `duplicate_family_type` + `set_type_parameters` ; la structure des lisses par `run_modify` dans la limite de l'API |
-| 21 | Poser des murs, sols, portes, fenêtres | `run_modify` |
-| 22 | Poser des cotes et des étiquettes | `run_modify` |
-| 23 | Créer une vue en plan, une coupe, une élévation | `run_modify` |
-| 24 | Créer une feuille et y placer des vues | `create_sheet` + `place_view_on_sheet` (existants) |
-| 25 | Créer une vue de légende | `run_modify` (duplication d'une légende existante : l'API ne crée pas de légende vide) |
-| 26 | Ouvrir un autre projet en arrière-plan et y créer un type | `open_document(background)` + outil d'écriture ciblé |
-| 27 | Enregistrer sous un nouveau nom | `save_document(save_as)` |
-| 28 | Créer une famille in situ | impossible par l'API → famille chargeable (`create_family`) |
-| 29 | Créer une nouvelle famille système (ex. une famille de murs) | impossible → nouveau type dans la famille existante |
-| 30 | Fermer le document affiché | impossible directement → l'assistant le dit ; fermer un autre document avec `close_document` |
+| 1 | Create a parametric furniture family (W × D × H, material, 3 types) | `create_family` |
+| 2 | Create a face-based generic model | `create_family` (face-based template) |
+| 3 | Create a lighting family with a light source | `create_family` (shipped preprocessor) |
+| 4 | Create a door tag (number, width) | `create_family` (tag template) |
+| 5 | Create a generic annotation symbol | `create_family` |
+| 6 | Create an A3 title block linked to the sheet parameters | `create_family` (title block template) |
+| 7 | Create a parametric detail component | `create_family` |
+| 8 | Create a profile (skirting, cornice) | `create_family` (profile template) |
+| 9 | Add a parameter and a formula to a loaded family, reload | `edit_family` |
+| 10 | Add a type to a loaded family | `edit_family` |
+| 11 | Nest a family in another | `edit_family` / `create_family` (load into the owned document) |
+| 12 | Save a loaded family to the library (`.rfa`) | `edit_family` with `save_to`, without changes |
+| 13 | Load a family from the library | `load_family` (existing) |
+| 14 | Create a 5-layer wall type | `set_type_layers` |
+| 15 | Create a floor, roof, ceiling type with layers | `set_type_layers` |
+| 16 | Create a text type (font, size, transparent background) | `duplicate_family_type` + `set_type_parameters` |
+| 17 | Create a dimension type | `duplicate_family_type` + `set_type_parameters` |
+| 18 | Create a line style (subcategory, weight, colour, pattern) | `run_modify` |
+| 19 | Create a curtain wall type (grid, mullions, panel) | `duplicate_family_type` + `set_type_parameters` |
+| 20 | Create a railing type | `duplicate_family_type` + `set_type_parameters`; the rail structure through `run_modify` within the limits of the API |
+| 21 | Place walls, floors, doors, windows | `run_modify` |
+| 22 | Place dimensions and tags | `run_modify` |
+| 23 | Create a plan view, a section, an elevation | `run_modify` |
+| 24 | Create a sheet and place views on it | `create_sheet` + `place_view_on_sheet` (existing) |
+| 25 | Create a legend view | `run_modify` (duplication of an existing legend: the API does not create an empty legend) |
+| 26 | Open another project in the background and create a type in it | `open_document(background)` + targeted write tool |
+| 27 | Save under a new name | `save_document(save_as)` |
+| 28 | Create an in-place family | impossible through the API → loadable family (`create_family`) |
+| 29 | Create a new system family (e.g. a wall family) | impossible → new type in the existing family |
+| 30 | Close the document shown | impossible directly → the assistant says so; close another document with `close_document` |

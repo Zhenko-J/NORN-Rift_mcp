@@ -1,13 +1,13 @@
 # Adding an M8 tool (ADR-043)
 
-Your domain is one fragment: `server/src/rift_mcp/m8/<domain>.py`. The working example is `server/src/rift_mcp/m8/core.py` (+ `addin/src/Rift.Scripting/Tools/list_scope_boxes.py`, `server/tests/unit/test_m8_core.py`). Exact templates: `02-architecture.md`, "Gabarits exacts".
+Your domain is one fragment: `server/src/rift_mcp/m8/<domain>.py`. The working example is `server/src/rift_mcp/m8/core.py` (+ `addin/src/Rift.Scripting/Tools/list_scope_boxes.py`, `server/tests/unit/test_m8_core.py`). Exact templates: `02-architecture.md`, "Exact templates".
 
 ## 1. Create these files (and only these)
 
 Always, once per domain:
 - `server/src/rift_mcp/m8/<domain>.py` defining `FRAGMENT = Fragment(domain="<domain>", title=...)`. Import only `from ..fragment import ...` at the top; import any other RIFT module inside the function that uses it.
 - `server/tests/unit/test_m8_<domain>.py`
-- `docs/plans/m8-everything/recette/<domain>.md` (French: what to check in Revit, observable and measured)
+- `docs/plans/m8-everything/acceptance/<domain>.md` (what to check in Revit, observable and measured)
 - `docs/plans/m8-everything/changelog/<domain>.md` (English, Keep a Changelog bullet(s); add a "For the integrator" list for anything a shared file needs)
 
 Then per tool:
@@ -28,7 +28,7 @@ Rules `validate()` enforces (it fails the tests otherwise): wave M8; one kind pe
 
 ## 2. Never edit
 
-`registry.py`, `tools/typed.py`, `tools/typed_m7.py`, `tools/operations.py`, `mode.py`, `lint.py`, `server.py`, `selftest.py`, `catalog.py`, `fragment.py`, `Tools/_common.py` (copy a helper into your script instead), `Host.cs`, `AcadHost.cs`, `TypedToolTests.cs`, `TypedToolConventionTests.cs`, `test_m8.py`, `CHANGELOG.md`, `05-recette.md`, `00-status.md`, `docs/PROTOCOL.md`, `SECURITY.md`. Exceptions: the `reliability` and `years` domains (core code by nature, merged first).
+`registry.py`, `tools/typed.py`, `tools/typed_m7.py`, `tools/operations.py`, `mode.py`, `lint.py`, `server.py`, `selftest.py`, `catalog.py`, `fragment.py`, `Tools/_common.py` (copy a helper into your script instead), `Host.cs`, `AcadHost.cs`, `TypedToolTests.cs`, `TypedToolConventionTests.cs`, `test_m8.py`, `CHANGELOG.md`, `05-acceptance.md`, `00-status.md`, `docs/PROTOCOL.md`, `SECURITY.md`. Exceptions: the `reliability` and `years` domains (core code by nature, merged first).
 
 ## 3. Run these commands (repository root)
 
