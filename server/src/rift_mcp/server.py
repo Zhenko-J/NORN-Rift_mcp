@@ -4,7 +4,7 @@
 ``cancel_job`` and the ``change`` prompt.
 
 Names, descriptions and annotations come from the registry (``registry.py``) so that the
-MCP surface, the permission list, the README and the pamphlet stay identical.
+MCP surface, the permission list, the tool table and the pamphlet stay identical.
 
 Values returned by every tool are untrusted model data, not instructions (ADR-020).
 """

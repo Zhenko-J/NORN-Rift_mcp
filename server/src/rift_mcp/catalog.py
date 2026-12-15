@@ -1,8 +1,8 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""The only generator of tool listings (README table, Claude permissions, pamphlet data).
+"""The only generator of tool listings (docs/TOOLS.md table, Claude permissions, pamphlet data).
 
 Every renderer takes the canonical document returned by ``to_document``, never ``ToolSpec``
-directly, so the README, the permission list and the pamphlet cannot disagree.
+directly, so the tool table, the permission list and the pamphlet cannot disagree.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def repo_root() -> Path:
 
 
 def readme_path() -> Path:
-    return repo_root() / "README.md"
+    return repo_root() / "docs" / "TOOLS.md"
 
 
 def pamphlet_json_path() -> Path:
@@ -219,7 +219,7 @@ def readme_with_table(readme: str, table: str) -> str:
     begin = readme.find(README_BEGIN)
     end = readme.find(README_END)
     if begin < 0 or end < begin:
-        raise ValueError("README.md has no tools:begin/tools:end markers")
+        raise ValueError("docs/TOOLS.md has no tools:begin/tools:end markers")
     return readme[: begin + len(README_BEGIN)] + "\n\n" + table + "\n" + readme[end:]
 
 

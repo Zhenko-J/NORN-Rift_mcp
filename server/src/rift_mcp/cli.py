@@ -4,8 +4,8 @@
 - ``serve`` — the MCP server over stdio (what the MCP client launches).
 - ``install claude [--scope user|local|project] [--print]`` — register the server through
   ``claude mcp add``; prints the command and the config block for other clients.
-- ``tools``, ``permissions``, ``schemas`` — listings generated from the registry: the README
-  table and ``docs/pamphlet/tools.json``, the Claude Code permission rules
+- ``tools``, ``permissions``, ``schemas`` — listings generated from the registry: the tool
+  table in ``docs/TOOLS.md`` and ``docs/pamphlet/tools.json``, the Claude Code permission rules
   (``docs/pamphlet/permissions.claude.json``), the input schemas of the shipped tools
   (``docs/pamphlet/schemas.json``). Each takes ``--check`` (CI) and ``--write``.
 - ``doctor`` — which Revit instance the server would talk to, and why the others are ignored.
@@ -84,7 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     listings: dict[str, argparse.ArgumentParser] = {}
     for name, help_text in (
-        ("tools", "the tool catalogue (README table, docs/pamphlet/tools.json)"),
+        ("tools", "the tool catalogue (docs/TOOLS.md table, docs/pamphlet/tools.json)"),
         ("permissions", "Claude Code permission rules of the shipped tools"),
         ("schemas", "input schemas of the shipped tools"),
     ):

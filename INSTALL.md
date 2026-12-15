@@ -84,7 +84,7 @@ uv run --directory server rift-mcp permissions --install --profile session
 
 (`setup.ps1 -WithPermissions -PermissionProfile session` during installation; `--profile ask` to go back.) `doctor` then reports the profile `session`. The rules alone: `rift-mcp permissions --format claude` or [`docs/pamphlet/permissions.claude.json`](docs/pamphlet/permissions.claude.json).
 
-**Where the assistant works.** In both modes the assistant works in the document shown in Revit, whatever its file name; every write names that document (`expected_document`). If you want it to work on a copy, ask it for a SANDBOX copy (a file name containing a marker such as `SANDBOX` as a separate word; see `sandbox_markers` in the [README, Configuration](README.md#configuration)). A kept change is one undo entry named `Agent: <title>`.
+**Where the assistant works.** In both modes the assistant works in the document shown in Revit, whatever its file name; every write names that document (`expected_document`). If you want it to work on a copy, ask it for a SANDBOX copy (a file name containing a marker such as `SANDBOX` as a separate word; see `sandbox_markers` in the [reference, Configuration](docs/REFERENCE.md#configuration)). A kept change is one undo entry named `Agent: <title>`.
 
 **The pause.** The large **server on** button in the RIFT panel pauses RIFT at once: every call is refused with `PAUSED` until you click again. Use it whenever you want the assistant out of your model.
 
@@ -154,4 +154,4 @@ uv run --directory server rift-mcp install claude
 | `AGENT_CONFLICT` | another assistant add-in is loaded in Revit; RIFT does not keep changes while it is | unload it, or set `"coexist_with_other_agents": true` in `%LOCALAPPDATA%\rift\config.json` and restart Revit |
 | `REVIT_BUSY` | a Revit dialog is open | close the dialog and ask again |
 
-More codes and their meaning: [README, Troubleshooting](README.md#troubleshooting). Security model and known limitations: [SECURITY.md](SECURITY.md) and [README](README.md#security-status-and-known-limitations).
+More codes and their meaning: [Troubleshooting](docs/TROUBLESHOOTING.md). Security model and known limitations: [SECURITY.md](SECURITY.md) and [docs/SAFETY.md](docs/SAFETY.md#security-status-and-known-limitations).
