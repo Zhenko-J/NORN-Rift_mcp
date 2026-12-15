@@ -1,131 +1,131 @@
-# Architecture : chantier UI — bandeau, fenêtres et carte d'activité (M5)
+# Architecture: UI workstream — ribbon, windows and activity card (M5)
 
-Porte 2, rédigée le 2026-10-13 après l'approbation de la porte 1 (`01-product.md`) et la lecture du code de M1 tranche 3 renommé RIFT (`672f181`). Conception seulement : rien de ce document n'entre dans le code avant la livraison de M2, sauf les éléments « tôt » (§ Calendrier) qui passent en M1 tranche 6.
+Gate 2, written on 2026-10-13 after the approval of gate 1 (`01-product.md`) and the reading of the code of M1 slice 3 renamed RIFT (`672f181`). Design only: nothing in this document enters the code before the delivery of M2, except the "early" items (§ Schedule) that go into M1 slice 6.
 
-## Code existant lu
+## Existing code read
 
-| Fichier | Ce qu'il fait aujourd'hui | Ce que le chantier en fait |
+| File | What it does today | What the workstream does with it |
 |---|---|---|
-| `addin/src/Rift.Addin/App.cs` | bootstrap : contexte isolé, `Start`/`Stop`/`Status`/`ProbePython` relayés par trois `MethodInfo`, construit le panneau `RIFT` de l'onglet `NORN` (deux boutons sans icône) | ne garde que le chargement du contexte, un seul relais `Host.Invoke(string command, object? arg)` et les classes de commande ; **la construction du ruban part dans `Rift.Revit`** (voir § Ruban) |
-| `addin/src/Rift.Addin/StatusCommand.cs`, `ProbePythonCommand.cs` | `IExternalCommand` → `TaskDialog` / sonde | remplacées par une base `RelayCommand` et une sous-classe vide par bouton (`ServerToggleCommand`, `StatusCommand`, `HistoryCommand`, `CardCommand`, `InboxCommand`, `ToolsCommand`, `ProbePythonCommand`) |
-| `addin/src/Rift.Core/Brand.cs` | nom affiché, identifiant, onglet, panneau (ADR-028) | inchangé ; seule source des chaînes de nom (critère 5) |
-| `addin/src/Rift.Revit/Host.cs` | assemble config, secret, découverte, dispatcher, moteur, journal, routeur, écouteur, carte ; `Status()` texte ; `SetActivityCard(bool)` | ajoute l'état de pause, le journal d'activité de séance, le ruban et les fenêtres ; `Status()` texte disparaît au profit de la fenêtre |
-| `addin/src/Rift.Revit/Ui/ActivityCard.cs` | carte WPF en code, sombre, couleurs en dur, liseré vert/rouge, `WS_EX_NOACTIVATE`, minuterie 6 s | même mécanique (ADR-023 intact), apparence Z_D01 par `Theme` et les primitives communes ; nouvel état « en pause » |
-| `addin/src/Rift.Revit/Ui/StatusReport.cs` | formatage texte du Status | devient le modèle de la fenêtre Status (`StatusSnapshot`), plus de texte brut |
-| `addin/src/Rift.Revit/Dispatch/RevitDispatcher.cs` | `ExternalEvent` unique, file de jobs + file d'actions UI (`EnqueueUi`) | inchangé ; la carte reste servie par `EnqueueUi` (jamais au-dessus d'une boîte modale) |
-| `addin/src/Rift.Core/Protocol/RequestRouter.cs` | décode, admet par le bail, exécute, `Completed(label, status, code, message)` | une porte de pause avant le bail ; `Completed` porte un `RequestRecord` (heure, durée, `run_id`, reçu) au lieu de quatre chaînes |
-| `addin/src/Rift.Core/Lease/LeaseManager.cs` | bail 60 s, `Revoke()` existe déjà, inutilisé | appelé par la pause |
-| `addin/src/Rift.Core/Protocol/ErrorCodes.cs`, `docs/PROTOCOL.md` | `PAUSED` déclaré, jamais renvoyé ; « Pause revokes the lease » écrit | `PAUSED` devient réel ; le protocole n'ajoute **aucune** op (la pause ne se commande que depuis Revit) |
-| `addin/src/Rift.Core/Config/RiftConfig.cs` | `activity_card`, marqueurs, patrons, `start_timeout_s` ; `Save` atomique existe | ajoute `developer` (bool) ; `Save` sert à mémoriser l'interrupteur de carte |
-| `addin/src/Rift.Core/Journal/RunJournal.cs` | `runs\<utc>-<run_id>\` + `runs-index.jsonl` (runs de script seulement) | non lu par l'interface : History vit sur la séance en mémoire (voir point 3) |
-| `addin/BannedSymbols.txt` | `System.Diagnostics.Process` interdit dans l'add-in (SECURITY.md) | conservé : pèse sur le bouton `open log folder` (point 5) |
-| `docs/pamphlet/tools.json` | catalogue généré par `catalog.py` (ADR-027) : nom, vague, risque, statut, annotations, origine, description | embarqué tel quel dans `Rift.Revit` pour la fenêtre catalogue |
-| `server/src/rift_mcp/` (client, outils) | traduit les codes add-in en erreurs MCP | ajoute le message de `PAUSED` (« paused by the user in Revit ») sans nouvel essai automatique |
-| `addin/tests/Rift.Tests/ArchitectureTests.cs` | règles d'architecture (dépendances, pas de XAML…) | étendu par les règles du chantier (couleurs, nom, focus) |
-| Z_D01 `design.md` (dépôt de design du mainteneur, hors dépôt RIFT) | valeurs reprises dans `01-product.md` § Langage visuel | référence ; seules les valeurs de la porte 1 entrent dans `Theme.cs` |
+| `addin/src/Rift.Addin/App.cs` | bootstrap: isolated context, `Start`/`Stop`/`Status`/`ProbePython` relayed through three `MethodInfo`, builds the `RIFT` panel of the `NORN` tab (two buttons without icons) | keeps only the context loading, a single relay `Host.Invoke(string command, object? arg)` and the command classes; **the construction of the ribbon moves to `Rift.Revit`** (see § Ribbon) |
+| `addin/src/Rift.Addin/StatusCommand.cs`, `ProbePythonCommand.cs` | `IExternalCommand` → `TaskDialog` / probe | replaced by a `RelayCommand` base and an empty subclass per button (`ServerToggleCommand`, `StatusCommand`, `HistoryCommand`, `CardCommand`, `InboxCommand`, `ToolsCommand`, `ProbePythonCommand`) |
+| `addin/src/Rift.Core/Brand.cs` | displayed name, identifier, tab, panel (ADR-028) | unchanged; single source of the name strings (criterion 5) |
+| `addin/src/Rift.Revit/Host.cs` | assembles config, secret, discovery, dispatcher, engine, log, router, listener, card; text `Status()`; `SetActivityCard(bool)` | adds the pause state, the session activity log, the ribbon and the windows; text `Status()` disappears in favour of the window |
+| `addin/src/Rift.Revit/Ui/ActivityCard.cs` | WPF card in code, dark, hard-coded colours, green/red border strip, `WS_EX_NOACTIVATE`, 6 s timer | same mechanics (ADR-023 intact), Z_D01 look through `Theme` and the common primitives; new "paused" state |
+| `addin/src/Rift.Revit/Ui/StatusReport.cs` | text formatting of Status | becomes the model of the Status window (`StatusSnapshot`), no more plain text |
+| `addin/src/Rift.Revit/Dispatch/RevitDispatcher.cs` | single `ExternalEvent`, job queue + UI action queue (`EnqueueUi`) | unchanged; the card stays served by `EnqueueUi` (never on top of a modal box) |
+| `addin/src/Rift.Core/Protocol/RequestRouter.cs` | decodes, admits through the lease, executes, `Completed(label, status, code, message)` | a pause gate before the lease; `Completed` carries a `RequestRecord` (time, duration, `run_id`, receipt) instead of four strings |
+| `addin/src/Rift.Core/Lease/LeaseManager.cs` | 60 s lease, `Revoke()` already exists, unused | called by the pause |
+| `addin/src/Rift.Core/Protocol/ErrorCodes.cs`, `docs/PROTOCOL.md` | `PAUSED` declared, never returned; "Pause revokes the lease" written | `PAUSED` becomes real; the protocol adds **no** op (the pause is only commanded from Revit) |
+| `addin/src/Rift.Core/Config/RiftConfig.cs` | `activity_card`, markers, patterns, `start_timeout_s`; atomic `Save` exists | adds `developer` (bool); `Save` is used to remember the card switch |
+| `addin/src/Rift.Core/Journal/RunJournal.cs` | `runs\<utc>-<run_id>\` + `runs-index.jsonl` (script runs only) | not read by the interface: History lives on the in-memory session (see point 3) |
+| `addin/BannedSymbols.txt` | `System.Diagnostics.Process` forbidden in the add-in (SECURITY.md) | kept: weighs on the `open log folder` button (point 5) |
+| `docs/pamphlet/tools.json` | catalogue generated by `catalog.py` (ADR-027): name, wave, risk, status, annotations, origin, description | embedded as is in `Rift.Revit` for the catalogue window |
+| `server/src/rift_mcp/` (client, tools) | translates add-in codes into MCP errors | adds the `PAUSED` message ("paused by the user in Revit") without automatic retry |
+| `addin/tests/Rift.Tests/ArchitectureTests.cs` | architecture rules (dependencies, no XAML…) | extended with the workstream's rules (colours, name, focus) |
+| Z_D01 `design.md` (maintainer's design repository, outside the RIFT repository) | values taken over in `01-product.md` § Common visual language | reference; only the gate 1 values enter `Theme.cs` |
 
-Constats qui orientent l'architecture :
+Findings that steer the architecture:
 
-1. Le bootstrap ne référence que l'API Revit (ADR-021), mais les images du ruban sont des `ImageSource` WPF. Comme `Host.Start` reçoit déjà `UIControlledApplication` dans le contexte isolé, **c'est `Rift.Revit` qui peut construire le ruban** : un `PushButtonData` ne nomme la commande que par chaîne (chemin de `Rift.Addin.dll` et nom de classe), et WPF se résout dans le contexte par défaut des deux côtés, donc aucun problème d'identité de type.
-2. `pack://` n'est pas sûr dans le contexte isolé (ADR-023) : aucune ressource WPF compilée ; les ressources (catalogue, icônes) sont des ressources de manifeste lues par `Assembly.GetManifestResourceStream`.
-3. `PAUSED` et `Revoke()` existent déjà : la pause est une porte dans le routeur, pas un nouveau composant de transport.
-4. `Process` est interdit dans l'add-in : ouvrir l'Explorateur demande soit une exception à cette règle, soit un autre geste.
+1. The bootstrap only references the Revit API (ADR-021), but the ribbon images are WPF `ImageSource`s. Since `Host.Start` already receives `UIControlledApplication` in the isolated context, **it is `Rift.Revit` that can build the ribbon**: a `PushButtonData` only names the command by string (path of `Rift.Addin.dll` and class name), and WPF resolves in the default context on both sides, so no type identity problem.
+2. `pack://` is not safe in the isolated context (ADR-023): no compiled WPF resource; resources (catalogue, icons) are manifest resources read through `Assembly.GetManifestResourceStream`.
+3. `PAUSED` and `Revoke()` already exist: the pause is a gate in the router, not a new transport component.
+4. `Process` is forbidden in the add-in: opening Explorer requires either an exception to that rule or another gesture.
 
-## Ce que ça touche
+## What it touches
 
-**Add-in, `Rift.Core` (sans Revit, testable en xUnit)**
+**Add-in, `Rift.Core` (without Revit, testable in xUnit)**
 
-- `Control/PauseGate` : état `running | paused`, horodatage et origine de la pause ; `Pause()` révoque le bail et annule les jobs non démarrés ; lu par le routeur avant le bail.
-- `Activity/RequestRecord` (heure UTC, libellé d'outil, statut, code, message, durée, `run_id`, `ChangeSummary?`) et `Activity/ActivityLog` : tampon circulaire de séance (500 entrées), compteurs, instantané immuable sous verrou. Alimenté par `RequestRouter.Completed` et par les refus du tube (`UNAUTHORIZED`).
-- `Activity/ChangeSummary` (M2) : ajoutés / modifiés / supprimés par catégorie + raison `record_change`, extraits de `result.changes` de la réponse ; vide en M1.
-- `Config/RiftConfig` : champ `developer`.
+- `Control/PauseGate`: state `running | paused`, timestamp and origin of the pause; `Pause()` revokes the lease and cancels the jobs not started; read by the router before the lease.
+- `Activity/RequestRecord` (UTC time, tool label, status, code, message, duration, `run_id`, `ChangeSummary?`) and `Activity/ActivityLog`: circular session buffer (500 entries), counters, immutable snapshot under lock. Fed by `RequestRouter.Completed` and by the pipe's refusals (`UNAUTHORIZED`).
+- `Activity/ChangeSummary` (M2): added / modified / deleted per category + `record_change` reason, extracted from the response's `result.changes`; empty in M1.
+- `Config/RiftConfig`: `developer` field.
 
-**Add-in, `Rift.Revit/Ui` (WPF en code, sans XAML)**
+**Add-in, `Rift.Revit/Ui` (WPF in code, without XAML)**
 
-- `Theme.cs` : toutes les couleurs, rayons, tailles, police, ombre, durées de la porte 1 ; pinceaux gelés ; détection « réduire les animations » (`SystemParameters.ClientAreaAnimation`).
-- `Kit/` — primitives Z_D01 construites en code : `CardPanel`, `Numeral`, `MicroLabel`, `Aside`, `Pastille` (pleine / orange / rouge / vide), `PastilleGrid` (7 par ligne), `InsetTile`, `GhostButton`, `Switch`, `DataTable` ; une seule règle d'accent par vue appliquée par la fenêtre, pas par la primitive.
-- `Icons.cs` : tracés Lucide (données de chemin SVG, licence ISC) rendus au démarrage en `BitmapSource` 16 et 32 px à l'échelle du moniteur (point 4).
-- `Ribbon.cs` : crée ou réutilise l'onglet `NORN` (convention ADR-028 §7), le panneau `RIFT` et ses boutons ; garde les références `PushButton` pour permuter libellé et icône du bouton on/off et griser `inbox`.
-- `ActivityCard.cs` : restylée ; état « en pause ».
-- `Windows/RiftWindow` (base : propriétaire = fenêtre principale de Revit, non topmost, une instance par fenêtre, rafraîchissement par minuterie de 1 s tant qu'elle est visible), `StatusWindow`, `HistoryWindow`, `ToolsWindow`, `InboxWindow` (M4).
-- `ViewModels/` (testables sans WPF) : `StatusSnapshot`, `HistoryView` (lignes, grille de pastilles, compteurs), `ToolCatalog` (lecture de `tools.json`, filtres par risque), `InboxView` (M4).
+- `Theme.cs`: all colours, radii, sizes, font, shadow, durations of gate 1; frozen brushes; "reduce animations" detection (`SystemParameters.ClientAreaAnimation`).
+- `Kit/` — Z_D01 primitives built in code: `CardPanel`, `Numeral`, `MicroLabel`, `Aside`, `Pastille` (solid / orange / red / empty), `PastilleGrid` (7 per row), `InsetTile`, `GhostButton`, `Switch`, `DataTable`; a single accent rule per view enforced by the window, not by the primitive.
+- `Icons.cs`: Lucide paths (SVG path data, ISC licence) rendered at start-up as 16 and 32 px `BitmapSource` at the monitor's scale (point 4).
+- `Ribbon.cs`: creates or reuses the `NORN` tab (ADR-028 §7 convention), the `RIFT` panel and its buttons; keeps the `PushButton` references to swap the label and icon of the on/off button and grey out `inbox`.
+- `ActivityCard.cs`: restyled; "paused" state.
+- `Windows/RiftWindow` (base: owner = Revit's main window, not topmost, one instance per window, refresh by a 1 s timer while it is visible), `StatusWindow`, `HistoryWindow`, `ToolsWindow`, `InboxWindow` (M4).
+- `ViewModels/` (testable without WPF): `StatusSnapshot`, `HistoryView` (rows, dot grid, counters), `ToolCatalog` (reading of `tools.json`, filters by risk), `InboxView` (M4).
 
-**Add-in, `Rift.Addin`** : `App.cs` réduit (chargement, `Invoke`), `RelayCommand` + une classe par bouton. Le bootstrap ne référence toujours que l'API Revit.
+**Add-in, `Rift.Addin`**: reduced `App.cs` (loading, `Invoke`), `RelayCommand` + one class per button. The bootstrap still only references the Revit API.
 
-**Serveur** : message et traitement de `PAUSED` dans le client (pas de nouvel essai, pas de nouveau bail tant que l'appel suivant n'est pas fait) ; aucune nouvelle op ni nouvel outil. `catalog.py` inchangé : `tools.json` est déjà la source unique du catalogue.
+**Server**: message and handling of `PAUSED` in the client (no retry, no new lease until the next call is made); no new op nor new tool. `catalog.py` unchanged: `tools.json` is already the single source of the catalogue.
 
-**Build** : `Rift.Revit.csproj` embarque `docs/pamphlet/tools.json` (lien `EmbeddedResource`) ; la CI vérifie déjà que `tools.json` est à jour (`rift-mcp tools --check`).
+**Build**: `Rift.Revit.csproj` embeds `docs/pamphlet/tools.json` (`EmbeddedResource` link); the CI already checks that `tools.json` is up to date (`rift-mcp tools --check`).
 
-**Documentation** : `docs/DECISIONS.md` (ADR-029 « architecture de l'interface dans Revit », voir § Points à trancher), `docs/PROTOCOL.md` (sémantique de `PAUSED`), `THIRD_PARTY.md` (Lucide, ISC), `SECURITY.md` (pause = coupure côté add-in), README (captures), CHANGELOG.
+**Documentation**: `docs/DECISIONS.md` (ADR-029 "architecture of the interface in Revit", see § Points to decide), `docs/PROTOCOL.md` (semantics of `PAUSED`), `THIRD_PARTY.md` (Lucide, ISC), `SECURITY.md` (pause = cut-off on the add-in side), README (captures), CHANGELOG.
 
-**Rien dans le modèle Revit** : aucun paramètre, aucune page Notion, aucun gabarit n'est touché.
+**Nothing in the Revit model**: no parameter, no Notion page, no template is touched.
 
-## Flux de bout en bout
+## End-to-end flows
 
-**A. Démarrage de Revit**
-1. `App.OnStartup` charge `Rift.Revit` dans le contexte `rift` et appelle `Host.Start(app, bootstrapPath)`.
-2. `Host.Start` assemble comme aujourd'hui, puis crée `PauseGate`, `ActivityLog`, rend les icônes (`Icons`), construit le ruban (`Ribbon.Build`) : chaque `PushButtonData` nomme `Rift.Addin.dll` et la classe de commande ; « Probe Python » n'est ajouté que si `developer: true`.
-3. La carte est créée comme aujourd'hui, stylée par `Theme`.
+**A. Revit start-up**
+1. `App.OnStartup` loads `Rift.Revit` in the `rift` context and calls `Host.Start(app, bootstrapPath)`.
+2. `Host.Start` assembles as today, then creates `PauseGate`, `ActivityLog`, renders the icons (`Icons`), builds the ribbon (`Ribbon.Build`): each `PushButtonData` names `Rift.Addin.dll` and the command class; "Probe Python" is only added if `developer: true`.
+3. The card is created as today, styled by `Theme`.
 
-**B. Clic sur on / off (critère 1)**
-1. Revit exécute `ServerToggleCommand.Execute` (thread de l'API) → `App.Invoke("server.toggle", uiapp)` → `Host.Invoke`.
-2. `PauseGate.Pause()` : état `paused` ; `LeaseManager.Revoke()` ; les jobs encore en file et non démarrés sont annulés avec `PAUSED` (`JobTable.TryCancelBeforeStart`) ; un job déjà en cours **termine** (il est dans une transaction ou un groupe sur le thread de Revit, qu'on ne peut pas interrompre proprement avant `cancel` de M2).
-3. `Ribbon.SetPaused(true)` permute libellé, icône et info-bulle ; la carte affiche la pastille vide `paused by you`.
-4. Côté tube, toute requête authentifiée passe par `RequestRouter` : la porte de pause répond `refused / PAUSED` **avant** le bail et avant toute exécution ; l'écouteur reste ouvert (le client reçoit une réponse claire au lieu d'un tube absent). Les refus `UNAUTHORIZED` restent ceux de l'authentification.
-5. Second clic : `Resume()`, bouton permuté, le premier appel suivant reprend le bail comme un client inactif.
+**B. Click on on / off (criterion 1)**
+1. Revit executes `ServerToggleCommand.Execute` (API thread) → `App.Invoke("server.toggle", uiapp)` → `Host.Invoke`.
+2. `PauseGate.Pause()`: state `paused`; `LeaseManager.Revoke()`; jobs still queued and not started are cancelled with `PAUSED` (`JobTable.TryCancelBeforeStart`); a job already running **finishes** (it is in a transaction or a group on Revit's thread, which cannot be cleanly interrupted before M2's `cancel`).
+3. `Ribbon.SetPaused(true)` swaps label, icon and tooltip; the card shows the empty dot `paused by you`.
+4. On the pipe side, every authenticated request goes through `RequestRouter`: the pause gate answers `refused / PAUSED` **before** the lease and before any execution; the listener stays open (the client receives a clear answer instead of a missing pipe). `UNAUTHORIZED` refusals remain those of authentication.
+5. Second click: `Resume()`, button swapped, the first following call takes the lease back like an idle client.
 
-**C. Une requête de l'assistant (carte et History, critères 2 et 4)**
-1. Tube → authentification → pause → bail → handler / job (inchangé).
-2. `Completed(RequestRecord)` sur le thread du tube → `ActivityLog.Add` (verrou court, aucun appel Revit) **et** `EnqueueUi(card.Show…)` : la carte reste servie par l'`ExternalEvent`, donc jamais au-dessus d'une boîte modale, jamais de focus (ADR-023).
-3. Une fenêtre History ouverte lit `ActivityLog.Snapshot()` à chaque tic de sa minuterie (1 s, thread de l'interface) : pas de poussée inter-threads, pas d'appel à l'API Revit depuis une fenêtre.
+**C. A request from the assistant (card and History, criteria 2 and 4)**
+1. Pipe → authentication → pause → lease → handler / job (unchanged).
+2. `Completed(RequestRecord)` on the pipe thread → `ActivityLog.Add` (short lock, no Revit call) **and** `EnqueueUi(card.Show…)`: the card stays served by the `ExternalEvent`, so never on top of a modal box, never focus (ADR-023).
+3. An open History window reads `ActivityLog.Snapshot()` at each tick of its timer (1 s, interface thread): no cross-thread push, no call to the Revit API from a window.
 
-**D. Fenêtres ouvertes par l'utilisateur (Status, History, Tools, Inbox)**
-1. Bouton → commande → `Host.Invoke("status" | "history" | "tools" | "inbox")` sur le thread de l'API, donc le thread de l'interface de Revit.
-2. `RiftWindow.ShowOrActivate()` : crée la fenêtre la première fois (propriétaire = `MainWindowHandle`, non modale, non topmost), sinon la ramène devant. Elle prend le focus puisqu'elle suit un clic (critère 4).
-3. Status lit un `StatusSnapshot` (version, tube, appels servis, détenteur et depuis, génération, dernier refus, moteur, état de pause, carte) ; son interrupteur `activity card` écrit `config.json` (`RiftConfig.Save`) et bascule la carte ; son bouton `pause` passe par le même `PauseGate` que le ruban.
-4. Tools lit `tools.json` embarqué une fois (numéral = nombre d'outils, pastille pleine = `implemented`, vide = `designed`, filtre par `risk`).
-5. Inbox (M4) lit les propositions de commandes figées ; `accept script` / `reject script` écrivent la décision ; jamais d'acceptation implicite (ADR-020). Bouton grisé tant que la file est vide.
+**D. Windows opened by the user (Status, History, Tools, Inbox)**
+1. Button → command → `Host.Invoke("status" | "history" | "tools" | "inbox")` on the API thread, hence Revit's interface thread.
+2. `RiftWindow.ShowOrActivate()`: creates the window the first time (owner = `MainWindowHandle`, modeless, not topmost), otherwise brings it to the front. It takes focus since it follows a click (criterion 4).
+3. Status reads a `StatusSnapshot` (version, pipe, calls served, holder and since when, generation, last refusal, engine, pause state, card); its `activity card` switch writes `config.json` (`RiftConfig.Save`) and toggles the card; its `pause` button goes through the same `PauseGate` as the ribbon.
+4. Tools reads the embedded `tools.json` once (numeral = number of tools, solid dot = `implemented`, empty = `designed`, filter by `risk`).
+5. Inbox (M4) reads the baked-command proposals; `accept script` / `reject script` write the decision; never an implicit acceptance (ADR-020). Button greyed out while the queue is empty.
 
-**E. Reçus de changement (M2 et après)**
-`run_modify` et les outils typés d'écriture renvoient `changes` (ADR-026 §2) ; le routeur en extrait un `ChangeSummary` (comptes par catégorie, raison) dans le `RequestRecord`, que History affiche. Le chantier ne définit pas le format de `changes` : il le consomme tel que M2 le fixera.
+**E. Change receipts (M2 and after)**
+`run_modify` and the typed write tools return `changes` (ADR-026 §2); the router extracts a `ChangeSummary` from it (counts per category, reason) into the `RequestRecord`, which History displays. The workstream does not define the format of `changes`: it consumes it as M2 will fix it.
 
-## Données et paramètres Revit
+## Revit data and parameters
 
-- **Lus dans le modèle** : rien de plus qu'aujourd'hui. Les fenêtres n'appellent jamais l'API Revit ; elles lisent des instantanés en mémoire. Seuls les noms de catégorie des reçus (M2) apparaissent, jamais de valeur de paramètre ni de contenu de script (ADR-005, ADR-023).
-- **Créés ou modifiés dans le modèle** : rien. Aucun paramètre partagé, aucun binding, aucune catégorie.
-- **Hors modèle** : `%LOCALAPPDATA%\rift\config.json` gagne `developer` et voit `activity_card` écrit par l'interrupteur ; l'état de pause **n'est pas** mémorisé (point 2) ; History ne persiste rien (la trace durable reste `runs\` et le journal de l'add-in).
-- **Ressources embarquées** : `tools.json` (régénéré, déjà vérifié en CI) ; tracés d'icônes Lucide dans le code (`Icons.cs`).
+- **Read in the model**: nothing more than today. The windows never call the Revit API; they read in-memory snapshots. Only the category names of the receipts (M2) appear, never a parameter value nor script content (ADR-005, ADR-023).
+- **Created or modified in the model**: nothing. No shared parameter, no binding, no category.
+- **Outside the model**: `%LOCALAPPDATA%\rift\config.json` gains `developer` and sees `activity_card` written by the switch; the pause state is **not** remembered (point 2); History persists nothing (the durable trace remains `runs\` and the add-in's log).
+- **Embedded resources**: `tools.json` (regenerated, already checked in CI); Lucide icon paths in the code (`Icons.cs`).
 
-## Dépendances et runtime
+## Dependencies and runtime
 
-- **Revit 2026** (`net8.0-windows`, configuration `R26`), seule cible construite aujourd'hui. Revit 2027 passera en `net10.0-windows` (`Directory.Build.props` le prévoit) : WPF en code et `PushButton` ne changent pas ; à revérifier à l'ajout de `R27` (rappel de la note de migration .NET 10 du second cerveau). Les années ≤ 2024 (`net48`) ne sont pas visées par ce chantier.
-- **WPF** : `PresentationFramework`/`PresentationCore` du cadre partagé `Microsoft.WindowsDesktop.App`, résolus dans le contexte par défaut de Revit, absents de `Rift.Revit.deps.json` (comme la carte depuis M1). Aucun XAML, aucun `pack://`, aucune ressource BAML.
-- **Ruban** : `UIControlledApplication.CreateRibbonTab/CreateRibbonPanel`, `PushButton.ItemText/LargeImage/Image/ToolTip/Enabled` modifiés sur le thread de l'API (dans une commande ou une action `EnqueueUi`). L'API n'a pas de bouton bascule : la permutation est la seule voie.
-- **Icônes** : Lucide (ISC), données de chemin copiées dans `Icons.cs` avec l'avis de licence ; rendu par `Geometry.Parse` + `RenderTargetBitmap`. Aucune dépendance de développement (ni Python, ni Cairo).
-- **Police** : Consolas, présente sur tout Windows ; repli `Courier New` déclaré dans `Theme`.
-- **Aucun nouveau paquet NuGet**, aucune dépendance ajoutée côté serveur. `BannedSymbols.txt` inchangé (sous réserve du point 5).
-- **IronPython** : non concerné.
+- **Revit 2026** (`net8.0-windows`, `R26` configuration), the only target built today. Revit 2027 will move to `net10.0-windows` (`Directory.Build.props` anticipates it): WPF in code and `PushButton` do not change; to recheck when `R27` is added (reminder of the .NET 10 migration note of the second brain). Years ≤ 2024 (`net48`) are not targeted by this workstream.
+- **WPF**: `PresentationFramework`/`PresentationCore` from the `Microsoft.WindowsDesktop.App` shared framework, resolved in Revit's default context, absent from `Rift.Revit.deps.json` (like the card since M1). No XAML, no `pack://`, no BAML resource.
+- **Ribbon**: `UIControlledApplication.CreateRibbonTab/CreateRibbonPanel`, `PushButton.ItemText/LargeImage/Image/ToolTip/Enabled` modified on the API thread (in a command or an `EnqueueUi` action). The API has no toggle button: swapping is the only way.
+- **Icons**: Lucide (ISC), path data copied into `Icons.cs` with the licence notice; rendered by `Geometry.Parse` + `RenderTargetBitmap`. No development dependency (neither Python nor Cairo).
+- **Font**: Consolas, present on every Windows; `Courier New` fallback declared in `Theme`.
+- **No new NuGet package**, no dependency added on the server side. `BannedSymbols.txt` unchanged (subject to point 5).
+- **IronPython**: not concerned.
 
-## Calendrier
+## Schedule
 
-| Quand | Ce qui entre dans le code |
+| When | What enters the code |
 |---|---|
-| M1 tranche 6 (« tôt », sans attendre les portes 3-4 de ce chantier) | `Theme.cs`, carte restylée, icônes pour les boutons existants, « Probe Python » derrière `developer`, interrupteur de carte dans le Status actuel ; le ruban passe dans `Rift.Revit` si la tranche 6 touche déjà `App.cs` |
-| Après M2 (ce chantier, portes 3-4 approuvées) | `PauseGate` et bouton on/off, `ActivityLog`, fenêtres Status, History, Tools, kit Z_D01 ; reçus de M2 dans History |
-| Après M4 | Inbox des commandes figées |
+| M1 slice 6 ("early", without waiting for gates 3-4 of this workstream) | `Theme.cs`, restyled card, icons for the existing buttons, "Probe Python" behind `developer`, card switch in the current Status; the ribbon moves to `Rift.Revit` if slice 6 already touches `App.cs` |
+| After M2 (this workstream, gates 3-4 approved) | `PauseGate` and on/off button, `ActivityLog`, Status, History, Tools windows, Z_D01 kit; M2 receipts in History |
+| After M4 | Inbox of baked commands |
 
-**Écart signalé** : la porte 1 fait de la pause un critère du chantier (M5), alors que `00-status.md` notait « op `pause` dès M1 T2 ». Aucune op `pause` n'a été écrite en M1 T2 et l'architecture ci-dessus n'en a pas besoin (la pause se commande depuis Revit, pas depuis le tube). Rien à rattraper en M1.
+**Deviation reported**: gate 1 makes the pause a criterion of the workstream (M5), whereas `00-status.md` noted "`pause` op from M1 T2". No `pause` op was written in M1 T2 and the architecture above does not need one (the pause is commanded from Revit, not from the pipe). Nothing to catch up in M1.
 
-## Points à trancher à la porte 2 (proposés, à confirmer)
+## Points to decide at gate 2 (proposed, to confirm)
 
-1. **Le ruban se construit dans `Rift.Revit`, le bootstrap ne garde que les commandes.** `App.cs` passe le chemin de `Rift.Addin.dll` à `Host.Start` ; un seul relais `Host.Invoke(string, object?)` remplace les `MethodInfo` un par un. Bénéfice : le bootstrap reste sans WPF et sans logique, les icônes et l'état du bouton vivent à côté de ce qui les change. → ADR-029 §1.
-2. **La pause n'est pas mémorisée** : Revit redémarre toujours avec le serveur actif. La pause sert à « reprendre la main maintenant » ; la mémoriser créerait un serveur muet dont on a oublié la cause. Une pause coupe tout appel authentifié (y compris `get_context`), révoque le bail, annule les jobs non démarrés, laisse finir celui qui tourne. → ADR-029 §2.
-3. **History = séance en mémoire** (500 dernières demandes), pas une lecture de `runs-index.jsonl` : l'index ne couvre que les runs de script, pas `get_context`, les refus ni les outils typés. Conséquence de produit : le micro-libellé `REQUESTS TODAY` devient **`THIS SESSION`** (la séance Revit, qui est ce que mesure le critère 2). Correction mineure de la porte 1 à valider avec celle-ci.
-4. **Icônes rendues à l'exécution depuis les tracés Lucide**, plutôt que des PNG produits par un script Python et commités (`tools/gen_icons.py` prévu dans `00-status.md`) : nettes à toute échelle d'affichage, aucune chaîne d'outils de développement, aucun binaire dans le dépôt. Repli si le ruban de Revit les rend flous : PNG générés de la même façon au build.
-5. **`open log folder` sans lancer de processus.** `System.Diagnostics.Process` est interdit dans l'add-in (SECURITY.md, analyseur). Deux options :
-   - **(a, recommandée)** le bouton devient **`copy log path`** : chemin copié dans le presse-papiers, affiché en clair dans la tuile « journal » ; la promesse « l'add-in ne lance jamais de processus » reste vérifiable par l'analyseur sans exception ;
-   - (b) `ShellExecuteW("open", dossier)` par P/Invoke, limité au dossier `%LOCALAPPDATA%\rift\logs` : garde le bouton de la porte 1, mais crée une exception documentée à une règle de sécurité (Explorer est lancé par le shell).
-   Le choix (a) modifie un libellé de la porte 1 (`open log folder` → `copy log path`).
-6. **Fenêtres non modales, une instance chacune, rafraîchies par minuterie** (1 s, uniquement visibles) plutôt que par notification inter-threads : aucune fenêtre n'appelle l'API Revit ni ne reçoit d'événement du thread du tube ; la carte reste la seule surface poussée, par l'`ExternalEvent` (ADR-023).
-7. **Contrôle automatique d'une partie de Z_D01 et du critère 5 dans `ArchitectureTests`** : aucune couleur, police ni rayon littéral hors de `Theme.cs` ; aucune occurrence de `"RIFT"`/`"NORN"` hors de `Brand.cs` ; aucune fenêtre `Topmost`. L'auto-contrôle visuel en cinq points reste une recette manuelle avec captures.
-8. **Inbox (M4) : stockage fichier dans `%LOCALAPPDATA%\rift\bake\`** (propositions, décisions, empreinte du script accepté) ; le format exact est laissé à M4, ce chantier ne fixe que « l'interface lit, la décision humaine écrit, rien n'est automatique ».
+1. **The ribbon is built in `Rift.Revit`, the bootstrap keeps only the commands.** `App.cs` passes the path of `Rift.Addin.dll` to `Host.Start`; a single relay `Host.Invoke(string, object?)` replaces the `MethodInfo`s one by one. Benefit: the bootstrap stays without WPF and without logic, the icons and the button state live next to what changes them. → ADR-029 §1.
+2. **The pause is not remembered**: Revit always restarts with the server active. The pause serves to "take back control now"; remembering it would create a mute server whose cause has been forgotten. A pause cuts off every authenticated call (including `get_context`), revokes the lease, cancels the jobs not started, lets the running one finish. → ADR-029 §2.
+3. **History = in-memory session** (last 500 requests), not a reading of `runs-index.jsonl`: the index only covers script runs, not `get_context`, refusals nor typed tools. Product consequence: the micro-label `REQUESTS TODAY` becomes **`THIS SESSION`** (the Revit session, which is what criterion 2 measures). Minor correction of gate 1 to be approved together with this one.
+4. **Icons rendered at run time from the Lucide paths**, rather than PNGs produced by a Python script and committed (`tools/gen_icons.py` planned in `00-status.md`): sharp at any display scale, no development toolchain, no binary in the repository. Fallback if Revit's ribbon renders them blurry: PNGs generated the same way at build time.
+5. **`open log folder` without launching a process.** `System.Diagnostics.Process` is forbidden in the add-in (SECURITY.md, analyser). Two options:
+   - **(a, recommended)** the button becomes **`copy log path`**: path copied to the clipboard, displayed in full in the "log" tile; the promise "the add-in never launches a process" stays verifiable by the analyser without exception;
+   - (b) `ShellExecuteW("open", folder)` by P/Invoke, limited to the `%LOCALAPPDATA%\rift\logs` folder: keeps the gate 1 button, but creates a documented exception to a security rule (Explorer is launched by the shell).
+   Choice (a) changes a gate 1 label (`open log folder` → `copy log path`).
+6. **Modeless windows, one instance each, refreshed by a timer** (1 s, only when visible) rather than by cross-thread notification: no window calls the Revit API nor receives an event from the pipe thread; the card remains the only pushed surface, through the `ExternalEvent` (ADR-023).
+7. **Automatic check of part of Z_D01 and of criterion 5 in `ArchitectureTests`**: no literal colour, font or radius outside `Theme.cs`; no occurrence of `"RIFT"`/`"NORN"` outside `Brand.cs`; no `Topmost` window. The five-point visual self-check remains a manual acceptance with captures.
+8. **Inbox (M4): file storage in `%LOCALAPPDATA%\rift\bake\`** (proposals, decisions, fingerprint of the accepted script); the exact format is left to M4, this workstream only fixes "the interface reads, the human decision writes, nothing is automatic".

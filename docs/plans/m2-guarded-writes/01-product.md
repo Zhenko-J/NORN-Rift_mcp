@@ -1,38 +1,38 @@
-# Produit : M2 — écritures gardées
+# Product: M2 — guarded writes
 
-Rédigé le 2026-10-13 (autopilote, à valider par le mainteneur).
+Drafted on 2026-10-13 (autopilot, to be validated by the maintainer).
 
-## Problème
+## Problem
 
-Avec M1, l'assistant peut regarder la maquette sans pouvoir la toucher. Dès qu'il faut *faire* quelque chose — renommer vingt gabarits de vue, créer un filtre, corriger un paramètre sur cent feuilles — le BIM manager repasse par les outils d'avant : un relais qui exécute n'importe quoi sur n'importe quel document ouvert, sans aperçu, sans trace de ce qui a changé, et dont les erreurs laissent la maquette dans un état intermédiaire que personne ne sait annuler proprement.
+With M1, the assistant can look at the model without being able to touch it. As soon as something has to be *done* — rename twenty view templates, create a filter, fix a parameter on a hundred sheets — the BIM manager goes back to the old tools: a relay that executes anything on any open document, with no preview, no trace of what changed, and whose errors leave the model in an intermediate state that nobody knows how to undo cleanly.
 
-Ce que le BIM manager veut : demander une modification à l'assistant, voir **avant** ce qu'elle toucherait, décider de la garder ou non, et retrouver ensuite dans Revit **une seule** entrée « Annuler » pour tout ce que l'assistant a fait — et jamais sur sa vraie affaire par accident.
+What the BIM manager wants: ask the assistant for a change, see **beforehand** what it would touch, decide whether to keep it or not, and then find in Revit **a single** "Undo" entry for everything the assistant did — and never on their real project by accident.
 
-## Qui est l'utilisateur final
+## Who the end user is
 
-- **Le BIM manager** : il travaille sur une copie SANDBOX de son gabarit ou de son affaire, demande des modifications en langage courant, garde la main sur ce qui est conservé.
-- **L'assistant** : il écrit le script, le fait tourner d'abord « à blanc », lit le reçu de changement, et ne demande la validation qu'une fois sûr de l'effet.
+- **The BIM manager**: works on a SANDBOX copy of their template or project, asks for changes in plain language, stays in control of what is kept.
+- **The assistant**: writes the script, runs it first as a "dry run", reads the change receipt, and only asks for validation once sure of the effect.
 
-## Critère de réussite
+## Success criteria
 
-1. **Une modification = une entrée Annuler.** Sur une copie SANDBOX, une demande `run_modify` validée laisse exactement **une** entrée dans la pile Annuler de Revit, nommée `Agent: <titre de la demande>` ; l'annuler remet la maquette comme avant. Mesure : la pile Annuler est lue avant et après.
-2. **À blanc par défaut.** La même demande sans le mot « garde » (dry-run, la valeur par défaut) ne laisse **aucune** entrée Annuler, mais renvoie le même reçu de changement (ajoutés, modifiés, supprimés, par catégorie) que si elle avait été gardée. Mesure : pile Annuler vide, reçu identique.
-3. **Jamais hors SANDBOX par accident.** La même demande sur un document dont le nom de fichier ne porte aucun marqueur SANDBOX est refusée `SANDBOX_REQUIRED` avant d'avoir rien exécuté ; sur un document non enregistré ou de référence, elle passe en « Garder / Annuler » dans Revit, jamais en automatique. Mesure : les trois cas rejoués.
-4. **Ce qui casse est annulé en entier.** Une erreur de script, un dépassement de temps, un échec Revit (avertissement bloquant) ou une annulation depuis l'assistant ne laissent rien : la pile Annuler est vide, le reçu dit `rolled_back` et pourquoi. Mesure : les quatre cas rejoués.
-5. **On sait ce que l'assistant a fait.** Après une séance, `get_change_records` liste chaque modification (titre, résultat, nombre d'éléments par catégorie, raison donnée par l'assistant) pour le document ouvert ; rien de cette liste n'est écrit dans la maquette. Mesure : la liste correspond aux demandes de la séance.
+1. **One change = one undo entry.** On a SANDBOX copy, a validated `run_modify` request leaves exactly **one** entry in Revit's Undo stack, named `Agent: <title of the request>`; undoing it puts the model back as before. Measure: the Undo stack is read before and after.
+2. **Dry run by default.** The same request without the word "keep" (dry run, the default value) leaves **no** undo entry, but returns the same change receipt (added, modified, deleted, by category) as if it had been kept. Measure: Undo stack empty, identical receipt.
+3. **Never outside SANDBOX by accident.** The same request on a document whose file name carries no SANDBOX marker is refused `SANDBOX_REQUIRED` before anything is executed; on an unsaved or reference document, it goes to "Keep / Discard" in Revit, never automatic. Measure: the three cases replayed.
+4. **What breaks is rolled back entirely.** A script error, a timeout, a Revit failure (blocking warning) or a cancellation from the assistant leave nothing: the Undo stack is empty, the receipt says `rolled_back` and why. Measure: the four cases replayed.
+5. **We know what the assistant did.** After a session, `get_change_records` lists each change (title, outcome, number of elements per category, reason given by the assistant) for the open document; nothing of this list is written into the model. Measure: the list matches the requests of the session.
 
-## L'annonce avant la fonctionnalité
+## The announcement before the feature
 
-> Avec RIFT M2, votre assistant peut modifier votre maquette — mais seulement une copie SANDBOX, seulement à blanc tant que vous n'avez pas dit « garde », et toujours en une seule entrée Annuler. Chaque modification revient avec son reçu : ce qui a été ajouté, modifié, supprimé, par catégorie. Sur un document sans marqueur, l'assistant est refusé avant d'avoir rien fait ; sur un document non enregistré, Revit vous demande Garder ou Annuler, avec les éléments touchés en surbrillance. Une erreur, un temps dépassé, un avertissement bloquant : tout est annulé, et vous le voyez sur la carte d'activité.
+> With RIFT M2, your assistant can change your model — but only a SANDBOX copy, only as a dry run until you have said "keep", and always as a single undo entry. Every change comes back with its receipt: what was added, modified, deleted, by category. On a document without a marker, the assistant is refused before doing anything; on an unsaved document, Revit asks you Keep or Discard, with the touched elements highlighted. An error, a timeout, a blocking warning: everything is rolled back, and you see it on the activity card.
 
-## Ce que M2 ne fait pas (volontairement)
+## What M2 does not do (on purpose)
 
-- Pas d'outils typés (`apply_view_template`, `set_element_parameters`…) : M3. M2 donne le code libre gardé qui les rendra sûrs.
-- Pas de C# (M4), pas de commandes figées, pas de sauvegarde ni de synchronisation depuis l'assistant (M4, `never_auto`).
-- Pas d'isolement temporaire de vue pour l'aperçu : la sélection suffit (ADR-009 le laisse optionnel).
-- Pas de fenêtre « History » dans Revit (chantier UI, M5) : l'historique se lit depuis l'assistant.
+- No typed tools (`apply_view_template`, `set_element_parameters`…): M3. M2 provides the guarded free code that will make them safe.
+- No C# (M4), no frozen commands, no saving or synchronising from the assistant (M4, `never_auto`).
+- No temporary view isolation for the preview: selection is enough (ADR-009 leaves it optional).
+- No "History" window in Revit (UI work, M5): the history is read from the assistant.
 
-## Écrans
+## Screens
 
-- **Boîte Garder / Annuler** (politique `ask` seulement) : une `TaskDialog` Revit, identifiant `rift.ask`, titre de la demande, reçu en chiffres (ajoutés / modifiés / supprimés), deux liens de commande « Garder » et « Annuler », **Annuler par défaut** ; les éléments touchés sont sélectionnés dans Revit pendant que la boîte est ouverte.
-- **Carte d'activité** (déjà là) : montre `run_modify · committed`, `· rolled_back (dry_run)`, `· refused SANDBOX_REQUIRED`… avec le même code que l'assistant.
+- **Keep / Discard dialog** (`ask` policy only): a Revit `TaskDialog`, identifier `rift.ask`, title of the request, receipt in figures (added / modified / deleted), two command links "Keep" and "Discard", **Discard by default**; the touched elements are selected in Revit while the dialog is open.
+- **Activity card** (already there): shows `run_modify · committed`, `· rolled_back (dry_run)`, `· refused SANDBOX_REQUIRED`… with the same code as the assistant.

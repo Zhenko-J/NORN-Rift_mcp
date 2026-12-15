@@ -1,110 +1,110 @@
-# Porte 2 — Architecture : les fragments
+# Gate 2 — Architecture: the fragments
 
-Date : 2026-11-12. Lu avant d'écrire : `registry.py`, `tools/typed.py`, `tools/typed_m7.py`, `tools/operations.py`, `tools/files.py`, `mode.py`, `lint.py`, `server.py`, `selftest.py`, `catalog.py`, `prompts_m7.py` ; `ToolOp.cs`, `TypedToolCatalog.cs`, `TypedToolOp.cs`, `Host.cs`, `AcadHost.cs`, `Rift.Scripting.csproj` ; `TypedToolTests.cs`, `TypedToolConventionTests.cs`, `test_m7.py`, `test_registry.py`, `test_selftest.py` ; ADR-012, 032, 038, 042 ; le plan `m7-coverage`.
+Date: 2026-11-12. Read before writing: `registry.py`, `tools/typed.py`, `tools/typed_m7.py`, `tools/operations.py`, `tools/files.py`, `mode.py`, `lint.py`, `server.py`, `selftest.py`, `catalog.py`, `prompts_m7.py`; `ToolOp.cs`, `TypedToolCatalog.cs`, `TypedToolOp.cs`, `Host.cs`, `AcadHost.cs`, `Rift.Scripting.csproj`; `TypedToolTests.cs`, `TypedToolConventionTests.cs`, `test_m7.py`, `test_registry.py`, `test_selftest.py`; ADR-012, 032, 038, 042; the `m7-coverage` plan.
 
-## Principe
+## Principle
 
-Aucune nouvelle mécanique d'exécution : comme M7, M8 passe par les chemins existants (lecture typée, écriture typée, opération de l'add-in, outil servi par le serveur, prompt). Ce qui change, c'est **où un outil se déclare**. En M7, ajouter un outil touchait `registry.py`, `typed_m7.py`, `server.py`, parfois `mode.py`, `lint.py`, `operations.py`, `Host.cs` et des listes de tests : dix branches parallèles y seraient entrées en conflit. En M8, **un domaine est un module** qui déclare tout ce qu'il ajoute ; les fichiers partagés le découvrent.
+No new execution mechanism: like M7, M8 goes through the existing paths (typed read, typed write, add-in operation, tool served by the server, prompt). What changes is **where a tool declares itself**. In M7, adding a tool touched `registry.py`, `typed_m7.py`, `server.py`, sometimes `mode.py`, `lint.py`, `operations.py`, `Host.cs` and test lists: ten parallel branches would have conflicted there. In M8, **a domain is a module** that declares everything it adds; the shared files discover it.
 
-| Chemin | Ce que le domaine crée | Ce qui le découvre |
+| Path | What the domain creates | What discovers it |
 |---|---|---|
-| Lecture typée (`auto`) | `read(...)` + `args[...]` dans le fragment ; `Tools/<nom>.py` (`# rift-tool: read`) | registre (`TOOLS`, `FIXED_READ_OPS`), `typed.ARGS` et `typed.PAGED`, `server.py` (boucle sur `ARGS`), add-in (ressources `Tools\*.py`), tests C# (`tools.json`) |
-| Écriture typée (`never_auto`) | `write(...)` + `args[...]` ; `Tools/<nom>.py` (`# rift-tool: write`, ou `write deletes`) | idem, plus `OVERWRITING_WRITES` (`overwrites=True`), `typed.DELETES` et `mode.DELETES` (`Fragment.deletes`), `typed.READ_PATHS` |
-| Opération de l'add-in | `operation(...)` + `ops[nom] = Op(...)` ; une classe C# `[DiscoveredToolHandler]` | `operations.OPS`, `DOCUMENT_REQUIRED`/`OPTIONAL`, `mode.DOCUMENT_CHANGES`/`AGREEMENT` (`Op.changes`) ; `ToolHandlerDiscovery` dans `Host.cs` / `AcadHost.cs` |
-| Outil servi par le serveur | `served(...)` + `served[nom] = Served(handler, args, revit, content)` ; `content=True` : le gestionnaire peut rendre un contenu MCP (`Image`) au lieu d'un dictionnaire | `server.py` (`tools/served.py`) |
-| Prompt | `prompt(nom, description, gabarit)` dans `prompts` | registre (`PROMPTS`), `server.py` |
-| Règle de lint | `lint_rules` (+ `guard_rules` levées en Loki) | `lint.RULES`, `lint.GUARD_RULES` |
-| Exclusion | `excluded` ; `lifts` retire une exclusion existante | `registry.EXCLUDED` |
-| Contrepartie fusionnée dans un outil existant | `merged_origins` | `registry.TOOLS` |
-| Contrôle de recette | `selftest` (`SelftestCheck`), `to_check_in_revit` | `selftest.py`, `tools/assemble_m8.py` |
+| Typed read (`auto`) | `read(...)` + `args[...]` in the fragment; `Tools/<name>.py` (`# rift-tool: read`) | registry (`TOOLS`, `FIXED_READ_OPS`), `typed.ARGS` and `typed.PAGED`, `server.py` (loop over `ARGS`), add-in (`Tools\*.py` resources), C# tests (`tools.json`) |
+| Typed write (`never_auto`) | `write(...)` + `args[...]`; `Tools/<name>.py` (`# rift-tool: write`, or `write deletes`) | same, plus `OVERWRITING_WRITES` (`overwrites=True`), `typed.DELETES` and `mode.DELETES` (`Fragment.deletes`), `typed.READ_PATHS` |
+| Add-in operation | `operation(...)` + `ops[name] = Op(...)`; a C# class `[DiscoveredToolHandler]` | `operations.OPS`, `DOCUMENT_REQUIRED`/`OPTIONAL`, `mode.DOCUMENT_CHANGES`/`AGREEMENT` (`Op.changes`); `ToolHandlerDiscovery` in `Host.cs` / `AcadHost.cs` |
+| Tool served by the server | `served(...)` + `served[name] = Served(handler, args, revit, content)`; `content=True`: the handler may return MCP content (`Image`) instead of a dictionary | `server.py` (`tools/served.py`) |
+| Prompt | `prompt(name, description, template)` in `prompts` | registry (`PROMPTS`), `server.py` |
+| Lint rule | `lint_rules` (+ `guard_rules` lifted in Loki) | `lint.RULES`, `lint.GUARD_RULES` |
+| Exclusion | `excluded`; `lifts` removes an existing exclusion | `registry.EXCLUDED` |
+| Counterpart merged into an existing tool | `merged_origins` | `registry.TOOLS` |
+| Acceptance check | `selftest` (`SelftestCheck`), `to_check_in_revit` | `selftest.py`, `tools/assemble_m8.py` |
 
-## Le serveur
+## The server
 
-### `rift_mcp/spec.py` (nouveau)
-`ToolSpec`, `PromptSpec`, `ResourceSpec`, `Risk`, `Status`, `Wave` (`Wave` gagne `"M8"`). Module sans dépendance interne : un fragment construit ses `ToolSpec` sans importer le registre. `registry` réexporte tous ces noms (`from rift_mcp.registry import ToolSpec` reste valable).
+### `rift_mcp/spec.py` (new)
+`ToolSpec`, `PromptSpec`, `ResourceSpec`, `Risk`, `Status`, `Wave` (`Wave` gains `"M8"`). Module with no internal dependency: a fragment builds its `ToolSpec`s without importing the registry. `registry` re-exports all these names (`from rift_mcp.registry import ToolSpec` stays valid).
 
-### `rift_mcp/fragment.py` (nouveau)
-- Enregistrements : `Fragment`, `Op`, `Served`, `PromptText`, `SelftestCheck`, `SelftestContext`, `SkipCheck`, `FragmentError`.
-- Constructeurs : `read`, `write`, `operation`, `served`, `prompt` (vague `M8`, `implemented` par défaut).
-- Types d'arguments réexportés de `typed_m7` : `REQUIRED`, `PAGE`, `Ref`, `Refs`, `Ids`, `Point`, `Points`, `Connector`.
-- `load_fragments(package="rift_mcp.m8")` : `pkgutil.iter_modules` trié par nom, modules `_*` ignorés (aides partagées du paquet), chaque module doit définir `FRAGMENT` dont `domain` est son nom ; mis en cache (un seul chargement par processus).
-- `fragment_problems(fragments)` : les règles propres aux fragments (§ « Règles »), appelées par `registry.validate()`.
+### `rift_mcp/fragment.py` (new)
+- Records: `Fragment`, `Op`, `Served`, `PromptText`, `SelftestCheck`, `SelftestContext`, `SkipCheck`, `FragmentError`.
+- Constructors: `read`, `write`, `operation`, `served`, `prompt` (wave `M8`, `implemented` by default).
+- Argument types re-exported from `typed_m7`: `REQUIRED`, `PAGE`, `Ref`, `Refs`, `Ids`, `Point`, `Points`, `Connector`.
+- `load_fragments(package="rift_mcp.m8")`: `pkgutil.iter_modules` sorted by name, `_*` modules ignored (shared helpers of the package), each module must define `FRAGMENT` whose `domain` is its name; cached (a single load per process).
+- `fragment_problems(fragments)`: the rules specific to fragments (§ "Rules"), called by `registry.validate()`.
 
-**Règle d'import** : un module de fragment n'importe en tête que `rift_mcp.fragment` (et la bibliothèque standard). `registry`, `tools.typed`, `mode`, `lint`, `server`… chargent les fragments pendant leur propre import : un fragment qui les importerait en tête les verrait à moitié construits. Un gestionnaire ou un contrôle importe ce dont il a besoin **dans la fonction**. `test_m8.py` le vérifie dans un interpréteur neuf.
+**Import rule**: a fragment module imports at the top only `rift_mcp.fragment` (and the standard library). `registry`, `tools.typed`, `mode`, `lint`, `server`… load the fragments during their own import: a fragment that imported them at the top would see them half-built. A handler or a check imports what it needs **inside the function**. `test_m8.py` checks it in a fresh interpreter.
 
-### `rift_mcp/m8/` (nouveau paquet)
-`__init__.py` n'importe rien. Un module par domaine : `core.py` (socle), puis `reliability.py`, `see.py`, `know.py`, `years.py`, `modelling.py`, `editing_annotation_views.py`, `settings_schedules_worksharing_documents.py`, `mep_structure.py`, `autocad.py`, `beyond.py`. Un domaine qui a beaucoup de code serveur le range dans `m8/_<domaine>_*.py` (ignoré par le chargeur, importé paresseusement par le fragment).
+### `rift_mcp/m8/` (new package)
+`__init__.py` imports nothing. One module per domain: `core.py` (foundation), then `reliability.py`, `see.py`, `know.py`, `years.py`, `modelling.py`, `editing_annotation_views.py`, `settings_schedules_worksharing_documents.py`, `mep_structure.py`, `autocad.py`, `beyond.py`. A domain with a lot of server code puts it in `m8/_<domain>_*.py` (ignored by the loader, imported lazily by the fragment).
 
-### Fichiers partagés modifiés une fois par le socle (et plus jamais pour un outil)
+### Shared files changed once by the foundation (and never again for a tool)
 
-| Fichier | Ce qu'il prend des fragments |
+| File | What it takes from the fragments |
 |---|---|
-| `registry.py` | `CURRENT_WAVE = "M8"`, titre ; `FRAGMENTS` ; `TOOLS` + outils des fragments (et `merged_origins` sur les outils existants) ; `FIXED_READ_OPS` + `tool:` des outils `auto` ; `OVERWRITING_WRITES` + `Fragment.overwriting` ; `EXCLUDED` − `lifts` + `excluded` ; `PROMPTS` + prompts ; `validate()` appelle `fragment_problems` et refuse un outil M8 qui reprend une contrepartie encore exclue. |
-| `tools/typed.py` | `ARGS` + `Fragment.args` (un nom déjà pris est refusé à l'import) ; `PAGED` (limite 1–5000) ; `DELETES` + `Fragment.deletes` ; `READ_PATHS` + `Fragment.read_paths`. |
-| `tools/operations.py` | `OPS` + `Fragment.ops` ; `DOCUMENT_REQUIRED` (liens + `Op.document == "required"`) et `DOCUMENT_OPTIONAL` décident de `expected_document` dans la signature et l'appel. |
-| `tools/served.py` (nouveau) | signature depuis `Served.args` (+ `pid` si `revit`), erreurs en réponses (`RiftError`, `OSError` → `WRITE_FAILED`, `ValueError` → `BAD_REQUEST`). |
-| `mode.py` | `DELETES` + `Fragment.deletes` ; `DOCUMENT_AGREEMENT` + `Op.changes == "agreement"` ; `DOCUMENT_CHANGES` + `Op.changes != "none"`. |
-| `lint.py` | `RULES` + `Fragment.lint_rules` (code déjà pris par RIFT refusé) ; `GUARD_RULES` + `Fragment.guard_rules`. |
-| `server.py` | outils typés et opérations : déjà enregistrés depuis `ARGS` et `OPS` ; en plus, outils servis (`Fragment.served`) et prompts des fragments. |
-| `selftest.py` | après ses propres contrôles, ceux des fragments (`<domaine>.<nom>`), une écriture seulement avec `--write` sur une copie SANDBOX ; `run_fragment_checks` sert aux tests de domaine. |
+| `registry.py` | `CURRENT_WAVE = "M8"`, title; `FRAGMENTS`; `TOOLS` + the fragments' tools (and `merged_origins` on existing tools); `FIXED_READ_OPS` + `tool:` of the `auto` tools; `OVERWRITING_WRITES` + `Fragment.overwriting`; `EXCLUDED` − `lifts` + `excluded`; `PROMPTS` + prompts; `validate()` calls `fragment_problems` and refuses an M8 tool that takes over a counterpart still excluded. |
+| `tools/typed.py` | `ARGS` + `Fragment.args` (a name already taken is refused at import); `PAGED` (limit 1–5000); `DELETES` + `Fragment.deletes`; `READ_PATHS` + `Fragment.read_paths`. |
+| `tools/operations.py` | `OPS` + `Fragment.ops`; `DOCUMENT_REQUIRED` (links + `Op.document == "required"`) and `DOCUMENT_OPTIONAL` decide on `expected_document` in the signature and the call. |
+| `tools/served.py` (new) | signature from `Served.args` (+ `pid` if `revit`), errors as answers (`RiftError`, `OSError` → `WRITE_FAILED`, `ValueError` → `BAD_REQUEST`). |
+| `mode.py` | `DELETES` + `Fragment.deletes`; `DOCUMENT_AGREEMENT` + `Op.changes == "agreement"`; `DOCUMENT_CHANGES` + `Op.changes != "none"`. |
+| `lint.py` | `RULES` + `Fragment.lint_rules` (code already taken by RIFT refused); `GUARD_RULES` + `Fragment.guard_rules`. |
+| `server.py` | typed tools and operations: already registered from `ARGS` and `OPS`; in addition, served tools (`Fragment.served`) and the fragments' prompts. |
+| `selftest.py` | after its own checks, those of the fragments (`<domain>.<name>`), a write only with `--write` on a SANDBOX copy; `run_fragment_checks` serves the domain tests. |
 
-`catalog.py` n'a pas changé : README, `tools.json`, schémas et permissions sortent du registre, donc des fragments.
+`catalog.py` has not changed: README, `tools.json`, schemas and permissions come out of the registry, hence out of the fragments.
 
-### Règles (`fragment_problems` + `validate`)
-- ADR-012 inchangé, appliqué à chaque outil M8 : `auto` seulement pour une lecture fixe, lecture seule, non destructive ; destructif seulement `never_auto` ; noms uniques ; vague connue ; hôtes ; `acad_*` ⇔ AutoCAD seul.
-- Un outil M8 est de la vague `M8`, nommé `lower_snake_case`, d'**un seul genre** : typé (`remote_op == "tool:<nom>"`, arguments dans `args`), opération (`remote_op == "tool:<op>"` avec `ops[nom].op == <op>`, de forme `préfixe.verbe`), ou servi (`remote_op == "server.<nom>"`, gestionnaire dans `served`).
-- Les arguments n'incluent jamais ce que le serveur ajoute (`expected_document`, `dry_run`, `policy`, `allow_reference`, `timeout_s`, `pid` ; `pid` seulement pour un outil servi) ; chaque argument est décrit ; pas de doublon.
-- Une lecture typée est `auto` et en lecture seule ; une écriture typée `never_auto` ; un typé n'est jamais `ask`.
-- `deletes` ⊆ écritures typées du fragment, construites avec `deletes=True` ; leur script commence par `# rift-tool: write deletes` (vérifié par `test_registry.py` et `test_m8.py`).
-- Une opération qui change un document (`Op.changes` `kept` ou `agreement`) est `never_auto` et `document="required"` ; une opération `auto` ne change rien.
-- Codes de lint `E###` (erreur) ou `W###` (avertissement), uniques dans RIFT ; `guard_rules` ⊆ codes du fragment.
-- Prompt : gabarit qui se formate avec son seul argument (accolades littérales doublées).
-- Un outil M8 ne reprend pas une contrepartie encore dans `EXCLUDED` : le fragment la lève (`lifts`) d'abord.
+### Rules (`fragment_problems` + `validate`)
+- ADR-012 unchanged, applied to every M8 tool: `auto` only for a fixed read, read-only, non-destructive; destructive only `never_auto`; unique names; known wave; hosts; `acad_*` ⇔ AutoCAD only.
+- An M8 tool is of wave `M8`, named `lower_snake_case`, of **a single kind**: typed (`remote_op == "tool:<name>"`, arguments in `args`), operation (`remote_op == "tool:<op>"` with `ops[name].op == <op>`, of the form `prefix.verb`), or served (`remote_op == "server.<name>"`, handler in `served`).
+- The arguments never include what the server adds (`expected_document`, `dry_run`, `policy`, `allow_reference`, `timeout_s`, `pid`; `pid` only for a served tool); every argument is described; no duplicates.
+- A typed read is `auto` and read-only; a typed write `never_auto`; a typed tool is never `ask`.
+- `deletes` ⊆ typed writes of the fragment, built with `deletes=True`; their script starts with `# rift-tool: write deletes` (checked by `test_registry.py` and `test_m8.py`).
+- An operation that changes a document (`Op.changes` `kept` or `agreement`) is `never_auto` and `document="required"`; an `auto` operation changes nothing.
+- Lint codes `E###` (error) or `W###` (warning), unique within RIFT; `guard_rules` ⊆ codes of the fragment.
+- Prompt: a template that formats with its single argument (literal braces doubled).
+- An M8 tool does not take over a counterpart still in `EXCLUDED`: the fragment lifts it (`lifts`) first.
 
-## L'add-in
+## The add-in
 
-- **Scripts** : déjà découverts. `Rift.Scripting.csproj` embarque `Tools\*.py` (et `Tools\AutoCad\*.py`) par motif ; `TypedToolCatalog` lit l'en-tête de chaque ressource ; `TypedToolTests` et `TypedToolConventionTests` tirent leurs listes de `docs/pamphlet/tools.json` (copié dans la sortie de test). Un script de plus = un fichier de plus. Les conventions des scripts M7 s'appliquent maintenant aussi aux scripts de vague M8.
-- **Opérations C#** : `Rift.Scripting/Runs/ToolHandlerDiscovery.cs` (nouveau) définit `[DiscoveredToolHandler]` et `ToolHandlerDiscovery.Create(assembly, services, préfixesRéservés)`. `Host.cs` (Revit) et `AcadHost.cs` (AutoCAD) construisent les gestionnaires intégrés, puis **les classes marquées de leur assemblage, triées par nom complet**, puis `TypedToolOp` (préfixe vide, en dernier). Refus avant tout service : classe marquée qui n'est pas un `IToolHandler` concret, sans constructeur prenant les services de l'hôte (`RevitToolServices`, `AcadToolServices`), préfixe vide ou sans point final, préfixe égal à un autre ou commençant par un autre (intégré ou découvert). Aucun tableau partagé à éditer.
-- Code C# sans Revit d'un domaine (décisions pures, formats) : dans `Rift.Scripting/<Domaine>/` ou `Rift.Core/<Domaine>/`, pour être testé par xUnit (`Rift.Tests` ne référence pas `Rift.Revit`).
+- **Scripts**: already discovered. `Rift.Scripting.csproj` embeds `Tools\*.py` (and `Tools\AutoCad\*.py`) by pattern; `TypedToolCatalog` reads the header of each resource; `TypedToolTests` and `TypedToolConventionTests` take their lists from `docs/pamphlet/tools.json` (copied into the test output). One more script = one more file. The conventions of the M7 scripts now also apply to M8-wave scripts.
+- **C# operations**: `Rift.Scripting/Runs/ToolHandlerDiscovery.cs` (new) defines `[DiscoveredToolHandler]` and `ToolHandlerDiscovery.Create(assembly, services, reservedPrefixes)`. `Host.cs` (Revit) and `AcadHost.cs` (AutoCAD) build the built-in handlers, then **the marked classes of their assembly, sorted by full name**, then `TypedToolOp` (empty prefix, last). Refused before any service: a marked class that is not a concrete `IToolHandler`, without a constructor taking the host's services (`RevitToolServices`, `AcadToolServices`), an empty prefix or one without a trailing dot, a prefix equal to another or starting with another (built-in or discovered). No shared table to edit.
+- A domain's C# code without Revit (pure decisions, formats): in `Rift.Scripting/<Domain>/` or `Rift.Core/<Domain>/`, to be tested by xUnit (`Rift.Tests` does not reference `Rift.Revit`).
 
-## Ce qu'un agent crée (et rien d'autre)
+## What an agent creates (and nothing else)
 
-| Ajouter… | Fichiers créés |
+| Add… | Files created |
 |---|---|
-| (a) une lecture typée | `server/src/rift_mcp/m8/<domaine>.py` (ou une entrée de plus dedans) ; `addin/src/Rift.Scripting/Tools/<nom>.py` ; `server/tests/unit/test_m8_<domaine>.py` ; `docs/plans/m8-everything/acceptance/<domaine>.md` ; `docs/plans/m8-everything/changelog/<domaine>.md` |
-| (b) une écriture typée | les mêmes ; script `# rift-tool: write` (ou `write deletes`) avec une seule transaction `with tx("<nom>")` |
-| (c) une opération C# | les fichiers serveur de (a) sans script ; `addin/src/Rift.Revit/Ops/<Nom>Op.cs` (ou `Rift.AutoCAD/Ops/`) ; ses décisions pures dans `addin/src/Rift.Scripting/<Domaine>/…` et `addin/tests/Rift.Tests/<Nom>Tests.cs` |
-| (d) un outil servi par le serveur | les fichiers serveur de (a) sans script ; code long dans `server/src/rift_mcp/m8/_<domaine>_<sujet>.py` |
-| (e) un prompt | une entrée `prompts` dans le fragment ; un test dans `test_m8_<domaine>.py` |
+| (a) a typed read | `server/src/rift_mcp/m8/<domain>.py` (or one more entry in it); `addin/src/Rift.Scripting/Tools/<name>.py`; `server/tests/unit/test_m8_<domain>.py`; `docs/plans/m8-everything/acceptance/<domain>.md`; `docs/plans/m8-everything/changelog/<domain>.md` |
+| (b) a typed write | the same; script `# rift-tool: write` (or `write deletes`) with a single transaction `with tx("<name>")` |
+| (c) a C# operation | the server files of (a) without a script; `addin/src/Rift.Revit/Ops/<Name>Op.cs` (or `Rift.AutoCAD/Ops/`); its pure decisions in `addin/src/Rift.Scripting/<Domain>/…` and `addin/tests/Rift.Tests/<Name>Tests.cs` |
+| (d) a tool served by the server | the server files of (a) without a script; long code in `server/src/rift_mcp/m8/_<domain>_<topic>.py` |
+| (e) a prompt | a `prompts` entry in the fragment; a test in `test_m8_<domain>.py` |
 
-Puis **régénérer** (jamais éditer à la main) : `README.md` (table), `docs/pamphlet/tools.json`, `schemas.json`, `permissions.claude.json`, `index.html` (`RECIPE.md` donne les commandes).
+Then **regenerate** (never edit by hand): `README.md` (table), `docs/pamphlet/tools.json`, `schemas.json`, `permissions.claude.json`, `index.html` (`RECIPE.md` gives the commands).
 
-## Ce qui reste partagé
+## What stays shared
 
-| Fichier | Pourquoi | Règle |
+| File | Why | Rule |
 |---|---|---|
-| Listings générés (`README.md` entre les marqueurs, `docs/pamphlet/*`) | sortent du registre entier | chaque branche les régénère ; à la fusion, en cas de conflit, prendre n'importe quel côté puis **régénérer** |
-| `addin/src/Rift.Scripting/Tools/_common.py` | prélude de tous les scripts | un agent n'y ajoute rien : il écrit l'aide dans son script ; une aide utile à plusieurs domaines est signalée dans `changelog/<domaine>.md` pour l'intégrateur |
-| `server.py` (`INSTRUCTIONS`, < 5 000 caractères) | un seul texte pour le client | l'intégrateur l'écrit à la fin ; un domaine propose sa phrase dans `changelog/<domaine>.md` |
-| `docs/PROTOCOL.md`, `SECURITY.md`, `agents/first-session.md` | documents uniques | idem : proposés dans le fichier du domaine, intégrés à la fin |
-| `CHANGELOG.md`, `05-acceptance.md`, `00-status.md` | documents uniques | assemblés par l'intégrateur (`tools/assemble_m8.py --changelog`) |
-| Code de cœur (`client.py`, transport, `RequestRouter`, `Directory.Build.props`, `.csproj`, `rift.sln`) | `reliability` et `years` sont du code partagé par nature | ces deux domaines sont fusionnés **en premier** ; `know` (jeux d'outils activés en session) peut toucher `server.py` et passe ensuite ; une image se rend déjà par `Served(content=True)` (`04-slices.md`) |
+| Generated listings (`README.md` between the markers, `docs/pamphlet/*`) | come out of the whole registry | each branch regenerates them; at merge, on a conflict, take either side then **regenerate** |
+| `addin/src/Rift.Scripting/Tools/_common.py` | prelude of all scripts | an agent adds nothing to it: it writes the helper in its script; a helper useful to several domains is flagged in `changelog/<domain>.md` for the integrator |
+| `server.py` (`INSTRUCTIONS`, < 5,000 characters) | a single text for the client | the integrator writes it at the end; a domain proposes its sentence in `changelog/<domain>.md` |
+| `docs/PROTOCOL.md`, `SECURITY.md`, `agents/first-session.md` | single documents | same: proposed in the domain's file, integrated at the end |
+| `CHANGELOG.md`, `05-acceptance.md`, `00-status.md` | single documents | assembled by the integrator (`tools/assemble_m8.py --changelog`) |
+| Core code (`client.py`, transport, `RequestRouter`, `Directory.Build.props`, `.csproj`, `rift.sln`) | `reliability` and `years` are shared code by nature | these two domains are merged **first**; `know` (toolsets enabled in session) may touch `server.py` and comes next; an image is already returned through `Served(content=True)` (`04-slices.md`) |
 
-## Flux de bout en bout (exemple : `list_scope_boxes`)
+## End-to-end flow (example: `list_scope_boxes`)
 
-1. Import de `rift_mcp.registry` → `load_fragments()` importe `rift_mcp.m8.core` → `FRAGMENT.tools` rejoint `TOOLS` ; `tool:list_scope_boxes` rejoint `FIXED_READ_OPS`.
-2. Import de `tools.typed` → `ARGS["list_scope_boxes"]` (nom, `include_users`, `limit`, `offset`) ; `PAGED` borne `limit`.
-3. `build_server` → la boucle des outils typés enregistre `list_scope_boxes` (`auto`, `readOnlyHint`).
-4. Appel → `call_typed` → `op: tool {name: list_scope_boxes, inputs}` → `TypedToolOp` → `RunFixed` → `_common.py` + `list_scope_boxes.py` → `page(...)` → réponse paginée.
+1. Import of `rift_mcp.registry` → `load_fragments()` imports `rift_mcp.m8.core` → `FRAGMENT.tools` joins `TOOLS`; `tool:list_scope_boxes` joins `FIXED_READ_OPS`.
+2. Import of `tools.typed` → `ARGS["list_scope_boxes"]` (name, `include_users`, `limit`, `offset`); `PAGED` bounds `limit`.
+3. `build_server` → the typed tools loop registers `list_scope_boxes` (`auto`, `readOnlyHint`).
+4. Call → `call_typed` → `op: tool {name: list_scope_boxes, inputs}` → `TypedToolOp` → `RunFixed` → `_common.py` + `list_scope_boxes.py` → `page(...)` → paged answer.
 5. `rift-mcp selftest` → `core.list_scope_boxes_page`.
 
-## Gabarits exacts
+## Exact templates
 
-### Fragment : `server/src/rift_mcp/m8/<domaine>.py`
+### Fragment: `server/src/rift_mcp/m8/<domain>.py`
 
 ```python
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M8 fragment ``<domaine>`` (ADR-043): <what the domain adds, in one sentence>."""
+"""M8 fragment ``<domain>`` (ADR-043): <what the domain adds, in one sentence>."""
 
 from __future__ import annotations
 
@@ -145,7 +145,7 @@ async def _check_read(ctx: SelftestContext) -> str:
 
 
 FRAGMENT = Fragment(
-    domain="<domaine>",  # the module's name
+    domain="<domain>",  # the module's name
     title="<short title>",
     tools=(
         read("<a_read>", "<toolset>", "<One or two sentences.>", "rvt-mcp:<tool>"),
@@ -187,9 +187,9 @@ FRAGMENT = Fragment(
 )
 ```
 
-Seuls `domain` et `title` sont obligatoires ; un fragment ne déclare que ce qu'il a. Le modèle réel est `m8/core.py`.
+Only `domain` and `title` are required; a fragment declares only what it has. The real model is `m8/core.py`.
 
-### Script typé : `addin/src/Rift.Scripting/Tools/<nom>.py`
+### Typed script: `addin/src/Rift.Scripting/Tools/<name>.py`
 
 ```python
 # rift-tool: read
@@ -208,14 +208,14 @@ result = page(rows, order="id", name="items")
 # <What the tool changes>. inputs: element, value
 el = element(arg("element", required=True))
 value = clean_text(arg("value", required=True))
-with tx("<nom>"):
+with tx("<name>"):
     el.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS).Set(value)
 result = {"element": iid(el.Id), "value": value}
 ```
 
-Conventions vérifiées sans Revit (`TypedToolTests`, `TypedToolConventionTests`) : en-tête exact en première ligne (`# rift-tool: read`, `write`, `write deletes`) ; IronPython 3.4 ; imports permis seulement (le prélude `_common.py` importe déjà `Autodesk.Revit.DB`, `System`, `json`, `re`, `math`) ; une lecture n'ouvre aucune transaction et ne change ni la sélection ni la vue active ; une lecture à `limit` répond par `page(` ; une écriture lit ses arguments avant **une seule** `with tx("<nom>")` ; une création en boucle liste par `listed(` ; le résultat est un dictionnaire ; longueurs en mm (`MM`, `pt_mm(`) ; texte écrit dans le modèle passé par `clean_text(` ; ni `System.IO`, ni `raise Exception(`, ni `raise` nu ; aucun membre hors annulation (`PublishCoordinates`, `Reload`, `Unload`, `LoadFrom`…) ; ni ouverture ni fermeture de document ; `ValueError` avec un message clair quand un argument ne se résout pas.
+Conventions checked without Revit (`TypedToolTests`, `TypedToolConventionTests`): exact header on the first line (`# rift-tool: read`, `write`, `write deletes`); IronPython 3.4; allowed imports only (the `_common.py` prelude already imports `Autodesk.Revit.DB`, `System`, `json`, `re`, `math`); a read opens no transaction and changes neither the selection nor the active view; a read with `limit` answers through `page(`; a write reads its arguments before **a single** `with tx("<name>")`; a creation in a loop lists through `listed(`; the result is a dictionary; lengths in mm (`MM`, `pt_mm(`); text written into the model passed through `clean_text(`; neither `System.IO`, nor `raise Exception(`, nor a bare `raise`; no member outside undo (`PublishCoordinates`, `Reload`, `Unload`, `LoadFrom`…); neither opening nor closing a document; `ValueError` with a clear message when an argument does not resolve.
 
-### Opération C# : `addin/src/Rift.Revit/Ops/<Nom>Op.cs`
+### C# operation: `addin/src/Rift.Revit/Ops/<Name>Op.cs`
 
 ```csharp
 // Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
@@ -253,13 +253,13 @@ internal sealed class SnapshotOp : IToolHandler
 }
 ```
 
-AutoCAD : même chose dans `addin/src/Rift.AutoCAD/Ops/`, constructeur `(AcadToolServices services)`.
+AutoCAD: same thing in `addin/src/Rift.AutoCAD/Ops/`, constructor `(AcadToolServices services)`.
 
-### Test de domaine : `server/tests/unit/test_m8_<domaine>.py`
+### Domain test: `server/tests/unit/test_m8_<domain>.py`
 
 ```python
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M8 fragment ``<domaine>`` (ADR-043): <what these tests prove>."""
+"""M8 fragment ``<domain>`` (ADR-043): <what these tests prove>."""
 
 from __future__ import annotations
 
@@ -285,4 +285,4 @@ async def test_a_read_sends_its_inputs() -> None:
     assert addin.calls[1]["args"]["inputs"] == {"category": "Walls"}
 ```
 
-`test_m8.py` vérifie déjà, pour chaque fragment : forme du fragment, règle d'import, arguments et script (en-tête compris), gestionnaire C# trouvé par son préfixe, annotations servies, `expected_document` et `dry_run` des écritures, prompts servis, listes annexes, présence de `test_m8_<domaine>.py`, `recette/<domaine>.md`, `changelog/<domaine>.md`, `tools.json` à jour, pagination bornée. Le fichier du domaine teste ce qui est propre au domaine (arguments envoyés, refus avant envoi, comportement du gestionnaire servi, prompts, contrôles de selftest avec un faux add-in, lint).
+`test_m8.py` already checks, for each fragment: shape of the fragment, import rule, arguments and script (header included), C# handler found by its prefix, served annotations, `expected_document` and `dry_run` of writes, served prompts, side lists, presence of `test_m8_<domain>.py`, `acceptance/<domain>.md`, `changelog/<domain>.md`, `tools.json` up to date, bounded pagination. The domain's file tests what is specific to the domain (arguments sent, refusals before sending, behaviour of the served handler, prompts, selftest checks with a fake add-in, lint).

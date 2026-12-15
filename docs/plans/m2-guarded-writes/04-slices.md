@@ -1,41 +1,41 @@
-# Tranches : M2 — écritures gardées
+# Slices: M2 — guarded writes
 
-Rédigé le 2026-10-13 (autopilote, à valider). Chaque tranche est verticale, exécutable et se termine par un commit avec ses tests ; la recette dans Revit se fait sur une copie `SANDBOX`.
+Drafted on 2026-10-13 (autopilot, to be validated). Each slice is vertical, executable and ends with a commit with its tests; acceptance in Revit is done on a `SANDBOX` copy.
 
-## Tranche 1 — une modification gardée, à blanc par défaut
+## Slice 1 — a guarded change, dry run by default
 
-**Ce qui devient vrai.** Critères 2 et 3 (partie refus) : `run_modify` sur une copie SANDBOX s'exécute sous un groupe nommé, revient avec son reçu de changement et ne laisse rien (dry-run) ou une seule entrée Annuler (`dry_run: false`, `auto`) ; hors SANDBOX la demande est refusée avant d'avoir rien compilé ; le serveur refuse sans envoyer un script que le lint rejette.
+**What becomes true.** Criteria 2 and 3 (refusal part): `run_modify` on a SANDBOX copy runs under a named group, comes back with its change receipt and leaves nothing (dry run) or a single undo entry (`dry_run: false`, `auto`); outside SANDBOX the request is refused before anything is compiled; the server refuses, without sending it, a script that the lint rejects.
 
-**Contenu.** `WritePolicy`, `ChangeReceipt`, `IWriteGuard`/`IRunHost` étendus, chemin `modify` de `RunQueryOp`, `RunArgs` ; `WriteGuard` (groupes, collecte, blocages, échecs ADR-010), `RevitRunHost`, `ContextOp` ; `RunJournal.AppendHistory` ; serveur `lint.py`, `tools/run_modify.py`, `server.py`, `registry.py` (`M2`) ; PipeHost : faux garde d'écriture.
+**Content.** `WritePolicy`, `ChangeReceipt`, `IWriteGuard`/`IRunHost` extended, `modify` path of `RunQueryOp`, `RunArgs`; `WriteGuard` (groups, collection, blocks, ADR-010 failures), `RevitRunHost`, `ContextOp`; `RunJournal.AppendHistory`; server `lint.py`, `tools/run_modify.py`, `server.py`, `registry.py` (`M2`); PipeHost: fake write guard.
 
-**Preuve.** Tests 1, 2 (a-d, g-i, k), 7, 8, 10 (dry-run, committed). Dans Revit : critères 1, 2, 3 (refus), 4 (erreur, timeout, échec Revit).
+**Evidence.** Tests 1, 2 (a-d, g-i, k), 7, 8, 10 (dry run, committed). In Revit: criteria 1, 2, 3 (refusal), 4 (error, timeout, Revit failure).
 
-## Tranche 2 — Garder / Annuler dans Revit
+## Slice 2 — Keep / Discard in Revit
 
-**Ce qui devient vrai.** Critère 3 (partie `ask`) : sur un document non enregistré ou de référence autorisé, ou sur demande explicite `policy: ask`, Revit montre les éléments touchés et demande Garder / Annuler, Annuler par défaut ; les boîtes de dialogue ouvertes par le script sont écrasées et journalisées.
+**What becomes true.** Criterion 3 (`ask` part): on an unsaved document or an allowed reference document, or on an explicit `policy: ask` request, Revit shows the touched elements and asks Keep / Discard, Discard by default; dialogs opened by the script are overridden and logged.
 
-**Contenu.** `AskDialog`, `IAskDialog`, `DialogBoxShowing` dans `WriteGuard`, `RevitRunHost.Ask`.
+**Content.** `AskDialog`, `IAskDialog`, `DialogBoxShowing` in `WriteGuard`, `RevitRunHost.Ask`.
 
-**Preuve.** Tests 2 (e, f, j). Dans Revit : critère 3 complet, scénario 5 du benchmark, carte sur `user_discarded`.
+**Evidence.** Tests 2 (e, f, j). In Revit: criterion 3 complete, benchmark scenario 5, card on `user_discarded`.
 
-## Tranche 3 — on sait ce que l'assistant a fait
+## Slice 3 — we know what the assistant did
 
-**Ce qui devient vrai.** Critère 5 : `get_change_records` liste les modifications de la séance pour le document actif, `record_change` y attache la raison ; le prompt MCP `change` guide l'assistant (survey → à blanc → garder → raison).
+**What becomes true.** Criterion 5: `get_change_records` lists the session's changes for the active document, `record_change` attaches the reason to them; the MCP prompt `change` guides the assistant (survey → dry run → keep → reason).
 
-**Contenu.** `ToolOp`, `HistoryOp`, `RunJournal.ReadHistory/AttachReason`, serveur `tools/history.py`, prompt `change`.
+**Content.** `ToolOp`, `HistoryOp`, `RunJournal.ReadHistory/AttachReason`, server `tools/history.py`, `change` prompt.
 
-**Preuve.** Tests 3, 4, 9. Dans Revit : critère 5.
+**Evidence.** Tests 3, 4, 9. In Revit: criterion 5.
 
-## Tranche 4 — arrêt, protocole, clôture
+## Slice 4 — stopping, protocol, close-out
 
-**Ce qui devient vrai.** Critère 4 (annulation) : `cancel_job` arrête un script en cours et tout est annulé ; `docs/PROTOCOL.md` décrit `mode: modify`, `job.cancel`, `history.*` ; le catalogue, le README, le pamphlet et les permissions sont régénérés ; ADR-031 consigne les choix d'autopilote.
+**What becomes true.** Criterion 4 (cancellation): `cancel_job` stops a running script and everything is rolled back; `docs/PROTOCOL.md` describes `mode: modify`, `job.cancel`, `history.*`; the catalogue, the README, the pamphlet and the permissions are regenerated; ADR-031 records the autopilot choices.
 
-**Contenu.** `Job.Cancel`, `JobTable.TryCancel`, `JobOp`, serveur `tools/jobs.py`, PROTOCOL.md, ADR-031, CHANGELOG, SECURITY.md.
+**Content.** `Job.Cancel`, `JobTable.TryCancel`, `JobOp`, server `tools/jobs.py`, PROTOCOL.md, ADR-031, CHANGELOG, SECURITY.md.
 
-**Preuve.** Tests 5, 9, 10 (cancel). Dans Revit : critère 4 (annulation), recette des cinq critères consignée, clôture M2.
+**Evidence.** Tests 5, 9, 10 (cancel). In Revit: criterion 4 (cancellation), acceptance of the five criteria recorded, M2 close-out.
 
-## Hors périmètre
+## Out of scope
 
-- Outils typés, `survey`, `batch`, `result_ref` : M3.
-- C#, commandes figées, exports, cycle de vie du document : M4.
-- Fenêtre History et interrupteur ON/OFF dans Revit : chantier UI (M5).
+- Typed tools, `survey`, `batch`, `result_ref`: M3.
+- C#, frozen commands, exports, document life cycle: M4.
+- History window and ON/OFF switch in Revit: UI work (M5).

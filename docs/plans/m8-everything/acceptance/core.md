@@ -1,7 +1,7 @@
-## core — le socle M8 et `list_scope_boxes`
+## core — the M8 foundation and `list_scope_boxes`
 
-Rien n'a été joué dans Revit (Revit appartient à l'utilisateur pendant le chantier). À vérifier, sur une copie SANDBOX d'un projet :
+Nothing has been run in Revit (Revit belongs to the user during the work). To check, on a SANDBOX copy of a project:
 
-1. `rift-mcp selftest` : la ligne `core.list_scope_boxes_page` est `ok` et compte les zones de définition du document.
-2. Les points « to check in Revit » du fragment (`server/src/rift_mcp/m8/core.py`), repris ci-dessous par l'assembleur.
-3. Le build installé contient `list_scope_boxes` : `get_context` ne le dit pas, mais `list_scope_boxes {limit: 1}` répond une page au lieu de `tool list_scope_boxes is not available in this build`.
+1. `rift-mcp selftest`: the line `core.list_scope_boxes_page` is `ok` and counts the document's scope boxes.
+2. The fragment's "to check in Revit" points (`server/src/rift_mcp/m8/core.py`), copied below by the assembler.
+3. The installed build contains `list_scope_boxes`: `get_context` does not say so, but `list_scope_boxes {limit: 1}` answers a page instead of `tool list_scope_boxes is not available in this build`.

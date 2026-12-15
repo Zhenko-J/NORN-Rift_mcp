@@ -1,57 +1,57 @@
-# Recherche : création de familles chez bimwright/rvt-mcp et pyRevit (2026-11-04)
+# Research: family creation in bimwright/rvt-mcp and pyRevit (2026-11-04)
 
-Lecture des sources publiques (GitHub) et de l'installation locale de l'extension MCP de pyRevit. Rien n'a été exécuté. Sources en bas de page.
+Reading of the public sources (GitHub) and of the local installation of the pyRevit MCP extension. Nothing was executed. Sources at the bottom of the page.
 
 ## bimwright/rvt-mcp (Apache-2.0)
 
-Aucun outil ne crée de famille (ni `NewFamilyDocument`, ni `FamilyManager`, ni `FamilyTemplatePath` dans un outil ; pas de `PostCommand`).
+No tool creates a family (no `NewFamilyDocument`, no `FamilyManager`, no `FamilyTemplatePath` in any tool; no `PostCommand`).
 
-| Outil | Ce qu'il fait | Appels API | Limites |
+| Tool | What it does | API calls | Limits |
 |---|---|---|---|
-| `revit_load_family_from_path` | charge ou recharge un `.rfa` | `doc.LoadFamily(path, opts, out fam)` en transaction ; `IFamilyLoadOptions` paramétré par `overwrite_existing` et `overwrite_parameter_values` | contenu identique : Revit renvoie false (traité comme refus) |
-| `revit_export_family_to_path` | enregistre une famille du projet en `.rfa` | `EditFamily` → `SaveAs(path, OverwriteExistingFile)` → `Close(false)` dans un `finally` | refuse in situ et système |
-| `revit_duplicate_family_type` | duplique un type (y compris `WallType`, `FloorType`) avec des valeurs | `ElementType.Duplicate` | ne touche pas aux couches (`CompoundStructure`) |
-| `revit_send_code_to_revit` | C# Roslyn, `compile_only` | réécriture syntaxique qui repère `OpenDocumentFile`, `NewFamilyDocument`, `NewProjectDocument`, `EditFamily` (`McpDocument.TrackOpened`) et redirige `Close(false)` ; préprocesseur d'échecs qui annule | peut créer une famille, transactions à la charge du script ; « suivre » un document ne vaut pas permission de l'enregistrer ; la réflexion échappe au suivi |
-| `revit_batch_execute` | N outils dans un `TransactionGroup` (une entrée Annuler) | `Assimilate` / `RollBack` | document actif seulement |
+| `revit_load_family_from_path` | loads or reloads an `.rfa` | `doc.LoadFamily(path, opts, out fam)` in a transaction; `IFamilyLoadOptions` set by `overwrite_existing` and `overwrite_parameter_values` | identical content: Revit returns false (treated as a refusal) |
+| `revit_export_family_to_path` | saves a project family as `.rfa` | `EditFamily` → `SaveAs(path, OverwriteExistingFile)` → `Close(false)` in a `finally` | refuses in-place and system families |
+| `revit_duplicate_family_type` | duplicates a type (including `WallType`, `FloorType`) with values | `ElementType.Duplicate` | does not touch the layers (`CompoundStructure`) |
+| `revit_send_code_to_revit` | Roslyn C#, `compile_only` | syntax rewriting that spots `OpenDocumentFile`, `NewFamilyDocument`, `NewProjectDocument`, `EditFamily` (`McpDocument.TrackOpened`) and redirects `Close(false)`; failure preprocessor that rolls back | can create a family, transactions are up to the script; "tracking" a document does not amount to permission to save it; reflection escapes the tracking |
+| `revit_batch_execute` | N tools in a `TransactionGroup` (one Undo entry) | `Assimilate` / `RollBack` | active document only |
 
-## Extension MCP de pyRevit (MIT, pyRevit Routes, port 48884 sans authentification)
+## pyRevit MCP extension (MIT, pyRevit Routes, port 48884 without authentication)
 
-`execute_revit_code` : `exec()` IronPython sans transaction automatique (`use_transaction` documenté, non implémenté), sans aucun garde : tout est possible, `NewFamilyDocument` et `SaveAs` compris. `save_document` fait `Save` ou `SaveAs` sans restriction. `close_document` passe par `PostCommand(Close)` (l'API refuse `Close` sur le document actif) : asynchrone, sans retour fiable. `place_family` : `symbol.Activate()` puis `NewFamilyInstance`.
+`execute_revit_code`: IronPython `exec()` without an automatic transaction (`use_transaction` documented, not implemented), without any guard: anything is possible, `NewFamilyDocument` and `SaveAs` included. `save_document` does `Save` or `SaveAs` without restriction. `close_document` goes through `PostCommand(Close)` (the API refuses `Close` on the active document): asynchronous, with no reliable return. `place_family`: `symbol.Activate()` then `NewFamilyInstance`.
 
-## pyRevit 7, « Agent Runtime » (branche develop)
+## pyRevit 7, "Agent Runtime" (develop branch)
 
-Même idée que RIFT : `run_query` / `run_modify` sous un `TransactionGroup` « Agent: <titre> », différence par `DocumentChanged`, modes essai à blanc, `ask`, `auto`.
-- Les documents de famille ouverts par `EditFamily` ou `NewFamilyDocument` ne sont **pas** annulés par l'essai à blanc : ils sont fermés sans enregistrer en fin d'exécution ; seul le `LoadFamily` vers le projet est annulable.
-- `Save` / `SaveAs` bloqués pendant une exécution ; la documentation se contredit sur la possibilité d'enregistrer une famille issue d'`EditFamily`.
-- `pyrevitlib` : `FamilyLoaderOptionsHandler` (toujours oui), `load_family*`, `create_text_type`, `create_filledregion`, `create_wall`. Les couches passent par `GetCompoundStructure` / `SetCompoundStructure`.
-- Skill `family-geometry` : boîte paramétrique (plans de référence, cotes étiquetées, extrusion verrouillée par alignements), testée en 2024 et 2026.
+Same idea as RIFT: `run_query` / `run_modify` under a `TransactionGroup` "Agent: <title>", diff through `DocumentChanged`, dry run, `ask`, `auto` modes.
+- Family documents opened by `EditFamily` or `NewFamilyDocument` are **not** undone by the dry run: they are closed without saving at the end of the run; only the `LoadFamily` into the project can be undone.
+- `Save` / `SaveAs` blocked during a run; the documentation contradicts itself on whether a family obtained from `EditFamily` can be saved.
+- `pyrevitlib`: `FamilyLoaderOptionsHandler` (always yes), `load_family*`, `create_text_type`, `create_filledregion`, `create_wall`. Layers go through `GetCompoundStructure` / `SetCompoundStructure`.
+- `family-geometry` skill: parametric box (reference planes, labelled dimensions, extrusion locked by alignments), tested in 2024 and 2026.
 
-## Ce qui est repris pour RIFT
+## What RIFT takes from them
 
-1. **Cycle de vie complet d'un document de famille dans un seul appel** : `NewFamilyDocument` ou `EditFamily` → transaction dans la famille (`try/except RollBack`) → `LoadFamily(projet, opts)` → `Close(false)` dans un `finally`. Annuler la transaction **avant** de fermer (sinon « Close is not allowed when there is any open sub-transaction » masque l'erreur réelle).
-2. `IFamilyLoadOptions` paramétré (`overwrite`, `overwrite_parameter_values`) et un retour `was_overwrite`.
-3. Essai à blanc en deux temps : le chargement dans le projet est annulé avec le groupe ; le document de famille est fermé sans enregistrer ; le reçu le dit.
-4. Repérage des documents ouverts pendant l'appel, fermeture automatique, rapport de ceux qui restent ouverts.
-5. Après rechargement, l'objet `Family` d'origine n'est plus valide : le retrouver par son nom.
-6. Gabarits : `Application.FamilyTemplatePath` + sous-dossier de langue, dossier listé plutôt que deviné ; vérifier `OwnerFamily.FamilyCategory` ; l'hébergement ne change plus après création.
-7. Types système : `Duplicate` → `GetCompoundStructure` → couches et matériaux → `SetCompoundStructure`. Aucun des deux projets n'en fait un outil : RIFT le fera.
-8. Une entrée Annuler par lot, préprocesseur d'échecs qui annule sur erreur.
-9. `compile_only` (RIFT l'a déjà : `op: compile`).
-10. Enregistrer un `.rfa` neuf seulement sur demande, vers un chemin donné (permission distincte).
+1. **Full life cycle of a family document in a single call**: `NewFamilyDocument` or `EditFamily` → transaction in the family (`try/except RollBack`) → `LoadFamily(project, opts)` → `Close(false)` in a `finally`. Roll back the transaction **before** closing (otherwise "Close is not allowed when there is any open sub-transaction" hides the real error).
+2. Parameterised `IFamilyLoadOptions` (`overwrite`, `overwrite_parameter_values`) and a `was_overwrite` return.
+3. Two-stage dry run: the load into the project is rolled back with the group; the family document is closed without saving; the receipt says so.
+4. Tracking of the documents opened during the call, automatic closing, report of those that remain open.
+5. After a reload, the original `Family` object is no longer valid: find it again by name.
+6. Templates: `Application.FamilyTemplatePath` + language subfolder, folder listed rather than guessed; check `OwnerFamily.FamilyCategory`; hosting no longer changes after creation.
+7. System types: `Duplicate` → `GetCompoundStructure` → layers and materials → `SetCompoundStructure`. Neither project makes it a tool: RIFT will.
+8. One Undo entry per batch, failure preprocessor that rolls back on error.
+9. `compile_only` (RIFT already has it: `op: compile`).
+10. Save a new `.rfa` only on request, to a given path (separate permission).
 
-## Limites de l'API Revit
+## Limits of the Revit API
 
-- **Familles in situ et masses in situ : aucune création par l'API** (confirmé par Autodesk) ; `EditFamily` les refuse (`Family.IsEditable` false). Équivalents : une famille chargeable, ou un `DirectShape` (pas équivalent à une in situ).
-- **Familles système** : on ne crée que des types (`Duplicate`) ; pas de déchargement ni d'export `.rfa`.
-- **Document actif** : `Close` interdit, seulement `PostCommand(Close)` (asynchrone, après le retour de la commande, une à la fois).
-- `Save` / `SaveAs` échouent tant qu'un `TransactionGroup` de l'API est ouvert sur le document.
-- `OpenAndActivateDocument` sous un groupe ouvert lève « An internal error has occurred » mais ouvre le fichier : vérifier `ActiveUIDocument` ensuite.
-- Famille neuve : aucun type (`NewType` avant `SetFormula`/`Set`) ; unités internes en pieds ; noms des vues et plans du gabarit dépendants de la langue de Revit.
-- Revit 2026 n'installe qu'une partie de la bibliothèque : un `.rft` peut manquer.
+- **In-place families and in-place masses: no creation through the API** (confirmed by Autodesk); `EditFamily` refuses them (`Family.IsEditable` false). Equivalents: a loadable family, or a `DirectShape` (not equivalent to an in-place family).
+- **System families**: only types can be created (`Duplicate`); no unloading or `.rfa` export.
+- **Active document**: `Close` forbidden, only `PostCommand(Close)` (asynchronous, after the command returns, one at a time).
+- `Save` / `SaveAs` fail as long as an API `TransactionGroup` is open on the document.
+- `OpenAndActivateDocument` under an open group raises "An internal error has occurred" but opens the file: check `ActiveUIDocument` afterwards.
+- New family: no type (`NewType` before `SetFormula`/`Set`); internal units in feet; names of the template's views and planes depend on Revit's language.
+- Revit 2026 installs only part of the library: an `.rft` may be missing.
 
 ## Sources
 
 - https://github.com/bimwright/rvt-mcp — `src/shared/Handlers/Families/{LoadFamilyFromPathHandler,ExportFamilyToPathHandler,DuplicateFamilyTypeHandler}.cs`, `src/server/Tools/FamiliesTools.cs`, `src/shared/Handlers/Runtime/{SendCodeToRevitHandler,BatchExecuteHandler}.cs`, `src/shared/Infrastructure/SendCodeDocumentRewriter.cs`, `docs/send-code.md`
 - https://github.com/mcp-servers-for-revit/mcp-server-for-revit-python — `revit_mcp/{code_execution,document,placement}.py`
 - https://github.com/pyrevitlabs/pyRevit/tree/develop — `docs/agent-runtime.md`, `pyrevitlib/pyrevit/agent/skills/{family-editing,family-geometry,revit-files,modeling}/SKILL.md`, `pyrevitlib/pyrevit/revit/db/create.py`
-- Familles in situ : forum Autodesk « Creating in-place families », « How to create an in-place mass » ; revitapidocs (Family editability).
+- In-place families: Autodesk forum "Creating in-place families", "How to create an in-place mass"; revitapidocs (Family editability).

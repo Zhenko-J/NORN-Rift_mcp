@@ -1,87 +1,87 @@
-# Conception : chantier UI — bandeau, fenêtres et carte d'activité (M5)
+# Design: UI workstream — ribbon, windows and activity card (M5)
 
-Porte 3, rédigée le 2026-10-13 sur la base des portes 1 et 2 approuvées et d'ADR-029. Aucun corps de méthode ici : fichiers, signatures, pile d'appels, tests et incertitudes. Valeurs visuelles : porte 1 § Langage visuel, complétées par Z_D01 `design.md` là où la porte 1 se tait (tailles d'affichage 208/148/96/64/44 px, numéral ≥ 96 px sur une fenêtre, pastilles 22/34/56 px, gouttière 14 px, rayon des contrôles 14 px, marge de carte 34 px ou 20 px compacte, cible de clic ≥ 44 px, mesure ≤ 720 px).
+Gate 3, written on 2026-10-13 on the basis of the approved gates 1 and 2 and of ADR-029. No method body here: files, signatures, call stack, tests and uncertainties. Visual values: gate 1 § Common visual language, completed by Z_D01 `design.md` where gate 1 is silent (display sizes 208/148/96/64/44 px, numeral ≥ 96 px on a window, dots 22/34/56 px, gutter 14 px, control radius 14 px, card padding 34 px or 20 px compact, click target ≥ 44 px, measure ≤ 720 px).
 
-## Fichiers
+## Files
 
-Convention : **N** = nouveau, **M** = modifié, **D** = déplacé. Tout ce qui est sous `Rift.Core` et `Rift.Ui` se teste sans Revit.
+Convention: **N** = new, **M** = modified, **D** = moved. Everything under `Rift.Core` and `Rift.Ui` is tested without Revit.
 
-**Proposition de découpage (à valider, point 1 des décisions les moins sûres)** : un projet **`Rift.Ui`** (`net8.0-windows`, `UseWPF`, référence `Rift.Core`, **jamais l'API Revit**) porte le thème, le kit, les icônes, la carte et les fenêtres ; `Rift.Revit` ne garde que ce qui touche l'API (ruban, colle dans `Host`). Sans ce projet, rien de l'interface ne se teste en xUnit (`Rift.Tests` ne peut pas référencer `Rift.Revit`, qui dépend de l'API Revit). Il précise la porte 2 (qui disait `Rift.Revit/Ui`) sans en changer une décision ; ADR-021 (disposition de la solution) reçoit une ligne à l'approbation.
+**Proposed split (to approve, point 1 of the least certain decisions)**: a **`Rift.Ui`** project (`net8.0-windows`, `UseWPF`, references `Rift.Core`, **never the Revit API**) carries the theme, the kit, the icons, the card and the windows; `Rift.Revit` keeps only what touches the API (ribbon, glue in `Host`). Without this project, nothing of the interface can be tested in xUnit (`Rift.Tests` cannot reference `Rift.Revit`, which depends on the Revit API). It refines gate 2 (which said `Rift.Revit/Ui`) without changing any of its decisions; ADR-021 (solution layout) gets a line upon approval.
 
-### `addin/src/Rift.Core` (sans Revit, sans WPF)
+### `addin/src/Rift.Core` (without Revit, without WPF)
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `Control/PauseGate.cs` N | état `Running`/`Paused`, `Pause(by)`/`Resume()`/`Toggle(by)`, révocation du bail, annulation des jobs non démarrés, événement `Changed` |
-| `Activity/RequestRecord.cs` N | une ligne d'activité : clé, heure, libellé, statut, code, message, durée, `run_id`, `ChangeSummary?` |
-| `Activity/ChangeSummary.cs` N | reçu de M2 réduit à ce que History montre : comptes par catégorie + raison ; `From(JsonNode? result)` |
-| `Activity/ActivityLog.cs` N | tampon circulaire de séance (500), mise à jour par clé (un job `accepted` puis fini = une ligne), compteurs, `Version` |
-| `Activity/Outcome.cs` N | table unique statut/code → état de pastille + aparté (`succeeded`, `still running`, `refused — …`) partagée par la carte et History |
-| `Jobs/Job.cs` M | événement `Finished` levé par `MarkDone` et par `TryCancelBeforeStart` |
-| `Jobs/JobTable.cs` M | `CancelNotStarted(ErrorInfo)` → nombre de jobs annulés |
-| `Protocol/RequestRouter.cs` M | porte de pause avant la recherche du handler et avant le bail ; `Completed` passe à `Action<RequestRecord>` ; pas d'événement pour `op: job` ; un job `accepted` émet un second enregistrement à `Job.Finished` |
-| `Config/RiftConfig.cs` M | champ `Developer` (`developer`, défaut `false`) ; `WithActivityCard(bool)` |
+| `Control/PauseGate.cs` N | state `Running`/`Paused`, `Pause(by)`/`Resume()`/`Toggle(by)`, lease revocation, cancellation of jobs not started, `Changed` event |
+| `Activity/RequestRecord.cs` N | one activity line: key, time, label, status, code, message, duration, `run_id`, `ChangeSummary?` |
+| `Activity/ChangeSummary.cs` N | M2 receipt reduced to what History shows: counts per category + reason; `From(JsonNode? result)` |
+| `Activity/ActivityLog.cs` N | circular session buffer (500), update by key (a job `accepted` then finished = one line), counters, `Version` |
+| `Activity/Outcome.cs` N | single status/code table → dot state + aside (`succeeded`, `still running`, `refused — …`) shared by the card and History |
+| `Jobs/Job.cs` M | `Finished` event raised by `MarkDone` and by `TryCancelBeforeStart` |
+| `Jobs/JobTable.cs` M | `CancelNotStarted(ErrorInfo)` → number of jobs cancelled |
+| `Protocol/RequestRouter.cs` M | pause gate before the handler lookup and before the lease; `Completed` becomes `Action<RequestRecord>`; no event for `op: job`; an `accepted` job emits a second record at `Job.Finished` |
+| `Config/RiftConfig.cs` M | `Developer` field (`developer`, default `false`); `WithActivityCard(bool)` |
 
-### `addin/src/Rift.Ui` (nouveau projet, WPF en code, sans Revit)
+### `addin/src/Rift.Ui` (new project, WPF in code, without Revit)
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `Rift.Ui.csproj` N | `UseWPF`, `AllowUnsafeBlocks` (P/Invoke de la carte), référence `Rift.Core` ; `EmbeddedResource` lié : `docs/pamphlet/tools.json` |
-| `Theme.cs` N | **seul** fichier avec des couleurs, rayons, tailles, police, ombre, durées ; pinceaux gelés ; `ReduceMotion` |
-| `Kit/Tracked.cs` N | `FrameworkElement` qui dessine un texte avec interlettrage (`FormattedText` par glyphe) : WPF n'a pas de `letter-spacing` |
-| `Kit/Z.cs` N | fabrique des primitives : `Card`, `Numeral`, `MicroLabel`, `Aside`, `Pastille`, `PastilleGrid`, `InsetTile`, `GhostButton`, `Switch`, `Rule` |
-| `Kit/ZTable.cs` N | `ListView` + `GridView` construits en code, virtualisés, stylés par `Theme` (History, Tools) |
-| `Kit/ZAudit.cs` N | parcourt l'arbre visuel : nombre d'éléments peints en accent, blanc pur hors texte sur accent, `Border` sans rayon ; sert aux tests et au mode `developer` |
-| `Icons.cs` N | tracés Lucide (avis ISC en tête) et `Render(name, px, scale)` → `BitmapSource` |
+| `Rift.Ui.csproj` N | `UseWPF`, `AllowUnsafeBlocks` (P/Invoke of the card), references `Rift.Core`; linked `EmbeddedResource`: `docs/pamphlet/tools.json` |
+| `Theme.cs` N | the **only** file with colours, radii, sizes, font, shadow, durations; frozen brushes; `ReduceMotion` |
+| `Kit/Tracked.cs` N | `FrameworkElement` that draws a text with letter spacing (`FormattedText` per glyph): WPF has no `letter-spacing` |
+| `Kit/Z.cs` N | factory of primitives: `Card`, `Numeral`, `MicroLabel`, `Aside`, `Pastille`, `PastilleGrid`, `InsetTile`, `GhostButton`, `Switch`, `Rule` |
+| `Kit/ZTable.cs` N | `ListView` + `GridView` built in code, virtualised, styled by `Theme` (History, Tools) |
+| `Kit/ZAudit.cs` N | walks the visual tree: number of elements painted in accent, pure white outside text on accent, `Border` without radius; used by the tests and the `developer` mode |
+| `Icons.cs` N | Lucide paths (ISC notice at the top) and `Render(name, px, scale)` → `BitmapSource` |
 | `PastilleState.cs` N | `Done`, `Running`, `Failed`, `Paused` |
-| `ActivityCard.cs` D+M | déplacée de `Rift.Revit/Ui` ; mécanique ADR-023 inchangée ; contenu `CardContent` ; Z_D01 |
-| `CardContent.cs` N | ce que la carte affiche (pastille, libellé, aparté, code, message) ; fabriques `From(RequestRecord)`, `Connected`, `Paused`, `Resumed` |
-| `IUiHost.cs` N | ce que les fenêtres demandent à l'hôte : instantanés, pause, carte, chemin des journaux |
-| `Windows/RiftWindow.cs` N | base : propriétaire Win32, non topmost, `ShowOrActivate`, minuterie 1 s visible seulement, titre `Brand.Product · <nom>` |
-| `Windows/StatusWindow.cs` N | numéral `CALLS SERVED`, tuiles client / serveur / tube / journal, `activity card`, `pause`, `copy log path` |
-| `Windows/HistoryWindow.cs` N | numéral `THIS SESSION`, grille de pastilles, tableau |
-| `Windows/ToolsWindow.cs` N | numéral = outils, pastilles `implemented`/`designed`, filtre par risque |
-| `Windows/UiWindows.cs` N | une instance par fenêtre, ouverture/activation, fermeture à l'arrêt |
-| `ViewModels/StatusSnapshot.cs` N | enregistrement immuable lu par Status |
-| `ViewModels/HistoryView.cs` N | lignes et pastilles à partir d'un `ActivitySnapshot` |
-| `ViewModels/ToolCatalog.cs` N | lecture de `tools.json`, compteurs, filtre |
+| `ActivityCard.cs` D+M | moved from `Rift.Revit/Ui`; ADR-023 mechanics unchanged; `CardContent` content; Z_D01 |
+| `CardContent.cs` N | what the card displays (dot, label, aside, code, message); factories `From(RequestRecord)`, `Connected`, `Paused`, `Resumed` |
+| `IUiHost.cs` N | what the windows ask of the host: snapshots, pause, card, log path |
+| `Windows/RiftWindow.cs` N | base: Win32 owner, not topmost, `ShowOrActivate`, 1 s timer only when visible, title `Brand.Product · <name>` |
+| `Windows/StatusWindow.cs` N | numeral `CALLS SERVED`, client / server / pipe / log tiles, `activity card`, `pause`, `copy log path` |
+| `Windows/HistoryWindow.cs` N | numeral `THIS SESSION`, dot grid, table |
+| `Windows/ToolsWindow.cs` N | numeral = tools, `implemented`/`designed` dots, filter by risk |
+| `Windows/UiWindows.cs` N | one instance per window, opening/activation, closing on shutdown |
+| `ViewModels/StatusSnapshot.cs` N | immutable record read by Status |
+| `ViewModels/HistoryView.cs` N | rows and dots from an `ActivitySnapshot` |
+| `ViewModels/ToolCatalog.cs` N | reading of `tools.json`, counters, filter |
 
 ### `addin/src/Rift.Revit`
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `Rift.Revit.csproj` M | référence `Rift.Ui` ; `UseWPF`/`AllowUnsafeBlocks` retirés s'ils ne servent plus qu'à la carte déplacée |
-| `Ui/Ribbon.cs` N | onglet `NORN`, panneau `RIFT`, boutons, permutation on/off, `developer` |
+| `Rift.Revit.csproj` M | references `Rift.Ui`; `UseWPF`/`AllowUnsafeBlocks` removed if they only serve the moved card |
+| `Ui/Ribbon.cs` N | `NORN` tab, `RIFT` panel, buttons, on/off swap, `developer` |
 | `Ui/ActivityCard.cs` D | → `Rift.Ui` |
-| `Ui/StatusReport.cs` D | → `Rift.Ui/ViewModels/StatusSnapshot.cs` (le texte disparaît) |
-| `Host.cs` M | `Start(app, bootstrapPath)`, `Invoke(command, arg)`, implémente `IUiHost`, crée `PauseGate`, `ActivityLog`, `Ribbon`, `UiWindows` |
+| `Ui/StatusReport.cs` D | → `Rift.Ui/ViewModels/StatusSnapshot.cs` (the text disappears) |
+| `Host.cs` M | `Start(app, bootstrapPath)`, `Invoke(command, arg)`, implements `IUiHost`, creates `PauseGate`, `ActivityLog`, `Ribbon`, `UiWindows` |
 
 ### `addin/src/Rift.Addin` (bootstrap)
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `App.cs` M | charge le contexte, `Start(app, path)`, un seul `MethodInfo` (`Invoke`) ; `BuildRibbon` supprimé |
-| `RelayCommand.cs` N | base abstraite `IExternalCommand` : relaie `Command` à `App.Invoke`, ne lève jamais vers Revit |
-| `Commands.cs` N | `ServerToggleCommand`, `StatusCommand`, `HistoryCommand`, `CardCommand`, `ToolsCommand`, `ProbePythonCommand` (une ligne chacune) ; `InboxCommand` en M4 |
-| `StatusCommand.cs`, `ProbePythonCommand.cs` D | absorbés par `Commands.cs` |
+| `App.cs` M | loads the context, `Start(app, path)`, a single `MethodInfo` (`Invoke`); `BuildRibbon` removed |
+| `RelayCommand.cs` N | abstract `IExternalCommand` base: relays `Command` to `App.Invoke`, never throws towards Revit |
+| `Commands.cs` N | `ServerToggleCommand`, `StatusCommand`, `HistoryCommand`, `CardCommand`, `ToolsCommand`, `ProbePythonCommand` (one line each); `InboxCommand` in M4 |
+| `StatusCommand.cs`, `ProbePythonCommand.cs` D | absorbed by `Commands.cs` |
 
-### Tests, serveur, documentation
+### Tests, server, documentation
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `addin/tests/Rift.Tests/Rift.Tests.csproj` M | référence `Rift.Ui`, `UseWPF` |
-| `addin/tests/Rift.Tests/Sta.cs` N | exécute un test sur un thread STA avec un `Dispatcher` (xUnit n'en fournit pas) |
-| `addin/tests/Rift.Tests/{PauseGateTests,ActivityLogTests,OutcomeTests,ChangeSummaryTests,ThemeTests,KitTests,IconsTests,WindowsTests,ActivityCardTests,ToolCatalogTests}.cs` N | voir plan de tests |
-| `addin/tests/Rift.Tests/{RequestRouterTests,JobTableTests,ArchitectureTests,PolicyAndJournalTests}.cs` M | pause, `Completed`, `CancelNotStarted`, règles de sources, `developer` |
-| `addin/tests/Rift.PipeHost/Program.cs` M | variable `RIFT_PIPEHOST_PAUSED=1` : démarre en pause |
-| `server/src/rift_mcp/client.py` M | `PAUSED` : oublie le bail, pas de nouvel essai |
-| `server/tests/unit/test_client.py`, `server/tests/integration/test_pipehost.py` M | voir plan de tests |
-| `docs/PROTOCOL.md` M | sémantique de `PAUSED` (avant le bail, `result.paused_since_utc`, aucun handler) |
-| `docs/DECISIONS.md` M | ADR-021 : ligne `Rift.Ui` (si le point 1 est approuvé) |
-| `THIRD_PARTY.md` M | Lucide, ISC, liste des icônes copiées |
-| `SECURITY.md`, `README.md`, `CHANGELOG.md` M | pause côté add-in ; captures ; entrée |
+| `addin/tests/Rift.Tests/Rift.Tests.csproj` M | references `Rift.Ui`, `UseWPF` |
+| `addin/tests/Rift.Tests/Sta.cs` N | runs a test on an STA thread with a `Dispatcher` (xUnit does not provide one) |
+| `addin/tests/Rift.Tests/{PauseGateTests,ActivityLogTests,OutcomeTests,ChangeSummaryTests,ThemeTests,KitTests,IconsTests,WindowsTests,ActivityCardTests,ToolCatalogTests}.cs` N | see test plan |
+| `addin/tests/Rift.Tests/{RequestRouterTests,JobTableTests,ArchitectureTests,PolicyAndJournalTests}.cs` M | pause, `Completed`, `CancelNotStarted`, source rules, `developer` |
+| `addin/tests/Rift.PipeHost/Program.cs` M | variable `RIFT_PIPEHOST_PAUSED=1`: starts paused |
+| `server/src/rift_mcp/client.py` M | `PAUSED`: forgets the lease, no retry |
+| `server/tests/unit/test_client.py`, `server/tests/integration/test_pipehost.py` M | see test plan |
+| `docs/PROTOCOL.md` M | semantics of `PAUSED` (before the lease, `result.paused_since_utc`, no handler) |
+| `docs/DECISIONS.md` M | ADR-021: `Rift.Ui` line (if point 1 is approved) |
+| `THIRD_PARTY.md` M | Lucide, ISC, list of copied icons |
+| `SECURITY.md`, `README.md`, `CHANGELOG.md` M | pause on the add-in side; captures; entry |
 
-## Types et signatures (sans corps)
+## Types and signatures (without bodies)
 
 ### Core
 
@@ -177,7 +177,7 @@ namespace Rift.Ui;
 
 public static class Theme
 {
-    public static class Palette   // porte 1 values, verbatim
+    public static class Palette   // gate 1 values, verbatim
     {
         public static readonly Color Ground, Card, Inset, Ink, SubInk, Quiet, Hairline, Stroke, Accent, OnAccent, Success, Warning, Failure;
     }
@@ -291,7 +291,7 @@ public sealed class ToolCatalog
 }
 ```
 
-### Revit et bootstrap
+### Revit and bootstrap
 
 ```csharp
 namespace Rift.Revit.Ui;
@@ -324,84 +324,84 @@ public sealed class ServerToggleCommand : RelayCommand { protected override stri
 // StatusCommand, HistoryCommand, CardCommand, ToolsCommand, ProbePythonCommand: same shape
 ```
 
-### Serveur
+### Server
 
 ```python
 # client.py — _check(): code == "PAUSED" → self._lease_until = None; raise RiftError("PAUSED", message, details)
 #   (no retry, no automatic re-lease: the next tool call leases again and gets PAUSED again while paused)
 ```
 
-## Pile d'appels
+## Call stack
 
-**Démarrage** : `App.OnStartup` → `Host.Start(app, bootstrapPath)` → (inchangé jusqu'au routeur) → `PauseGate(lease, jobs)` → `ActivityLog` → `RequestRouter(…, pause, activity)` → `router.Completed += OnCompleted` → `PipeListener.Start` → `Ribbon.Build(app, path, config.Developer, scale)` → `Icons.Render` × 2 tailles → `ActivityCard` (Rift.Ui) → `UiWindows`. `pause.Changed += p => EnqueueUi(_ => { ribbon.SetPaused(p.State == Paused); card.Show(CardContent.Paused(p) | Resumed()); })`.
+**Start-up**: `App.OnStartup` → `Host.Start(app, bootstrapPath)` → (unchanged up to the router) → `PauseGate(lease, jobs)` → `ActivityLog` → `RequestRouter(…, pause, activity)` → `router.Completed += OnCompleted` → `PipeListener.Start` → `Ribbon.Build(app, path, config.Developer, scale)` → `Icons.Render` × 2 sizes → `ActivityCard` (Rift.Ui) → `UiWindows`. `pause.Changed += p => EnqueueUi(_ => { ribbon.SetPaused(p.State == Paused); card.Show(CardContent.Paused(p) | Resumed()); })`.
 
-**Clic on/off** : Revit → `ServerToggleCommand.Execute` → `App.Invoke("server.toggle", uiapp)` → `Host.Invoke` → `PauseGate.Toggle("you")` → `LeaseManager.Revoke` + `JobTable.CancelNotStarted(PAUSED)` (chaque job annulé lève `Finished` → `Completed` → History) → `Changed` → `EnqueueUi(ribbon.SetPaused, card.Show)` (exécuté dès que Revit rend la main, juste après la commande).
+**On/off click**: Revit → `ServerToggleCommand.Execute` → `App.Invoke("server.toggle", uiapp)` → `Host.Invoke` → `PauseGate.Toggle("you")` → `LeaseManager.Revoke` + `JobTable.CancelNotStarted(PAUSED)` (each cancelled job raises `Finished` → `Completed` → History) → `Changed` → `EnqueueUi(ribbon.SetPaused, card.Show)` (executed as soon as Revit hands back control, just after the command).
 
-**Requête en pause** : `PipeListener` (auth OK) → `RequestRouter.Handle` → `pause.IsPaused` → `Refuse(PAUSED, "paused by the user in Revit", {paused_since_utc})` → `Completed(record)` → `ActivityLog.Upsert` + `EnqueueUi(card.Show)`. Aucun handler, aucun bail, aucun job.
+**Request while paused**: `PipeListener` (auth OK) → `RequestRouter.Handle` → `pause.IsPaused` → `Refuse(PAUSED, "paused by the user in Revit", {paused_since_utc})` → `Completed(record)` → `ActivityLog.Upsert` + `EnqueueUi(card.Show)`. No handler, no lease, no job.
 
-**Requête normale** : … → handler ou job → réponse ; `ok|error|refused` → `Completed(record{Key = NextKey()})` ; `accepted` → `Completed(record{Key = job.Id, Status = accepted})` et `job.Finished += j => Completed(record{Key = j.Id, final})`. `op: job` → réponse au client, aucun `Completed`. `OnCompleted` : `ActivityLog.Upsert(r)` ; `EnqueueUi(card.Show(CardContent.From(r)))` ; `LEASE_HELD` → `_lastRefusal`.
+**Normal request**: … → handler or job → response; `ok|error|refused` → `Completed(record{Key = NextKey()})`; `accepted` → `Completed(record{Key = job.Id, Status = accepted})` and `job.Finished += j => Completed(record{Key = j.Id, final})`. `op: job` → response to the client, no `Completed`. `OnCompleted`: `ActivityLog.Upsert(r)`; `EnqueueUi(card.Show(CardContent.From(r)))`; `LEASE_HELD` → `_lastRefusal`.
 
-**Refus d'authentification** : `PipeListener.Unauthorized` → `Host.OnUnauthorized` → `ActivityLog.Upsert(record{Label = "request", refused, UNAUTHORIZED})` + carte (limitée à une toutes les 2 s, inchangé).
+**Authentication refusal**: `PipeListener.Unauthorized` → `Host.OnUnauthorized` → `ActivityLog.Upsert(record{Label = "request", refused, UNAUTHORIZED})` + card (limited to one every 2 s, unchanged).
 
-**Fenêtres** : `StatusCommand` → `Host.Invoke("status")` → `UiWindows.Open("status")` → `StatusWindow.ShowOrActivate` → minuterie → `IUiHost.Status()` → redessin si changé. Bouton `pause` → `IUiHost.TogglePause("you")` (même chemin que le ruban). Interrupteur → `IUiHost.SetActivityCard(on)` → `RiftConfig.WithActivityCard(on).Save` + `card.Enabled` + `EnqueueUi(ribbon.SetCard)`. `copy log path` → `Clipboard.SetText(LogFolder)` (un nouvel essai après 100 ms si le presse-papiers est occupé, sinon aparté `clipboard busy — path shown above`).
+**Windows**: `StatusCommand` → `Host.Invoke("status")` → `UiWindows.Open("status")` → `StatusWindow.ShowOrActivate` → timer → `IUiHost.Status()` → redraw if changed. `pause` button → `IUiHost.TogglePause("you")` (same path as the ribbon). Switch → `IUiHost.SetActivityCard(on)` → `RiftConfig.WithActivityCard(on).Save` + `card.Enabled` + `EnqueueUi(ribbon.SetCard)`. `copy log path` → `Clipboard.SetText(LogFolder)` (one retry after 100 ms if the clipboard is busy, otherwise aside `clipboard busy — path shown above`).
 
-**Arrêt** : `Host.Stop` → `UiWindows.Dispose` (ferme les fenêtres) → existant.
+**Shutdown**: `Host.Stop` → `UiWindows.Dispose` (closes the windows) → existing.
 
-## Plan de tests
+## Test plan
 
-Chaque ligne : **assertion** — test — pourquoi elle échoue sur le code actuel. Les tests WPF tournent sur un thread STA (`Sta.Run`).
+Each line: **assertion** — test — why it fails on the current code. WPF tests run on an STA thread (`Sta.Run`).
 
 ### xUnit — Core
 
-1. **`Pause()` : `IsPaused`, le détenteur du bail devient `null`, un job en file non démarré finit `PAUSED` (refusé) et n'est jamais exécuté, un job démarré n'est pas touché ; `Resume()` rend `Running` ; deux `Pause()` = un seul `Changed`** — `PauseGateTests` — `PauseGate` n'existe pas.
-2. **En pause, toute requête authentifiée (`lease`, `context`, `run`, op inconnue) reçoit `refused/PAUSED` avec `paused_since_utc`, aucun handler n'est appelé (compteur 0), aucun job créé, le bail reste vide** — `RequestRouterTests.Paused_refuses_everything_before_lease` — le routeur n'a pas de porte de pause.
-3. **Après `Resume()`, la première requête d'un client reprend le bail et s'exécute** — `RequestRouterTests.Resume_admits_again` — idem.
-4. **`CancelNotStarted` annule les jobs `queued` seulement et lève `Finished` pour chacun** — `JobTableTests` — méthode et événement absents.
-5. **`Completed` : une requête simple → un enregistrement ; un job `accepted` → deux enregistrements de même `Key` (accepted puis final) même sans `op: job` du client ; `op: job` → aucun** — `RequestRouterTests.Completed_records` — `Completed` porte quatre chaînes et se déclenche aussi pour `job`.
-6. **`ActivityLog` : 501 insertions → 500 lignes, `Total` = 501, la plus ancienne est sortie ; `Upsert` d'une clé existante remplace en place sans changer `Total` ; `Version` croît à chaque écriture ; un instantané ne bouge pas après une écriture ultérieure ; 8 threads × 1 000 insertions sans exception** — `ActivityLogTests` — n'existe pas.
-7. **`Outcome.Of` couvre la table : ok, accepted, running, refused `PAUSED` → `Paused`, refused `LEASE_HELD` → `Failed` + `refused — held by …`, error `SCRIPT_ERROR` → `Failed` ; aucun aparté ne finit par un point ni ne contient de majuscule hors code** — `OutcomeTests` — n'existe pas (la carte a son propre `switch`).
-8. **`ChangeSummary.From` : `changes` absent → `null` ; format attendu → comptes et raison ; caractères de contrôle retirés (ADR-020) ; plus de 50 catégories → 50** — `ChangeSummaryTests` — n'existe pas.
-9. **`config.json` : `developer` absent → `false`, `true` lu ; `WithActivityCard(false).Save` puis `Load` → `false`, autres champs inchangés** — `PolicyAndJournalTests` (config) — champ absent.
+1. **`Pause()`: `IsPaused`, the lease holder becomes `null`, a queued job not started ends `PAUSED` (refused) and is never executed, a started job is not touched; `Resume()` returns `Running`; two `Pause()` = a single `Changed`** — `PauseGateTests` — `PauseGate` does not exist.
+2. **While paused, every authenticated request (`lease`, `context`, `run`, unknown op) receives `refused/PAUSED` with `paused_since_utc`, no handler is called (counter 0), no job created, the lease stays empty** — `RequestRouterTests.Paused_refuses_everything_before_lease` — the router has no pause gate.
+3. **After `Resume()`, a client's first request takes the lease back and executes** — `RequestRouterTests.Resume_admits_again` — same.
+4. **`CancelNotStarted` cancels `queued` jobs only and raises `Finished` for each** — `JobTableTests` — method and event missing.
+5. **`Completed`: a simple request → one record; an `accepted` job → two records with the same `Key` (accepted then final) even without `op: job` from the client; `op: job` → none** — `RequestRouterTests.Completed_records` — `Completed` carries four strings and also fires for `job`.
+6. **`ActivityLog`: 501 insertions → 500 rows, `Total` = 501, the oldest is out; `Upsert` of an existing key replaces in place without changing `Total`; `Version` grows at each write; a snapshot does not move after a later write; 8 threads × 1,000 insertions without exception** — `ActivityLogTests` — does not exist.
+7. **`Outcome.Of` covers the table: ok, accepted, running, refused `PAUSED` → `Paused`, refused `LEASE_HELD` → `Failed` + `refused — held by …`, error `SCRIPT_ERROR` → `Failed`; no aside ends with a full stop or contains a capital letter outside codes** — `OutcomeTests` — does not exist (the card has its own `switch`).
+8. **`ChangeSummary.From`: `changes` absent → `null`; expected format → counts and reason; control characters removed (ADR-020); more than 50 categories → 50** — `ChangeSummaryTests` — does not exist.
+9. **`config.json`: `developer` absent → `false`, `true` read; `WithActivityCard(false).Save` then `Load` → `false`, other fields unchanged** — `PolicyAndJournalTests` (config) — field missing.
 
 ### xUnit — Ui (STA)
 
-10. **Chaque couleur de `Theme.Palette` vaut la valeur de la porte 1** (table de 13 lignes) — `ThemeTests` — `Theme` n'existe pas.
-11. **`Tracked` : la largeur mesurée de `CALLS SERVED` à 0,2 em dépasse celle à 0 em de `11 × 0,2 × (n − 1)` px à ±1 px ; à −0,05 em elle est plus courte** — `KitTests.Tracking` — WPF n'a pas d'interlettrage.
-12. **`PastilleGrid` de 15 états → lignes de 7, 7, 1 ; `Pastille(Paused)` sans remplissage, contour 2 px ; `Pastille(Running)` peinte en accent ; `GhostButton` ≥ 44 px de haut** — `KitTests` — n'existe pas.
-13. **Chaque fenêtre (Status, History, Tools), construite avec un faux `IUiHost` dans chacun de ses états (vide, en pause, client connecté, job en cours, échecs), a `ZAudit.CountAccent ≤ 1`, aucune `ZAudit.Violations`, un numéral ≥ 96 px, `Topmost == false`, un propriétaire** — `WindowsTests` — aucune fenêtre n'existe.
-14. **History : 3 succès, 1 `LEASE_HELD`, 1 job en cours → numéral `5`, pastilles pleine ×3, rouge ×1, orange ×1, ligne `LEASE_HELD` avec le même code et message que la réponse** (critère 2) — `WindowsTests.History_matches_records` — idem.
-15. **Carte : après `EnsureHandle`, style étendu contient `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` ; `ShowActivated == false`, `Focusable == false`, `Topmost == false` ; `Show(CardContent.From(running))` → une seule pastille accent ; `Enabled = false` → `Show` ne rend pas la fenêtre visible ; aucun numéral** — `ActivityCardTests` — la carte actuelle n'expose pas `CardContent` et peint un liseré vert/rouge.
-16. **`Icons.Render` : pour chaque icône, 16 et 32 px à l'échelle 1 → bitmaps 16×16 et 32×32 ; à l'échelle 1,5 → 24×24 et 48×48 ; au moins un pixel d'encre, aucun pixel orange** — `IconsTests` — n'existe pas.
-17. **`ToolCatalog.LoadEmbedded` : même nombre d'outils et même `current_wave` que `docs/pamphlet/tools.json` lu sur disque ; `Filter("auto")` ne rend que des `auto`** — `ToolCatalogTests` — n'existe pas.
+10. **Each colour of `Theme.Palette` equals the gate 1 value** (13-row table) — `ThemeTests` — `Theme` does not exist.
+11. **`Tracked`: the measured width of `CALLS SERVED` at 0.2 em exceeds the one at 0 em by `11 × 0.2 × (n − 1)` px within ±1 px; at −0.05 em it is shorter** — `KitTests.Tracking` — WPF has no letter spacing.
+12. **`PastilleGrid` of 15 states → rows of 7, 7, 1; `Pastille(Paused)` without fill, 2 px outline; `Pastille(Running)` painted in accent; `GhostButton` ≥ 44 px high** — `KitTests` — does not exist.
+13. **Each window (Status, History, Tools), built with a fake `IUiHost` in each of its states (empty, paused, client connected, job running, failures), has `ZAudit.CountAccent ≤ 1`, no `ZAudit.Violations`, a numeral ≥ 96 px, `Topmost == false`, an owner** — `WindowsTests` — no window exists.
+14. **History: 3 successes, 1 `LEASE_HELD`, 1 running job → numeral `5`, dots solid ×3, red ×1, orange ×1, `LEASE_HELD` row with the same code and message as the response** (criterion 2) — `WindowsTests.History_matches_records` — same.
+15. **Card: after `EnsureHandle`, the extended style contains `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`; `ShowActivated == false`, `Focusable == false`, `Topmost == false`; `Show(CardContent.From(running))` → a single accent dot; `Enabled = false` → `Show` does not make the window visible; no numeral** — `ActivityCardTests` — the current card does not expose `CardContent` and paints a green/red border strip.
+16. **`Icons.Render`: for each icon, 16 and 32 px at scale 1 → bitmaps 16×16 and 32×32; at scale 1.5 → 24×24 and 48×48; at least one ink pixel, no orange pixel** — `IconsTests` — does not exist.
+17. **`ToolCatalog.LoadEmbedded`: same number of tools and same `current_wave` as `docs/pamphlet/tools.json` read from disk; `Filter("auto")` returns only `auto`** — `ToolCatalogTests` — does not exist.
 
-### xUnit — architecture (lecture des sources et des références)
+### xUnit — architecture (reading of sources and references)
 
-18. **Aucun `Color.FromRgb`, `Color.FromArgb`, `Colors.`, littéral `#RRGGBB`, `new FontFamily`, `CornerRadius(` numérique hors `Theme.cs` dans `Rift.Ui` et `Rift.Revit`** — `ArchitectureTests.Visual_literals_live_in_theme` — `ActivityCard.cs` en contient aujourd'hui.
-19. **Aucun littéral `"RIFT"` ni `"NORN"` hors `Brand.cs` dans `addin/src`** (critère 5) — `ArchitectureTests.Product_name_has_one_source` — à vérifier ; échoue si une chaîne d'interface s'y glisse.
-20. **Aucun `Topmost = true` dans `addin/src` ; `Rift.Ui` ne référence pas l'API Revit ; `Rift.Addin` ne référence que `RevitAPI*` et le framework** — `ArchitectureTests` — `Rift.Ui` n'existe pas.
+18. **No `Color.FromRgb`, `Color.FromArgb`, `Colors.`, `#RRGGBB` literal, `new FontFamily`, numeric `CornerRadius(` outside `Theme.cs` in `Rift.Ui` and `Rift.Revit`** — `ArchitectureTests.Visual_literals_live_in_theme` — `ActivityCard.cs` contains some today.
+19. **No `"RIFT"` nor `"NORN"` literal outside `Brand.cs` in `addin/src`** (criterion 5) — `ArchitectureTests.Product_name_has_one_source` — to check; fails if an interface string slips in.
+20. **No `Topmost = true` in `addin/src`; `Rift.Ui` does not reference the Revit API; `Rift.Addin` references only `RevitAPI*` and the framework** — `ArchitectureTests` — `Rift.Ui` does not exist.
 
 ### pytest
 
-21. **Réponse `refused/PAUSED` → `RiftError("PAUSED")`, `client.leased` devient faux, aucun second envoi** — `test_client.py::test_paused_forgets_lease_and_does_not_retry` — `_check` ne traite pas `PAUSED`.
-22. **Contre PipeHost démarré avec `RIFT_PIPEHOST_PAUSED=1` : `get_context` → `PAUSED`, le faux handler n'a rien exécuté** — `test_pipehost.py::test_paused_host_refuses` — PipeHost ne connaît pas la variable.
+21. **`refused/PAUSED` response → `RiftError("PAUSED")`, `client.leased` becomes false, no second send** — `test_client.py::test_paused_forgets_lease_and_does_not_retry` — `_check` does not handle `PAUSED`.
+22. **Against PipeHost started with `RIFT_PIPEHOST_PAUSED=1`: `get_context` → `PAUSED`, the fake handler executed nothing** — `test_pipehost.py::test_paused_host_refuses` — PipeHost does not know the variable.
 
-### Recette dans Revit (manuelle, consignée dans `00-status.md`, copie `SANDBOX`)
+### Acceptance in Revit (manual, recorded in `00-status.md`, `SANDBOX` copy)
 
-23. **Critère 1** : clic `server on` → `paused` ; 10 appels `get_context` lancés dans la seconde qui suit → 10 `PAUSED` ; aucune ligne `execute op=` au journal de l'add-in pendant la pause ; second clic → l'appel suivant passe.
-24. **Critère 2** : scénarios 3, 8, 9, 10, 11, 12 du benchmark rejoués ; chaque appel figure dans History avec le code reçu par l'assistant.
-25. **Critère 3** : grille Z_D01 en cinq points remplie pour la carte (4 états), Status, History, Tools, avec capture ; icônes nettes à 100 % et 150 % d'affichage.
-26. **Critère 4** : saisie continue dans une zone de texte de Revit pendant une rafale de 20 `get_context` → aucun caractère perdu ; une boîte modale ouverte → la carte n'apparaît qu'à sa fermeture.
-27. **Critère 5** : `Brand.Product` changé en `RIFTX` dans une construction locale → onglet, panneau, titres et carte affichent `RIFTX`, test 19 vert ; construction jetée.
-28. **Onglet partagé** : un second plugin de la suite NORN (ou, à défaut, un add-in de test qui crée `NORN` avant RIFT) → un seul onglet, deux panneaux.
+23. **Criterion 1**: click `server on` → `paused`; 10 `get_context` calls launched within the following second → 10 `PAUSED`; no `execute op=` line in the add-in log during the pause; second click → the next call goes through.
+24. **Criterion 2**: scenarios 3, 8, 9, 10, 11, 12 of the benchmark replayed; each call appears in History with the code received by the assistant.
+25. **Criterion 3**: Z_D01 five-point grid filled in for the card (4 states), Status, History, Tools, with captures; icons sharp at 100 % and 150 % display scaling.
+26. **Criterion 4**: continuous typing in a Revit text field during a burst of 20 `get_context` → no character lost; a modal box open → the card only appears when it closes.
+27. **Criterion 5**: `Brand.Product` changed to `RIFTX` in a local build → tab, panel, titles and card display `RIFTX`, test 19 green; build discarded.
+28. **Shared tab**: a second plugin of the NORN suite (or, failing that, a test add-in that creates `NORN` before RIFT) → a single tab, two panels.
 
-## Décisions les moins sûres
+## Least certain decisions
 
-1. **Nouveau projet `Rift.Ui`.** Incertitude : un assembly de plus dans le contexte isolé et dans `deps.json` ; WPF depuis un deuxième assembly du contexte `rift` n'a jamais été chargé dans Revit. Bénéfice : tout l'affichage se teste sans Revit. Vérification : tranche 1 (balle traçante) affiche la carte depuis `Rift.Ui`. Repli : fusion dans `Rift.Revit` et tests d'interface limités aux modèles de vue placés dans `Rift.Core`.
-2. **Interlettrage dessiné à la main (`Tracked`).** WPF n'a pas de `letter-spacing` ; `FormattedText` glyphe par glyphe perd le crénage (sans effet en Consolas, police à chasse fixe) et l'accessibilité du texte (exposer `AutomationProperties.Name`). Vérification : test 11 et capture ; repli : espaces fines insérées (approximation fixe).
-3. **Icônes rendues par `RenderTargetBitmap` dans le ruban.** Le ruban de Revit (AdWindows) peut redimensionner une image dont le DPI ne vaut pas 96 et la rendre floue. Vérification : recette 25 à 100 % et 150 % ; repli (ADR-029 §4) : PNG au build, DPI 96, une taille par échelle.
-4. **Mise à jour du ruban par `EnqueueUi` plutôt que directement dans la commande.** Uniforme (ruban et fenêtre Status passent par le même chemin), mais le bouton change d'aspect un tour de boucle après le clic ; si Revit enchaîne sur une boîte modale, le libellé attend. Le critère 1 n'en dépend pas (la porte bascule de façon synchrone). Vérification : recette 23 ; repli : appel direct quand `Invoke` vient d'une commande (contexte API valide).
-5. **`PAUSED` en pastille vide, pas rouge.** La porte 1 dit « rouge = échoué ou refusé » et « vide = en pause » ; une demande refusée **parce que** l'utilisateur a mis en pause relève des deux. Choix : vide, parce que c'est l'état voulu par l'utilisateur, pas une panne. À confirmer à cette porte.
-6. **`Job.Finished` levé sur le thread de l'API** depuis `MarkDone` : l'abonné fait un `Upsert` (verrou court) et un `EnqueueUi` depuis l'intérieur d'`Execute` (nouveau `Raise` pendant l'exécution du gestionnaire). Revit l'accepte d'après la documentation, jamais exercé ici. Vérification : test 5 sur le faux dispatcher, puis recette 24 avec un `run_query` long.
-7. **Ombre sur une fenêtre `AllowsTransparency`** : rendu logiciel, la fenêtre doit grandir de la marge de l'ombre (34 + 14 px) et le placement de la carte doit la retrancher. Vérification : capture de la recette 25 et absence de saccade en rafale (recette 26) ; repli : ombre réduite à 12 px sur la carte seulement.
-8. **Place dans l'onglet partagé** : un grand bouton, une pile de trois, un grand bouton, plus « Probe Python » en mode `developer`. Si d'autres plugins NORN remplissent l'onglet, Revit replie le panneau. Vérification : recette 28 ; repli : `PulldownButton` pour Activity.
-9. **`RiftConfig.Save` réécrit le fichier entier** et perd les clés inconnues ou ajoutées à la main (rien n'en dépend aujourd'hui). Vérification : test 9 ; repli : fusion `JsonObject` lue puis réécrite.
+1. **New `Rift.Ui` project.** Uncertainty: one more assembly in the isolated context and in `deps.json`; WPF from a second assembly of the `rift` context has never been loaded in Revit. Benefit: the whole display is tested without Revit. Check: slice 1 (tracer bullet) displays the card from `Rift.Ui`. Fallback: merge into `Rift.Revit` and interface tests limited to the view models placed in `Rift.Core`.
+2. **Letter spacing drawn by hand (`Tracked`).** WPF has no `letter-spacing`; glyph-by-glyph `FormattedText` loses kerning (no effect in Consolas, a monospaced font) and text accessibility (expose `AutomationProperties.Name`). Check: test 11 and capture; fallback: thin spaces inserted (fixed approximation).
+3. **Icons rendered by `RenderTargetBitmap` in the ribbon.** Revit's ribbon (AdWindows) may resize an image whose DPI is not 96 and render it blurry. Check: acceptance 25 at 100 % and 150 %; fallback (ADR-029 §4): PNGs at build time, DPI 96, one size per scale.
+4. **Ribbon update through `EnqueueUi` rather than directly in the command.** Uniform (ribbon and Status window go through the same path), but the button changes its look one loop turn after the click; if Revit goes straight into a modal box, the label waits. Criterion 1 does not depend on it (the gate switches synchronously). Check: acceptance 23; fallback: direct call when `Invoke` comes from a command (valid API context).
+5. **`PAUSED` as an empty dot, not red.** Gate 1 says "red = failed or refused" and "empty = paused"; a request refused **because** the user paused falls under both. Choice: empty, because it is the state the user wanted, not a breakdown. To confirm at this gate.
+6. **`Job.Finished` raised on the API thread** from `MarkDone`: the subscriber does an `Upsert` (short lock) and an `EnqueueUi` from inside `Execute` (new `Raise` while the handler is running). Revit accepts it according to the documentation, never exercised here. Check: test 5 on the fake dispatcher, then acceptance 24 with a long `run_query`.
+7. **Shadow on an `AllowsTransparency` window**: software rendering, the window must grow by the shadow margin (34 + 14 px) and the card placement must subtract it. Check: capture of acceptance 25 and no stutter in a burst (acceptance 26); fallback: shadow reduced to 12 px on the card only.
+8. **Room in the shared tab**: one large button, a stack of three, one large button, plus "Probe Python" in `developer` mode. If other NORN plugins fill the tab, Revit collapses the panel. Check: acceptance 28; fallback: `PulldownButton` for Activity.
+9. **`RiftConfig.Save` rewrites the whole file** and loses unknown or hand-added keys (nothing depends on them today). Check: test 9; fallback: `JsonObject` merge, read then rewritten.

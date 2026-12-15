@@ -1,40 +1,40 @@
-# État : M7 — tout ce qu'un humain fait dans Revit (couverture complète de rvt-mcp)
+# Status: M7 — everything a human does in Revit (full coverage of rvt-mcp)
 
-Ouvert le 2026-11-05 à la demande du mainteneur, après le comparatif du même jour : RIFT couvre 106 outils contre 233 pour rvt-mcp, 154 n'ont pas d'équivalent typé. Commande : « lance la mise à jour de RIFT sur les points 1 à 13, aide-toi d'une équipe d'experts pour avoir le meilleur MCP, et prévois aussi les équivalents des 120 outils manquants de rvt-mcp ». Revit fermé pendant le chantier : recette limitée au build, aux tests unitaires et à un script de recette à jouer plus tard.
+Opened on 2026-11-05 at the maintainer's request, after the comparison made the same day: RIFT covers 106 tools against 233 for rvt-mcp, 154 have no typed equivalent. Request: "start the RIFT update on points 1 to 13, use a team of experts to get the best MCP, and also plan the equivalents of the 120 missing rvt-mcp tools". Revit closed during the work: acceptance limited to the build, the unit tests and an acceptance script to run later.
 
-Le mainteneur a demandé l'enchaînement des quatre portes et des tranches sans validation intermédiaire (« lance-toi et fais-moi ça ») : chaque porte est écrite, résumée dans `00-status.md`, puis la suivante commence ; il peut rouvrir n'importe quelle porte.
+The maintainer asked for the four gates and the slices to run back to back without intermediate approval ("go ahead and do it for me"): each gate is written, summarised in `00-status.md`, then the next one starts; he can reopen any gate.
 
-- Porte 1 — Produit : écrite 2026-11-05 (`01-product.md`), enchaînée sans validation sur demande du mainteneur
-- Porte 2 — Architecture : écrite 2026-11-05 (`02-architecture.md`, arbitrages de l'expert A tranchés)
-- Porte 3 — Conception : écrite 2026-11-05 (`03-design.md`)
-- Porte 4 — Plan de tranches : écrite 2026-11-05 (`04-slices.md`, 8 tranches)
+- Gate 1 — Product: written 2026-11-05 (`01-product.md`), chained without approval at the maintainer's request
+- Gate 2 — Architecture: written 2026-11-05 (`02-architecture.md`, expert A's open questions decided)
+- Gate 3 — Design: written 2026-11-05 (`03-design.md`)
+- Gate 4 — Slice plan: written 2026-11-05 (`04-slices.md`, 8 slices)
 
-Le mainteneur peut rouvrir chaque porte ; un retour arrière se note ici.
+The maintainer can reopen each gate; any step back is noted here.
 
-## Équipe d'experts (2026-11-05)
-Brief commun : `experts/00-brief.md`. Notes : `experts/A-coverage-ergonomics.md`, `experts/B-revit-api.md`, `experts/C-security-guards.md`, `experts/D-tests-acceptance.md`.
+## Expert team (2026-11-05)
+Common brief: `experts/00-brief.md`. Notes: `experts/A-coverage-ergonomics.md`, `experts/B-revit-api.md`, `experts/C-security-guards.md`, `experts/D-tests-acceptance.md`.
 
-## Tranches
-Toutes codées et vérifiées hors Revit le 2026-11-05 ; **aucune jouée dans Revit** (Revit fermé). Vérifications : build `Release R26` sans erreur ; 1 833 tests xUnit (dont `TypedToolConventionTests` sur chaque script M7, politique `OutsideUndoMembers`, refus de coexistence) ; 337 tests serveur (dont `test_m7.py` : couverture des 233 outils rvt-mcp, arguments et script de chaque outil typé, bornes, chemins, seuil d'accord, liens, fichiers serveur, prompts, lint, `--toolsets`) ; `rift-mcp tools|schemas|permissions --check` et pamphlet à jour ; termes privés : aucun.
-- [x] 1 — Balle traçante : vague M7, registre (196 outils, 11 prompts), `typed_m7.py`, prélude M7, `create_level`, `get_selection`, listes C# lues dans `tools.json`, conventions
-- [x] 2 — Modéliser (13 écritures)
-- [x] 3 — Pièces et annotation (16 outils), seuil d'accord Heimdall (1 000 éléments)
-- [x] 4 — Mesurer et organiser (21 outils), `survey` avec budget et couverture
-- [x] 5 — Documenter, matériaux, lecture d'élément (14 outils), extensions de 10 outils existants
-- [x] 6 — Échanger : `export_views`, `LinkOp` (`link_model`, `reload_link`, `unload_link`), `import_cad`, `acquire_shared_coordinates`, `list_links`, `files.py` ; coexistence sur save/close/sync/liens ; `OutsideUndoMembers` ; lint E015–E018, W007–W010
-- [x] 7 — Structure et MEP (16 outils)
-- [x] 8 — 7 prompts, `--toolsets`, instructions MCP (4 565 caractères), CHANGELOG, PROTOCOL, SECURITY, first-session, selftest (`paginated_read`, `model_create_dry_run`), `05-acceptance.md` (43 points « to check in Revit » des scripts + 9 des portes)
+## Slices
+All coded and verified outside Revit on 2026-11-05; **none run in Revit** (Revit closed). Checks: `Release R26` build without errors; 1,833 xUnit tests (including `TypedToolConventionTests` on every M7 script, the `OutsideUndoMembers` policy, coexistence refusal); 337 server tests (including `test_m7.py`: coverage of the 233 rvt-mcp tools, arguments and script of each typed tool, bounds, paths, approval threshold, links, server files, prompts, lint, `--toolsets`); `rift-mcp tools|schemas|permissions --check` and pamphlet up to date; private terms: none.
+- [x] 1 — Tracer bullet: M7 wave, registry (196 tools, 11 prompts), `typed_m7.py`, M7 prelude, `create_level`, `get_selection`, C# lists read from `tools.json`, conventions
+- [x] 2 — Model (13 writes)
+- [x] 3 — Rooms and annotation (16 tools), Heimdall approval threshold (1,000 elements)
+- [x] 4 — Measure and organise (21 tools), `survey` with budget and coverage
+- [x] 5 — Document, materials, element reading (14 tools), extensions of 10 existing tools
+- [x] 6 — Exchange: `export_views`, `LinkOp` (`link_model`, `reload_link`, `unload_link`), `import_cad`, `acquire_shared_coordinates`, `list_links`, `files.py`; coexistence on save/close/sync/links; `OutsideUndoMembers`; lint E015–E018, W007–W010
+- [x] 7 — Structure and MEP (16 tools)
+- [x] 8 — 7 prompts, `--toolsets`, MCP instructions (4,565 characters), CHANGELOG, PROTOCOL, SECURITY, first-session, selftest (`paginated_read`, `model_create_dry_run`), `05-acceptance.md` (43 "to check in Revit" points from the scripts + 9 from the gates)
 
-Écarts : les scripts ont été écrits par huit agents en parallèle sur le brief commun, puis contrôlés par les tests de convention et de compilation (pas relus ligne à ligne) ; `prototypes/model_recette.py` n'est pas écrit (le scénario est dans `05-acceptance.md`) ; `acad_find_entities` et `get_change_records` n'ont pas reçu `offset`.
+Gaps: the scripts were written by eight agents in parallel from the common brief, then checked by the convention and compilation tests (not reviewed line by line); `prototypes/model_recette.py` is not written (the scenario is in `05-acceptance.md`); `acad_find_entities` and `get_change_records` did not receive `offset`.
 
-Ruptures de forme : `survey` rend `{targets, coverage, …}` au lieu d'une liste ; `list_shared_parameters` rend `{parameters, …}` au lieu d'une liste (aucun lecteur dans le serveur).
+Shape breaks: `survey` returns `{targets, coverage, …}` instead of a list; `list_shared_parameters` returns `{parameters, …}` instead of a list (no reader in the server).
 
-Signalé, pas changé : `mode.DELETES` compte cinq outils, dont trois sans en-tête `write deletes` ; `create_project_parameter.py` écrit un fichier temporaire par `System.IO` (accepté en M3).
+Reported, not changed: `mode.DELETES` counts five tools, three of which lack a `write deletes` header; `create_project_parameter.py` writes a temporary file through `System.IO` (accepted in M3).
 
-## Décisions reportées au journal
-- ADR-042 — M7 : tout ce qu'un humain fait dans Revit (2026-11-05), écrit avant le code de la tranche 1.
+## Decisions recorded in the log
+- ADR-042 — M7: everything a human does in Revit (2026-11-05), written before the code of slice 1.
 
-## Pour une session neuve
-- Les 154 outils rvt-mcp non couverts sont calculés mécaniquement : contreparties `rvt-mcp:` citées par les `ToolSpec`, `PromptSpec` et `EXCLUDED` du registre, soustraites de la liste `tools/list` du poste (inventaire du 2026-10-13, tenu hors dépôt).
-- Points hors outils à traiter dans la même vague : pagination par décalage, `survey` avec budget et couverture, détection de coexistence (ADR-019), `destructiveHint` sur les écritures qui écrasent.
-- Hors API Revit, à refuser avec un équivalent (corrigé par ADR-043 : les escaliers se créent par `StairsEditScope`, M8 les prend) : escaliers paramétriques, options de conception, familles en place, masses, légende vide, duplication de feuille native (recomposée par création + duplication des vues).
+## For a fresh session
+- The 154 uncovered rvt-mcp tools are computed mechanically: `rvt-mcp:` counterparts cited by the registry's `ToolSpec`, `PromptSpec` and `EXCLUDED`, subtracted from the machine's `tools/list` list (inventory of 2026-10-13, kept outside the repository).
+- Non-tool points to handle in the same wave: offset pagination, `survey` with budget and coverage, coexistence detection (ADR-019), `destructiveHint` on writes that overwrite.
+- Outside the Revit API, to refuse with an equivalent (corrected by ADR-043: stairs are created through `StairsEditScope`, M8 takes them on): parametric stairs, design options, in-place families, masses, empty legend, native sheet duplication (rebuilt as creation + duplication of the views).
