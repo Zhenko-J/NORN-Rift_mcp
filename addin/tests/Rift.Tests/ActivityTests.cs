@@ -226,28 +226,7 @@ public sealed class ActivityTests
         public void OpenTools() => ToolsOpened++;
     }
 
-    private static void OnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null)
-        {
-            throw new Xunit.Sdk.XunitException("on STA: " + failure);
-        }
-    }
+    private static void OnSta(Action action) => Sta.Run(action);
 
     [Fact]
     public void The_windows_build_their_body_without_Revit()

@@ -18,28 +18,7 @@ namespace Rift.Tests;
 /// <summary>Design I (2026-12-10): the embedded theme dictionaries, the live theme switch, the kit icon, the ribbon LEDs, the panel.</summary>
 public sealed class DesignTests
 {
-    private static void OnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null)
-        {
-            throw new Xunit.Sdk.XunitException("on STA: " + failure);
-        }
-    }
+    private static void OnSta(Action action) => Sta.Run(action);
 
     private static string[] Keys(ResourceDictionary d) => d.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k, StringComparer.Ordinal).ToArray();
 
