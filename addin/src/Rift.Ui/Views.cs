@@ -163,7 +163,7 @@ public static class HistoryView
     private static string N(long n) => n.ToString(CultureInfo.InvariantCulture);
 }
 
-/// <summary>One tool of the catalogue (the same file as the README table and the pamphlet).</summary>
+/// <summary>One tool of the catalogue (the same file as the docs/TOOLS.md table and the pamphlet).</summary>
 public sealed record ToolEntry(string Name, string Wave, string Toolset, string Risk, bool Shipped, string Description);
 
 /// <summary>The tool catalogue embedded from <c>docs/pamphlet/tools.json</c> (UI gate 3, tranche 5).</summary>

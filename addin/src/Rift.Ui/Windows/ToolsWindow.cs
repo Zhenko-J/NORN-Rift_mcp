@@ -10,7 +10,7 @@ namespace Rift.Ui.Windows;
 
 /// <summary>
 /// The Tools window (UI gate 3, tranche 5; design I): numeral = number of tools, full circle = shipped, hollow = planned, a
-/// filter by risk; the same catalogue as the README and the pamphlet (embedded <c>tools.json</c>).
+/// filter by risk; the same catalogue as docs/TOOLS.md and the pamphlet (embedded <c>tools.json</c>).
 /// </summary>
 public sealed class ToolsWindow : RiftWindow
 {
