@@ -43,3 +43,46 @@ Run before the first public push and before every release:
 8. Every `skills/*/SKILL.md` and `rules/*.yaml` re-read by a human (richest in internal context).
 9. Dependabot, CodeQL and private vulnerability reporting enabled.
 10. Clone the public repository into an empty folder, run `gitleaks detect` and the private regex again.
+
+## Development
+
+| Path | Content |
+|---|---|
+| `server/` | `rift-mcp`: MCP server, pipe client, registry, lint, CLI; pytest suite with a fake Revit |
+| `server/src/rift_mcp/domains/` | One module per M8 domain (`FRAGMENT`): tools, arguments, operations, prompts, lint rules, selftest arguments (ADR-043) |
+| `addin/src/Rift.Addin` | Bootstrap named in the manifest; creates the isolated load context |
+| `addin/src/Rift.Core` | Protocol, pipe, HMAC, discovery, lease, jobs, policy, journal, sanitiser (no Revit reference) |
+| `addin/src/Rift.Scripting` | IronPython engine, guards for imports and `except`, run paths, audit presets, typed tool scripts (`Tools/<Toolset>/<name>.py`, one folder per toolset: `Model/`, `Mep/`, `ViewsAndSheets/`…; `Tools/AutoCad/` for AutoCAD), Revit-free logic of the M8 operations |
+| `addin/src/Rift.Revit` | Dispatcher, read and write guards, Keep/Discard dialog (explicit `policy: ask` only), ribbon, add-in operations (`Ops/`: documents, links, exports, views as images, dialogs, worksharing, document files, printing, background documents, activity) |
+| `addin/src/Rift.AutoCAD`, `Rift.AutoCAD.Bootstrap` | The AutoCAD 2026 add-in: its pipe, read and write guards, `acad_*` operations (ADR-038, ADR-044) |
+| `addin/src/Rift.Ui` | Theme and activity card in WPF built in code, without the Revit API (testable without Revit) |
+| `addin/tests/` | xUnit tests (`Rift.Tests`, no Revit) and `Rift.PipeHost`, the real listener with a fake dispatcher, used by the integration tests |
+| `shared/schemas/` | Pipe transport specification and shared HMAC test vectors |
+| `docs/` | ADRs, protocol, milestone plans, benchmarks, generated pamphlet |
+| `tools/` | Pamphlet generator, HMAC vector generator, checksum and private-term scripts |
+| `setup.ps1`, `install.ps1` | One-command installation; add-in install and uninstall with checksum verification |
+| `INSTALL.md`, `agents/`, `AGENTS.md` | Installation guide for people; procedures for AI agents that install or use RIFT |
+
+**Build and test**
+
+```powershell
+# Add-in (no Revit needed: reference packages only), one configuration per Revit year
+dotnet build addin/rift.sln -c "Release R26"   # also "Release R25"; "Release R27" needs the .NET 10 SDK
+dotnet test addin/tests/Rift.Tests -c Release  # builds what it reads first; "Release R26" etc. work too
+dotnet run --project tools/revit_api_years -- --check   # Revit API names that differ between years, up to date
+
+# Server
+uv sync --directory server --all-extras
+uv run --directory server pytest -q
+uv run --directory server ruff check .
+uv run --directory server rift-mcp tools --check
+```
+
+At HEAD there are 3,845 xUnit tests and 812 pytest tests. The xUnit tests compile every embedded script under IronPython 3.4 with the allowed imports only, check that reads open no transaction and writes do, check every script against the Revit API names that differ between 2025, 2026 and 2027 (`ScriptApiYearsTests`), and check routing. On the server, `test_fragments.py` walks every M8 fragment and `test_fragments_integration.py` checks what no single fragment can (names and lint codes declared once, routing between Revit and AutoCAD, the instructions' budget). The pytest suite includes end-to-end runs of the real CPython client against the real pipe listener in `Rift.PipeHost`. Behaviour inside Revit is checked with `rift-mcp selftest` on a SANDBOX copy and recorded in the milestone status files.
+
+**CI** (`.github/workflows/ci.yml`) runs four jobs:
+
+- **Privacy:** gitleaks, a clean-room guard (no pyRevit code imported or referenced) and a private-term check.
+- **Server:** ruff, pytest, and freshness checks for the schemas, permissions, tool listings and pamphlet.
+- **Add-in:** one job per Revit year (2025, 2026, 2027): builds without Revit, runs xUnit, verifies `SHA256SUMS.txt`, and uploads the staged add-in of that year.
+- **Changelog:** requires a `CHANGELOG.md` line on every pull request, unless the PR has the `no-changelog` label.

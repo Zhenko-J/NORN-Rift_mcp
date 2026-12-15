@@ -1,8 +1,9 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 """The tool registry: one ``ToolSpec`` per tool, shipped or only designed.
 
-Everything that lists tools (MCP registration, the Claude permission list, the README table,
-the pamphlet) is generated from ``TOOLS`` by ``catalog.py``; nothing is written by hand.
+Everything that lists tools (MCP registration, the Claude permission list, the tool table in
+docs/TOOLS.md, the pamphlet) is generated from ``TOOLS`` by ``catalog.py``; nothing is
+written by hand.
 
 Risk levels (ADR-012): ``auto`` is reserved for fixed read operations listed in
 ``FIXED_READ_OPS``; ``ask`` covers bounded side effects (free code in read mode, files written,

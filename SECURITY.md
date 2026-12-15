@@ -16,7 +16,7 @@
 > | M8 (ADR-043, ADR-044), all ten domains: pipe deadlines and bounded secret rotation, regular-expression timeouts, answering a modal dialog (`answer_dialog`), images of views (`capture_view`), import of spreadsheet files (`import_parameters`), toolsets switched on demand, builds for Revit 2025 and 2027; worksharing operations, document files and printing; AutoCAD's write guard and file operations; snapshots on disk, runs over several files, the record of the user's activity (`get_activity`); file paths of operations checked by the server | code complete and tested outside Revit and AutoCAD; not yet played in Revit or AutoCAD |
 > | Install: `SHA256SUMS.txt` verified by `install.ps1`; Claude Code permission list generated from the tool registry (`never_auto` tools are never allowed) | in use |
 >
-> Known limitations still open are listed in the README, under "Security status and known limitations".
+> Known limitations still open are listed in [docs/SAFETY.md](docs/SAFETY.md#security-status-and-known-limitations), under "Security status and known limitations".
 
 
 **RIFT is a local tool**: an MCP server (stdio) and a .NET Revit add-in that talk over a **named pipe** whose ACL is restricted to your Windows account and denied to network logons, with a per-Revit-instance secret stored under `%LOCALAPPDATA%\rift` with the same ACL.

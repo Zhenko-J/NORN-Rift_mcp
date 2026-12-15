@@ -13,7 +13,7 @@ When this page and the code disagree, the code wins: fix the page.
 | A typed tool, server side | its entry in `registry.py` or in a `domains/<domain>.py` fragment: name, toolset, arguments, description |
 | A typed tool, Revit side | `addin/src/Rift.Scripting/Tools/<Toolset>/<name>.py`, one folder per toolset; the shared preludes `_common.py` and `_family.py` at the root of `Tools/`; AutoCAD tools in `Tools/AutoCad/` |
 | Add-in (.NET) | `addin/src/`, one project per role: `Rift.Core` (protocol, guards), `Rift.Scripting` (engines, script policy, scripts), `Rift.Revit`, `Rift.AutoCAD`, `Rift.Ui`, `Rift.Addin` |
-| Generated listings | `README.md` (tool table), `docs/pamphlet/` (`tools.json`, `schemas.json`, `permissions.claude.json`, `index.html`) |
+| Generated listings | `docs/TOOLS.md` (tool table), `docs/pamphlet/` (`tools.json`, `schemas.json`, `permissions.claude.json`, `index.html`) |
 | Shared contracts | `shared/schemas/` (pipe transport, signing test vectors) |
 | Plans and acceptance records | `docs/plans/<feature>/`, dated: history, not a specification |
 | Guides for an assistant | `AGENTS.md`, `agents/` |

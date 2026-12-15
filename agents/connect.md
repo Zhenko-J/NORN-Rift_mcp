@@ -60,4 +60,4 @@ Follow `first-session.md` (in the `agents` folder of the RIFT repository, not on
 | `MODE_CHANGED` | The user switched the mode from the ribbon. | Call again in the new mode; never switch back without them. |
 | `USER_DECLINED` | The user said no. | Stop that change. |
 
-Other codes: the RIFT README, section Troubleshooting.
+Other codes: `docs/TROUBLESHOOTING.md` in the RIFT repository.
