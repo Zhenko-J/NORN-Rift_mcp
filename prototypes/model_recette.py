@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M7 acceptance in Revit (docs/plans/m7-coverage/05-recette.md): a small project modelled,
+"""M7 acceptance in Revit (docs/plans/m7-coverage/05-acceptance.md): a small project modelled,
 documented, measured and exchanged through the typed tools, on the SANDBOX document shown in
 Revit, in Heimdall. Every change is dry-run, then kept with the same arguments; the document is a
 throw-away copy that is never saved. Each step is read back by a read tool.

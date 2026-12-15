@@ -1,46 +1,46 @@
-# field-delivery — état courant
+# field-delivery — current status
 
-Mis à jour le 2026-12-14. Branche `field-delivery` (rien poussé). Add-in installé et joué : `1.1.0+fb25d22` (tous les correctifs T-5 à T-16 rejoués dans Revit le 2026-12-14) (Revit 2026.3, mode Loki, projet vierge de recette). Les correctifs postérieurs à `cce7a0e` (T-5, T-7, T-8, T-10, T-11, T-12, T-14, T-15, T-16) sont fusionnés (`47bb27b`) et **rejoués dans Revit 2026.3 sur l'add-in `fb25d22`** (voir le tableau ci-dessous).
+Updated on 2026-12-14. Branch `field-delivery` (nothing pushed). Add-in installed and played: `1.1.0+fb25d22` (all fixes T-5 to T-16 replayed in Revit on 2026-12-14) (Revit 2026.3, Loki mode, blank acceptance project). The fixes after `cce7a0e` (T-5, T-7, T-8, T-10, T-11, T-12, T-14, T-15, T-16) are merged (`47bb27b`) and **replayed in Revit 2026.3 on add-in `fb25d22`** (see the table below).
 
-## Recette T6 — joué dans Revit 2026.3 le 2026-12-14
+## T6 acceptance — played in Revit 2026.3 on 2026-12-14
 
-| Point | Résultat | Remarque |
+| Point | Result | Remark |
 |---|---|---|
-| T-6 escalier, profil de mur | réussi | `EditScope.Commit` répond `void` en 2026 ; corrigé `277f2ae` |
-| §10.2 escalier impossible | non concluant | Revit n'émet que des avertissements, repris dans `failure_messages` |
-| §10.3 profil auto-intersecté | réussi avec réserve | annulé proprement ; message générique corrigé (T-12, rejoué) |
-| T-9 cotation | réussi | mur empilé et mur-rideau refusés d'emblée ; `create_dimension` rend les valeurs |
-| `save_document_as`, `audit_template(_write)` | réussi | six fichiers écrits dans le dossier demandé seulement |
-| R6 transaction laissée ouverte, boucle | réussi | `rolled_back` / `TIMEOUT` coopératif, document intact |
-| ADR-050 points 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | réussi | |
-| ADR-050 point 11 | réussi après correctif | échec joué (`Saving failed.`, T-16), rejoué ensuite avec succès |
-| R12, R18 (points 2-4), R20 (point 5) | réussi | refus lisibles, `flex` ne marque pas le run en échec |
-| R21 rôles de plans | réussi après correctif | valeurs décalées d'un cran (T-14), rejoué |
-| R22 `F.blend` | réussi après correctif | `code 1` pour toute forme (T-15), rejoué |
-| T-5 `describe_api` | réussi | `DimensionStyleType.Aligned` : propose Linear, Angular, Radial |
-| T-7 `create_assembly` | réussi | l'avertissement cite le type réel (4483) |
-| T-8 `extend_to` d'une extrémité jointe | réussi | avertissement « end joined to wall … Revit kept it on the join » |
-| T-10 `set_view_crop_shape` | réussi | cadrage inactif activé, `crop_activated: true`, forme posée |
-| T-11 `place_view_on_sheet` | réussi | `anchor` : `center` pour une vue, `top_left` pour une nomenclature ; positions relues (200, 150 et 50, 250) |
-| T-12 profil auto-intersecté | réussi | message avec le texte de Revit (« Lines cannot intersect each other ») ; mur intact (18 m²) |
-| T-14 rôles de plans | réussi | `Is Reference` relu : strong, weak, none conformes |
-| T-15 `F.blend` | réussi | carré vers petit carré (500×500×600) et triangle (500×400×400) |
-| T-16 double `save_as` | réussi | un seul fichier arrive à la cible, dossier de transit vide |
-| Politique de script Heimdall §3 | réussi | scripts ordinaires ; `SyntaxError` avec sa ligne ; `"____"` refusé lisiblement. `import clr` est refusé en Heimdall (E012) : importer depuis `Autodesk.Revit.DB` |
-| R17 mode temporaire en essai à blanc | réussi | `reveal_hidden` ; `temporary_properties` non joué (exige un gabarit de vue) |
-| R8 / ADR-051 : accord avant suppression par script (§7 points 1 et 4) | réussi | essai à blanc `deleted: 2` ; gardé : `CONFIRM_IN_CHAT` avec les bons ids ; supprimé après accord ; `edit_wall_profile` gardé sans question |
-| R33 forme de dalle, R34 toposolid | réussi | décalages distincts par point ; subdivision, excavation, retrait d'excavation |
-| R47 balayage, R49 écrasement de la source, R55 verrous de `box` | réussi | |
+| T-6 stairs, wall profile | passed | `EditScope.Commit` returns `void` in 2026; fixed `277f2ae` |
+| §10.2 impossible stairs | inconclusive | Revit only emits warnings, carried into `failure_messages` |
+| §10.3 self-intersecting profile | passed with reservation | cleanly cancelled; generic message fixed (T-12, replayed) |
+| T-9 dimensioning | passed | stacked wall and curtain wall refused up front; `create_dimension` returns the values |
+| `save_document_as`, `audit_template(_write)` | passed | six files written in the requested folder only |
+| R6 transaction left open, loop | passed | `rolled_back` / cooperative `TIMEOUT`, document intact |
+| ADR-050 points 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | passed | |
+| ADR-050 point 11 | passed after fix | failure played (`Saving failed.`, T-16), then replayed successfully |
+| R12, R18 (points 2-4), R20 (point 5) | passed | readable refusals, `flex` does not mark the run as failed |
+| R21 plane roles | passed after fix | values shifted by one step (T-14), replayed |
+| R22 `F.blend` | passed after fix | `code 1` for any shape (T-15), replayed |
+| T-5 `describe_api` | passed | `DimensionStyleType.Aligned`: suggests Linear, Angular, Radial |
+| T-7 `create_assembly` | passed | the warning cites the real type (4483) |
+| T-8 `extend_to` of a joined end | passed | warning "end joined to wall … Revit kept it on the join" |
+| T-10 `set_view_crop_shape` | passed | inactive crop activated, `crop_activated: true`, shape set |
+| T-11 `place_view_on_sheet` | passed | `anchor`: `center` for a view, `top_left` for a schedule; positions read back (200, 150 and 50, 250) |
+| T-12 self-intersecting profile | passed | message with Revit's text ("Lines cannot intersect each other"); wall intact (18 m²) |
+| T-14 plane roles | passed | `Is Reference` read back: strong, weak, none as expected |
+| T-15 `F.blend` | passed | square to small square (500×500×600) and triangle (500×400×400) |
+| T-16 double `save_as` | passed | a single file reaches the target, transit folder empty |
+| Heimdall script policy §3 | passed | ordinary scripts; `SyntaxError` with its line; `"____"` refused readably. `import clr` is refused in Heimdall (E012): import from `Autodesk.Revit.DB` |
+| R17 temporary mode in dry run | passed | `reveal_hidden`; `temporary_properties` not played (requires a view template) |
+| R8 / ADR-051: consent before deletion by script (§7 points 1 and 4) | passed | dry run `deleted: 2`; kept: `CONFIRM_IN_CHAT` with the right ids; deleted after consent; `edit_wall_profile` kept without a question |
+| R33 slab shape, R34 toposolid | passed | distinct offsets per point; subdivision, excavation, excavation removal |
+| R47 sweep, R49 source overwrite, R55 `box` locks | passed | |
 
-## À jouer encore
+## Still to play
 
-- R20 point 6 (ligne symbolique), R42 (image), doutes restants du tableau `01-audit.md`.
-- R8 §7 points 2 (commande figée qui supprime), 3 (mur-rideau) et 5 (Loki) ; R17 `temporary_properties`.
-- Points manuels de l'utilisateur : fiabilité §8 (R23/R24), R62 à R64, boîtes de dialogue 10 à 15, `rift-mcp selftest --tools` sans session Claude connectée.
+- R20 point 6 (symbolic line), R42 (image), remaining doubts of the `01-audit.md` table.
+- R8 §7 points 2 (frozen command that deletes), 3 (curtain wall) and 5 (Loki); R17 `temporary_properties`.
+- User's manual points: reliability §8 (R23/R24), R62 to R64, dialog boxes 10 to 15, `rift-mcp selftest --tools` without a connected Claude session.
 
-## Reste avant livraison
+## Still to do before delivery
 
-1. Fait le 2026-12-14 : add-in réinstallé et correctifs rejoués dans Revit.
-2. Passe complète faite le 2026-12-14 après fusion, sans autre charge : `Rift.Tests` 4044 réussis, `pytest` 894 réussis, `ruff`, listings `--check` et build `Release R26` sans avertissement. À refaire après tout nouveau correctif.
-3. T7 : PR `field-delivery` → `main` en 1.1.0, `Release R26`, `addin/dist/2026` rebuilt (accord de l'utilisateur avant push et fusion).
-4. T14 : installateur construit depuis la branche du dépôt d'installation, installé Revit fermé, jonctions vérifiées.
+1. Done on 2026-12-14: add-in reinstalled and fixes replayed in Revit.
+2. Full pass done on 2026-12-14 after merge, with no other load: `Rift.Tests` 4044 passed, `pytest` 894 passed, `ruff`, `--check` listings and `Release R26` build without warnings. To be redone after any new fix.
+3. T7: PR `field-delivery` → `main` in 1.1.0, `Release R26`, `addin/dist/2026` rebuilt (user's consent before push and merge).
+4. T14: installer built from the branch of the installation repository, installed with Revit closed, junctions checked.

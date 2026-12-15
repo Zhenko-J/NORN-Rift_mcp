@@ -440,18 +440,18 @@ FRAGMENT = Fragment(
     guard_rules=frozenset({"E070", "E071", "E072", "E073", "E074"}),
     selftest=(SelftestCheck("acad_reads", _acad_reads),),
     to_check_in_revit=(
-        "AutoCAD (copie jetable d'un dessin) : acad_edit_layers create puis keep, un seul U "
-        "efface le calque ; la ligne « RIFT kept » apparaît sur la ligne de commande.",
-        "AutoCAD : un essai à blanc de chaque écriture (dry_run true) ne laisse aucune entrée "
-        "EXECUTEFUNCTION dans la liste d'annulation et acad_describe_drawing reste identique.",
-        "AutoCAD : le reçu d'acad_create_entities (3 lignes sur un calque) donne added 3, "
-        "by_category LINE 3, by_layer <calque> 3 et des échantillons avec handle.",
-        "AutoCAD : run_modify (une fois run_modify multi-hôte) qui ouvre et valide une "
-        "transaction imbriquée est gardé ; s'il est condamné « outside_transaction », noter le "
-        "cas (les événements d'objet partiraient à la validation imbriquée).",
-        "AutoCAD : acad_export_pdf de deux présentations écrit deux PDF, BACKGROUNDPLOT revient "
-        "à sa valeur, aucune fenêtre de progression ne reste ouverte.",
-        "AutoCAD : acad_edit_xrefs reload et detach sur une copie jetable ; acad_close_drawing "
-        "save false sur un second dessin ouvert.",
+        "AutoCAD (throwaway copy of a drawing): acad_edit_layers create then keep, a single U "
+        'removes the layer; the line "RIFT kept" appears on the command line.',
+        "AutoCAD: a dry run of each write (dry_run true) leaves no EXECUTEFUNCTION entry in "
+        "the undo list and acad_describe_drawing stays identical.",
+        "AutoCAD: the receipt of acad_create_entities (3 lines on one layer) gives added 3, "
+        "by_category LINE 3, by_layer <layer> 3 and samples with handle.",
+        "AutoCAD: run_modify (once run_modify is multi-host) that opens and commits a nested "
+        'transaction is kept; if it is condemned "outside_transaction", note the case (the '
+        "object events would fire at the nested commit).",
+        "AutoCAD: acad_export_pdf of two layouts writes two PDFs, BACKGROUNDPLOT returns to "
+        "its value, no progress window stays open.",
+        "AutoCAD: acad_edit_xrefs reload and detach on a throwaway copy; acad_close_drawing "
+        "save false on a second open drawing.",
     ),
 )

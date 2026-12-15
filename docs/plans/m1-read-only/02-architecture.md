@@ -1,94 +1,94 @@
-# Architecture : M1 — lecture seule de bout en bout
+# Architecture: M1 — read-only end to end
 
-Brouillon du 2026-10-09, rédigé après lecture du code M0. Il ne devient la porte 2 qu'une fois la porte 1 approuvée.
+Draft of 2026-10-09, written after reading the M0 code. It only becomes gate 2 once gate 1 is approved.
 
-## Code existant lu
+## Existing code read
 
-| Fichier | Ce qu'il fait aujourd'hui (M0) | Ce que M1 en fait |
+| File | What it does today (M0) | What M1 does with it |
 |---|---|---|
-| `addin/src/Rift.Addin/App.cs`, `RiftLoadContext.cs`, `StatusCommand.cs`, `ProbePythonCommand.cs` | bootstrap : contexte de chargement isolé `rift`, charge `Rift.Revit` par réflexion (`Start`, `Stop`, `Status`, `ProbePython`), panneau « RIFT » de l'onglet « NORN » (Status, Probe Python) | inchangé sauf : `Status` renvoie aussi le client connecté ; un 3ᵉ membre réfléchi `SetActivityCard(bool)` pour l'interrupteur de la carte ; le bouton Probe Python reste (diagnostic) |
-| `addin/src/Rift.Revit/Host.cs` | journal `addin-<pid>.log`, preuve du contexte isolé | devient le point d'assemblage : secret, fichier de découverte, écouteur, dispatcher, carte |
-| `addin/src/Rift.Revit/ProbePython.cs` | prototype P-D4 (engine, trace, timeouts) | conservé tel quel ; son auto-test « trace events > 0 » est repris au démarrage (ADR-016) |
-| `addin/src/Rift.Core/Transport/FrameHeader.cs` | sérialisation/parsing des en-têtes de trame (testé) | réutilisé par l'écouteur |
-| `addin/src/Rift.Core/Security/HmacSigner.cs` | mac, proof, comparaison constante, secret, nonce (testé sur les vecteurs partagés) | réutilisé par l'écouteur |
-| `addin/src/Rift.Core/Protocol/ErrorCodes.cs`, `ProtocolVersion.cs` | codes d'erreur add-in, `RIFT/1`, limites | complétés (`TIMEOUT_UNAVAILABLE`, `JOB_NOT_FOUND`, `WRITE_IN_QUERY`) |
-| `addin/src/Rift.Scripting/IScriptEngine.cs`, `Python/IronPythonEngine.cs`, `Python/PyResultConverter.cs` | moteur IronPython 3.4.2 : `Compile`, `Run` avec deadline par trace, `NarrowBareExcept`, conversion DLR → JSON | réutilisés ; ajout du garde `__import__` (ADR-016, « import clr works ») et des variables `DB`, `UI`, `System`, `eid` du namespace ADR-015 |
-| `addin/tests/Rift.Tests/*` | xUnit : vecteurs HMAC, en-têtes, moteur, architecture | étendus (écouteur contre faux dispatcher, bail, nonces, découverte, collecteur des presets) |
-| `addin/tests/Rift.PipeHost/Program.cs` | bouchon | héberge le vrai `PipeListener` avec un dispatcher factice ; exercé par le client CPython en CI |
-| `server/src/rift_mcp/transport/{signing,frames,pipe}.py` | client synchrone de tube nommé, signé, vérifiant le pid et la preuve (P-D3) | réutilisé tel quel, appelé depuis un thread de travail |
-| `server/src/rift_mcp/cli.py` | squelette (`serve`, `install`, … « not implemented ») | `serve` et `install claude` implémentés ; `schemas --check`/`permissions --check` deviennent réels |
-| `docs/PROTOCOL.md`, `shared/schemas/test-vectors/hmac.json` | protocole 1.0 (trames, ops, enveloppes, codes) | normatif ; `shared/schemas/transport-pipe.md` cité par ADR-001 n'existe pas encore → écrit à la porte 3 |
-| `install.ps1`, `.github/workflows/ci.yml` | installation par utilisateur, CI build/test/stage | inchangés ; CI ajoute le test PipeHost ↔ client CPython |
+| `addin/src/Rift.Addin/App.cs`, `RiftLoadContext.cs`, `StatusCommand.cs`, `ProbePythonCommand.cs` | bootstrap: isolated load context `rift`, loads `Rift.Revit` through reflection (`Start`, `Stop`, `Status`, `ProbePython`), "RIFT" panel of the "NORN" tab (Status, Probe Python) | unchanged except: `Status` also returns the connected client; a 3rd reflected member `SetActivityCard(bool)` for the card switch; the Probe Python button stays (diagnostics) |
+| `addin/src/Rift.Revit/Host.cs` | log `addin-<pid>.log`, proof of the isolated context | becomes the assembly point: secret, discovery file, listener, dispatcher, card |
+| `addin/src/Rift.Revit/ProbePython.cs` | prototype P-D4 (engine, trace, timeouts) | kept as is; its self-test "trace events > 0" is reused at startup (ADR-016) |
+| `addin/src/Rift.Core/Transport/FrameHeader.cs` | serialisation/parsing of frame headers (tested) | reused by the listener |
+| `addin/src/Rift.Core/Security/HmacSigner.cs` | mac, proof, constant-time comparison, secret, nonce (tested on the shared vectors) | reused by the listener |
+| `addin/src/Rift.Core/Protocol/ErrorCodes.cs`, `ProtocolVersion.cs` | add-in error codes, `RIFT/1`, limits | completed (`TIMEOUT_UNAVAILABLE`, `JOB_NOT_FOUND`, `WRITE_IN_QUERY`) |
+| `addin/src/Rift.Scripting/IScriptEngine.cs`, `Python/IronPythonEngine.cs`, `Python/PyResultConverter.cs` | IronPython 3.4.2 engine: `Compile`, `Run` with a deadline through tracing, `NarrowBareExcept`, DLR → JSON conversion | reused; addition of the `__import__` guard (ADR-016, "import clr works") and of the `DB`, `UI`, `System`, `eid` variables of the ADR-015 namespace |
+| `addin/tests/Rift.Tests/*` | xUnit: HMAC vectors, headers, engine, architecture | extended (listener against a fake dispatcher, lease, nonces, discovery, preset collector) |
+| `addin/tests/Rift.PipeHost/Program.cs` | stub | hosts the real `PipeListener` with a dummy dispatcher; exercised by the CPython client in CI |
+| `server/src/rift_mcp/transport/{signing,frames,pipe}.py` | synchronous named pipe client, signed, checking the pid and the proof (P-D3) | reused as is, called from a worker thread |
+| `server/src/rift_mcp/cli.py` | skeleton (`serve`, `install`, … "not implemented") | `serve` and `install claude` implemented; `schemas --check`/`permissions --check` become real |
+| `docs/PROTOCOL.md`, `shared/schemas/test-vectors/hmac.json` | protocol 1.0 (frames, ops, envelopes, codes) | normative; `shared/schemas/transport-pipe.md` cited by ADR-001 does not exist yet → written at gate 3 |
+| `install.ps1`, `.github/workflows/ci.yml` | per-user installation, CI build/test/stage | unchanged; CI adds the PipeHost ↔ CPython client test |
 
-Constat utile : la chaîne de parité (`p8_tableaux.py` → `p9_comparatif.py`, hors dépôt) lit **uniquement** `00_TOUT.json` (`document`, `generated`, `langue`, `data.<domaine>`) et compare des CSV par domaine ; les clés `_generated` ne sont pas comparées. La parité se joue donc sur les clés et valeurs de `data`, pas sur l'horodatage.
+Useful finding: the parity chain (`p8_tableaux.py` → `p9_comparatif.py`, outside the repository) reads **only** `00_TOUT.json` (`document`, `generated`, `langue`, `data.<domaine>`) and compares CSV files per domain; the `_generated` keys are not compared. Parity is therefore decided on the keys and values of `data`, not on the timestamp.
 
-## Ce que ça touche
+## What it touches
 
-**Add-in (`addin/`)** — nouveaux composants, tous dans le contexte isolé :
+**Add-in (`addin/`)** — new components, all in the isolated context:
 
-- `Rift.Core` (sans Revit, testable) : `PipeListener` (ADR-001), `SecretStore` + `DiscoveryFile` (ADR-003), `NonceCache` (ADR-002), `Lease` (ADR-004), `JobTable` (ADR-008), `RequestRouter` (décodage de l'enveloppe, choix de l'op), `JsonCodec` (ADR-015), `Config` (`%LOCALAPPDATA%\rift\config.json` : `activity_card`, marqueurs sandbox, patrons d'agents), `RunJournal` (ADR-005, expurgé).
-- `Rift.Revit` (Revit) : `Dispatcher` (`IExternalEventHandler` + `ExternalEvent` créés dans `Host.Start`), `ReadGuard` (sous-ensemble lecture d'ADR-006/007 : groupes de transactions toujours annulés, détection d'écriture), `ContextTool` (`op: context`), `QueryRunner` (`op: run`, `mode: query` seulement), `AuditPresets` (six scripts Python embarqués + collecteur en mémoire), `ActivityCard` (fenêtre WPF non modale), `StatusText`. `UseWPF` passe à `true` dans `Rift.Revit.csproj`.
-- `Rift.Scripting` : garde `__import__`, namespace complet, `IResultCollector` (remplace l'écriture de fichiers des presets).
+- `Rift.Core` (without Revit, testable): `PipeListener` (ADR-001), `SecretStore` + `DiscoveryFile` (ADR-003), `NonceCache` (ADR-002), `Lease` (ADR-004), `JobTable` (ADR-008), `RequestRouter` (decoding of the envelope, choice of the op), `JsonCodec` (ADR-015), `Config` (`%LOCALAPPDATA%\rift\config.json`: `activity_card`, sandbox markers, agent patterns), `RunJournal` (ADR-005, redacted).
+- `Rift.Revit` (Revit): `Dispatcher` (`IExternalEventHandler` + `ExternalEvent` created in `Host.Start`), `ReadGuard` (read subset of ADR-006/007: transaction groups always rolled back, write detection), `ContextTool` (`op: context`), `QueryRunner` (`op: run`, `mode: query` only), `AuditPresets` (six embedded Python scripts + in-memory collector), `ActivityCard` (non-modal WPF window), `StatusText`. `UseWPF` switches to `true` in `Rift.Revit.csproj`.
+- `Rift.Scripting`: `__import__` guard, full namespace, `IResultCollector` (replaces the presets' file writing).
 - `Rift.Tests`, `Rift.PipeHost`.
 
-**Serveur (`server/`)** : `discovery.py` (instances, choix de la cible, vérification `psutil`), `client.py` (bail, renouvellement, codes serveur), `tools/` (`get_context`, `run_query`, `audit_template`), `registry.py` (`ToolSpec` + `risk`, ADR-012), `server.py` (MCP stdio sur le SDK `mcp`), `install.py` (`install claude`), `lint.py` (M2 : seul `compile` côté add-in sert de vérité en M1).
+**Server (`server/`)**: `discovery.py` (instances, choice of the target, `psutil` check), `client.py` (lease, renewal, server codes), `tools/` (`get_context`, `run_query`, `audit_template`), `registry.py` (`ToolSpec` + `risk`, ADR-012), `server.py` (MCP stdio on the `mcp` SDK), `install.py` (`install claude`), `lint.py` (M2: only `compile` on the add-in side serves as truth in M1).
 
-**Hors code** : `docs/DECISIONS.md` (ADR-023 carte d'activité, ADR-024 presets et parité, amendement ADR-008 pour la création des événements dans `Host.Start`), `docs/PROTOCOL.md` (codes ajoutés, `op: tool` restreint à `audit.*` en M1), README (table des outils générée), CHANGELOG.
+**Outside the code**: `docs/DECISIONS.md` (ADR-023 activity card, ADR-024 presets and parity, amendment of ADR-008 for the creation of events in `Host.Start`), `docs/PROTOCOL.md` (added codes, `op: tool` restricted to `audit.*` in M1), README (generated tool table), CHANGELOG.
 
-**Aucune page Notion, aucun fichier de paramètres partagés, aucun gabarit** n'est touché : M1 ne crée rien dans Revit.
+**No Notion page, no shared parameters file, no template** is touched: M1 creates nothing in Revit.
 
-## Flux de bout en bout
+## End-to-end flow
 
-1. **Installation.** `pwsh install.ps1 -Years 2026` (Revit fermé) ; `uv tool install rift-mcp` puis `rift-mcp install claude`, qui enregistre le serveur dans Claude Code (`claude mcp add --scope user rift -- rift-mcp serve`) et affiche ce qu'il a fait. Deux commandes, aucun fichier édité à la main (critère 4).
-2. **Démarrage de Revit.** `Host.Start` : charge `config.json` ; crée le moteur IronPython et lance l'auto-test de trace (0 événement → `TIMEOUT_UNAVAILABLE` pour tout `run`) ; génère le secret et écrit `revit-<pid>.key` puis `revit-<pid>.json` (purge des pid morts) ; crée `ExternalEvent` + handler (contexte API valide) ; démarre le thread d'écoute du tube `\\.\pipe\rift-revit-<pid>` ; construit la carte (cachée) sur le thread UI de Revit, propriétaire = fenêtre principale.
-3. **Premier contact de l'assistant.** Le serveur MCP (lancé par Claude Code) lit `%LOCALAPPDATA%\rift\instances\*.json`, vérifie pid + date de création (`psutil`), envoie `health` (non signé), puis `lease` signé. L'add-in répond `lease_until_utc` ou `LEASE_HELD {holder}`. À l'obtention du bail, la carte affiche « Assistant connecté : <client> » ; `Status` affiche le même détenteur et l'heure.
-4. **`get_context`.** `op: context` → job mis en file → `ExternalEvent.Raise()` → `Execute` sur le thread API : versions, document actif (titre, chemin, classification sandbox/référence/unsaved/unmarked), documents ouverts, vue active, sélection, niveaux, politique (`read_only: true` en M1), coexistence (ADR-019) → réponse signée. Le thread du tube attend le job jusqu'à `timeout_s` ; si `job.started` n'est pas levé en 30 s → `REVIT_BUSY` avec la raison (fenêtre modale).
-5. **`run_query`.** Le serveur envoie `op: compile` (hors thread API ; erreur de syntaxe → ligne/message, rien n'est exécuté), puis `op: run {mode: query, timeout_s}`. Dans `Execute` : `ReadGuard` ouvre un `TransactionGroup` sur chaque document ouvert modifiable, s'abonne à `DocumentChanged`, `DocumentSaving/SavingAs/Closing/Synchronizing`, `FileExporting`, `ViewExporting` (tous annulés) ; le moteur exécute avec la deadline coopérative ; en `finally` : désabonnement, puis **RollBack inconditionnel** de tous les groupes. Résultat `{outcome: ok | rolled_back(reason: write_in_query) | error | timeout, result, stdout, stderr, changes, blocked, timing}`. La carte montre `run_query · réussi` ou `· refusé WRITE_IN_QUERY` etc., même code que la réponse. La pile Annuler reste vide (critère 3).
-6. **Audit (`audit_template`).** `op: tool {name: audit.p1 … audit.p6 | audit.all}` : même chemin que `run`, mais le script est une ressource embarquée et `dump(name, obj)` alimente un collecteur en mémoire au lieu d'écrire sous `~/Documents`. `audit.all` enchaîne p1→p5 puis le fusionneur (p6 : clés `data`, placement des légendes), dans **un seul** job pour tenir le critère 5, avec `report_progress` par script. Le serveur renvoie les six documents JSON ; sur demande (`write_to`, outil `ask`), il les écrit dans `<dossier>/<titre du document>/0N_*.json` + `00_TOUT.json` pour que `p8`/`p9` tournent sans changement.
-7. **Deuxième client.** `lease` → `LEASE_HELD {holder: {name, pid, since}}` ; la carte l'affiche (critère 2). Requête non signée ou mal signée → `UNAUTHORIZED`, connexion fermée, rien n'est mis en file.
-8. **Arrêt.** `Host.Stop` : ferme l'écouteur, supprime `.json`/`.key`, ferme la carte.
+1. **Installation.** `pwsh install.ps1 -Years 2026` (Revit closed); `uv tool install rift-mcp` then `rift-mcp install claude`, which registers the server in Claude Code (`claude mcp add --scope user rift -- rift-mcp serve`) and shows what it did. Two commands, no file edited by hand (criterion 4).
+2. **Revit startup.** `Host.Start`: loads `config.json`; creates the IronPython engine and runs the trace self-test (0 events → `TIMEOUT_UNAVAILABLE` for every `run`); generates the secret and writes `revit-<pid>.key` then `revit-<pid>.json` (purge of dead pids); creates `ExternalEvent` + handler (valid API context); starts the listening thread of the pipe `\\.\pipe\rift-revit-<pid>`; builds the card (hidden) on Revit's UI thread, owner = main window.
+3. **First contact from the assistant.** The MCP server (launched by Claude Code) reads `%LOCALAPPDATA%\rift\instances\*.json`, checks pid + creation date (`psutil`), sends `health` (unsigned), then a signed `lease`. The add-in answers `lease_until_utc` or `LEASE_HELD {holder}`. When the lease is obtained, the card shows "Assistant connected: <client>"; `Status` shows the same holder and the time.
+4. **`get_context`.** `op: context` → job queued → `ExternalEvent.Raise()` → `Execute` on the API thread: versions, active document (title, path, classification sandbox/reference/unsaved/unmarked), open documents, active view, selection, levels, policy (`read_only: true` in M1), coexistence (ADR-019) → signed response. The pipe thread waits for the job up to `timeout_s`; if `job.started` is not raised within 30 s → `REVIT_BUSY` with the reason (modal window).
+5. **`run_query`.** The server sends `op: compile` (off the API thread; syntax error → line/message, nothing is executed), then `op: run {mode: query, timeout_s}`. In `Execute`: `ReadGuard` opens a `TransactionGroup` on each open modifiable document, subscribes to `DocumentChanged`, `DocumentSaving/SavingAs/Closing/Synchronizing`, `FileExporting`, `ViewExporting` (all cancelled); the engine executes with the cooperative deadline; in `finally`: unsubscription, then **unconditional RollBack** of all groups. Result `{outcome: ok | rolled_back(reason: write_in_query) | error | timeout, result, stdout, stderr, changes, blocked, timing}`. The card shows `run_query · succeeded` or `· refused WRITE_IN_QUERY` etc., same code as the response. The Undo stack stays empty (criterion 3).
+6. **Audit (`audit_template`).** `op: tool {name: audit.p1 … audit.p6 | audit.all}`: same path as `run`, but the script is an embedded resource and `dump(name, obj)` feeds an in-memory collector instead of writing under `~/Documents`. `audit.all` chains p1→p5 then the merger (p6: `data` keys, placement of legends), in **a single** job to meet criterion 5, with `report_progress` per script. The server returns the six JSON documents; on request (`write_to`, `ask` tool), it writes them to `<folder>/<document title>/0N_*.json` + `00_TOUT.json` so that `p8`/`p9` run without change.
+7. **Second client.** `lease` → `LEASE_HELD {holder: {name, pid, since}}`; the card shows it (criterion 2). Unsigned or badly signed request → `UNAUTHORIZED`, connection closed, nothing is queued.
+8. **Shutdown.** `Host.Stop`: closes the listener, deletes `.json`/`.key`, closes the card.
 
-Threads : *tube* (écoute, décodage, signature, attente du job), *API Revit = UI* (`Execute`, scripts, carte), *serveur CPython* (boucle MCP asynchrone ; le client synchrone du tube tourne via `anyio.to_thread` pour ne pas bloquer stdio). Une seule requête en vol (`maxNumberOfServerInstances = 1`) ; un seul job exécuté à la fois.
+Threads: *pipe* (listening, decoding, signature, waiting for the job), *Revit API = UI* (`Execute`, scripts, card), *CPython server* (asynchronous MCP loop; the synchronous pipe client runs through `anyio.to_thread` so as not to block stdio). A single request in flight (`maxNumberOfServerInstances = 1`); a single job executed at a time.
 
-## Données et paramètres Revit
+## Revit data and parameters
 
-**Lus (jamais créés ni modifiés)** — exactement le périmètre de p1-p6 :
+**Read (never created or modified)** — exactly the scope of p1-p6:
 
-| Préset | Objets Revit lus | Clés `data` produites |
+| Preset | Revit objects read | `data` keys produced |
 |---|---|---|
-| p1 | `View` (templates, légendes), types `OST_TitleBlocks` (`SHEET_WIDTH/HEIGHT`), sous-catégories de `OST_Lines` (poids, couleur, motif de projection), `LinePatternElement` | `gabarits_de_vue`, `legendes`, `cartouches`, `types_lignes`, `motifs_lignes` |
-| p2 | `TextNoteType`, `DimensionType` (+ `params` localisés et `params_bip`) ; `doc.Application.Language` | `types_note_textuelle`, `types_cotation` |
+| p1 | `View` (templates, legends), `OST_TitleBlocks` types (`SHEET_WIDTH/HEIGHT`), subcategories of `OST_Lines` (weight, colour, projection pattern), `LinePatternElement` | `gabarits_de_vue`, `legendes`, `cartouches`, `types_lignes`, `motifs_lignes` |
+| p2 | `TextNoteType`, `DimensionType` (+ localised `params` and `params_bip`); `doc.Application.Language` | `types_note_textuelle`, `types_cotation` |
 | p3 | `FilledRegionType`, `FillPatternElement` | `types_pochage`, `motifs_remplissage` |
-| p4 | `ViewSchedule` (définition, champs, filtres, tri), `ScheduleSheetInstance` | `nomenclatures` |
+| p4 | `ViewSchedule` (definition, fields, filters, sorting), `ScheduleSheetInstance` | `nomenclatures` |
 | p5 | `ParameterBindings`, `SharedParameterElement`, `LabelUtils` | `parametres_de_projet`, `inventaire_parametres_partages`, `_resume` |
-| p6 | `Viewport` (légendes sur feuilles) | `00_TOUT.json` : `document`, `generated`, `langue`, `resume`, `data` |
+| p6 | `Viewport` (legends on sheets) | `00_TOUT.json`: `document`, `generated`, `langue`, `resume`, `data` |
 
-`get_context` lit en plus : `Application.VersionNumber/VersionBuild`, documents ouverts, vue active, sélection, `Level`. Aucun paramètre partagé, aucune catégorie, aucun GUID n'est créé.
+`get_context` also reads: `Application.VersionNumber/VersionBuild`, open documents, active view, selection, `Level`. No shared parameter, no category, no GUID is created.
 
-**Écrits hors Revit** (tous sous `%LOCALAPPDATA%\rift\`) : `instances\revit-<pid>.json` et `.key` (ADR-003), `config.json`, `logs\addin-<pid>.log`, `runs\<utc>-<run_id>\` (ADR-005, expurgé : script, requête, réponse). Côté serveur : fichiers JSON d'audit uniquement sur `write_to` explicite.
+**Written outside Revit** (all under `%LOCALAPPDATA%\rift\`): `instances\revit-<pid>.json` and `.key` (ADR-003), `config.json`, `logs\addin-<pid>.log`, `runs\<utc>-<run_id>\` (ADR-005, redacted: script, request, response). On the server side: audit JSON files only on an explicit `write_to`.
 
-**Portage IronPython 2.7 → 3.4 des presets** (parité) : les scripts sont réécrits sans changer les clés ni les tris. Pièges identifiés : `sorted(..., key=lambda x: x["name"])` lève `TypeError` en Python 3 si un nom est `None` (Python 2 ordonnait `None` avant les chaînes) → clé `str(x["name"])` partout, comme p2/p3 le font déjà ; `except:` nus → réécrits en `except Exception` par le moteur, ce qui reste correct car les exceptions .NET de l'API arrivent comme `Exception` ; `"%d,%d,%d" %` et `dict(...)` identiques ; `os.path.expanduser` inutile (collecteur). Les valeurs localisées (`category`, `data_type`, `group`, `params`) dépendent de la langue de Revit, pas de RIFT : la parité se mesure **sur le même poste, même Revit, même document**.
+**Porting of the presets from IronPython 2.7 to 3.4** (parity): the scripts are rewritten without changing the keys or the sorts. Pitfalls identified: `sorted(..., key=lambda x: x["name"])` raises `TypeError` in Python 3 if a name is `None` (Python 2 ordered `None` before strings) → key `str(x["name"])` everywhere, as p2/p3 already do; bare `except:` → rewritten as `except Exception` by the engine, which stays correct since the API's .NET exceptions arrive as `Exception`; `"%d,%d,%d" %` and `dict(...)` identical; `os.path.expanduser` unnecessary (collector). Localised values (`category`, `data_type`, `group`, `params`) depend on Revit's language, not on RIFT: parity is measured **on the same machine, same Revit, same document**.
 
-## Dépendances et runtime
+## Dependencies and runtime
 
-| Composant | Version | Remarque |
+| Component | Version | Note |
 |---|---|---|
-| Revit | 2026.3 (build 26.3.0.37), .NET 8 | référence unique de M1 ; la migration Autodesk de Revit 2026 vers .NET 10 (annoncée) impose de recompiler et re-tester le chargement par le manifeste `.addin` dès qu'elle est installée sur le poste ; `net10.0-windows` est déjà prévu par `Directory.Build.props` pour 2027 |
-| Revit API | `Nice3point.Revit.Api.RevitAPI/UI` 2026.3.0, référence seule | inchangé |
-| WPF | `PresentationFramework` du framework partagé `Microsoft.WindowsDesktop.App` 8 | nouveau : `UseWPF=true` sur `Rift.Revit` ; résolu dans le contexte par défaut (hors `deps.json`) ; la carte est construite **en code, sans XAML/BAML** pour éviter la résolution des ressources `pack://` par nom d'assembly depuis un contexte isolé |
-| IronPython | 3.4.2 + StdLib (sous-ensemble) | inchangé ; options `NoAdaptiveCompilation`, `FullFrames`, `Tracing` obligatoires |
-| .NET SDK | 8.0.400 (`global.json`), C# 12 | inchangé ; analyseur `BannedApiAnalyzers` interdit `Process`, réseau, `Console` dans l'add-in |
-| CPython | ≥ 3.13, `uv` | inchangé |
-| `mcp` | ≥ 1.29, < 2 (serveur stdio, `FastMCP`) | première utilisation réelle en M1 |
-| `pydantic` ≥ 2.9, `psutil` ≥ 6, `anyio` ≥ 4 | — | `parso` reste déclaré mais n'est exercé qu'en M2 (lint) |
-| Claude Code CLI | `claude mcp add` | `install claude` l'invoque ; absent → message et fichier à copier, sans édition automatique |
-| Chaîne de parité | `p8_tableaux.py`, `p9_comparatif.py`, `openpyxl` (hors dépôt) | oracle de recette, jamais copiée dans le dépôt |
+| Revit | 2026.3 (build 26.3.0.37), .NET 8 | single reference of M1; Autodesk's (announced) migration of Revit 2026 to .NET 10 requires recompiling and re-testing loading through the `.addin` manifest as soon as it is installed on the machine; `net10.0-windows` is already planned by `Directory.Build.props` for 2027 |
+| Revit API | `Nice3point.Revit.Api.RevitAPI/UI` 2026.3.0, reference only | unchanged |
+| WPF | `PresentationFramework` of the shared framework `Microsoft.WindowsDesktop.App` 8 | new: `UseWPF=true` on `Rift.Revit`; resolved in the default context (outside `deps.json`); the card is built **in code, without XAML/BAML** to avoid resolving `pack://` resources by assembly name from an isolated context |
+| IronPython | 3.4.2 + StdLib (subset) | unchanged; options `NoAdaptiveCompilation`, `FullFrames`, `Tracing` mandatory |
+| .NET SDK | 8.0.400 (`global.json`), C# 12 | unchanged; the `BannedApiAnalyzers` analyser forbids `Process`, network, `Console` in the add-in |
+| CPython | ≥ 3.13, `uv` | unchanged |
+| `mcp` | ≥ 1.29, < 2 (stdio server, `FastMCP`) | first real use in M1 |
+| `pydantic` ≥ 2.9, `psutil` ≥ 6, `anyio` ≥ 4 | — | `parso` stays declared but is only exercised in M2 (lint) |
+| Claude Code CLI | `claude mcp add` | `install claude` invokes it; absent → message and file to copy, without automatic editing |
+| Parity chain | `p8_tableaux.py`, `p9_comparatif.py`, `openpyxl` (outside the repository) | acceptance oracle, never copied into the repository |
 
-## Points à trancher à la porte 2 (proposés, à confirmer)
+## Points to decide at gate 2 (proposed, to be confirmed)
 
-1. **Carte d'activité en code WPF pur, créée sur le thread UI via le dispatcher** (pas de XAML ; propriétaire = `MainWindowHandle` ; `ShowActivated=false`, `WS_EX_NOACTIVATE`, disparition par minuterie 6 s, mise à jour en place). Une boîte modale bloque `Execute`, donc la carte « attend » sans code supplémentaire. → ADR-023.
-2. **Presets = scripts Python embarqués exécutés par le moteur avec un collecteur** (pas une réécriture en C#) : c'est le seul moyen de garantir la parité clé pour clé sans réinterpréter chaque `try/except` des scripts d'origine ; `audit.all` est un seul job. → ADR-024.
-3. **Client de tube synchrone dans un thread** côté serveur plutôt que `create_pipe_connection` : le code P-D3 existe et est testé ; la version asynchrone est un gain M2+ sans effet sur les critères.
-4. **`install claude` passe par la CLI `claude`** et n'écrit jamais `~/.claude.json` lui-même.
-5. **`job`/`accepted` implémentés dès M1** (table de jobs minimale) parce que l'exécution est déjà asynchrone par nature ; `cancel` reste M2.
-6. **Codes ajoutés au protocole** : `TIMEOUT_UNAVAILABLE` (auto-test de trace à 0), `WRITE_IN_QUERY` (raison de rollback), `JOB_NOT_FOUND`.
+1. **Activity card in pure WPF code, created on the UI thread through the dispatcher** (no XAML; owner = `MainWindowHandle`; `ShowActivated=false`, `WS_EX_NOACTIVATE`, disappearance by a 6 s timer, update in place). A modal dialog blocks `Execute`, so the card "waits" without extra code. → ADR-023.
+2. **Presets = embedded Python scripts executed by the engine with a collector** (not a rewrite in C#): it is the only way to guarantee key-for-key parity without reinterpreting each `try/except` of the original scripts; `audit.all` is a single job. → ADR-024.
+3. **Synchronous pipe client in a thread** on the server side rather than `create_pipe_connection`: the P-D3 code exists and is tested; the asynchronous version is an M2+ gain with no effect on the criteria.
+4. **`install claude` goes through the `claude` CLI** and never writes `~/.claude.json` itself.
+5. **`job`/`accepted` implemented from M1** (minimal job table) because execution is already asynchronous by nature; `cancel` stays in M2.
+6. **Codes added to the protocol**: `TIMEOUT_UNAVAILABLE` (trace self-test at 0), `WRITE_IN_QUERY` (rollback reason), `JOB_NOT_FOUND`.

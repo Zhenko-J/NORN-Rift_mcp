@@ -1,123 +1,123 @@
-# Livraison terrain — plan d'exécution
+# Field delivery — execution plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** livrer un `NORN-Setup.exe` qui installe toute la suite NORN (six add-ins, polices, serveur RIFT, skills
-Claude, dossier de terrain) avec un RIFT audité et recetté dans Revit 2026.
+**Goal:** deliver a `NORN-Setup.exe` that installs the whole NORN suite (six add-ins, fonts, RIFT server, Claude
+skills, field folder) with a RIFT audited and acceptance-tested in Revit 2026.
 
-**Architecture:** trois lots. Lot 1 dans RIFT (audit, recette, corrections, fichier de démarrage `agents/connect.md`).
-Lot 2 dans NORN_Core, NORN_Edda, NORN_Texture (paquet de bundle sans installation). Lot 3 dans NORN_Forge
-(`05_Source/scripts/build-installer.ps1`, `05_Source/installer/src/*.cs`) et dans les skills du vault.
+**Architecture:** three batches. Batch 1 in RIFT (audit, acceptance, fixes, start-up file `agents/connect.md`).
+Batch 2 in NORN_Core, NORN_Edda, NORN_Texture (bundle package without installation). Batch 3 in NORN_Forge
+(`05_Source/scripts/build-installer.ps1`, `05_Source/installer/src/*.cs`) and in the vault skills.
 
-**Tech Stack:** C# (.NET 8 add-ins, C# 5 / .NET Framework 4.8 pour l'installeur, compilé par `csc.exe`),
-PowerShell 7, Python 3.13 (serveur RIFT, uv), IronPython 3.4 (scripts d'outils), xUnit, pytest.
+**Tech Stack:** C# (.NET 8 add-ins, C# 5 / .NET Framework 4.8 for the installer, compiled by `csc.exe`),
+PowerShell 7, Python 3.13 (RIFT server, uv), IronPython 3.4 (tool scripts), xUnit, pytest.
 
-**Spec:** `docs/plans/field-delivery/00-design.md` (validée le 2026-12-11).
+**Spec:** `docs/plans/field-delivery/00-design.md` (approved on 2026-12-11).
 
 ## Global Constraints
 
-- Revit 2026 obligatoire ; les builds 2025 restent tels qu'ils sont, 2027 hors périmètre.
-- RIFT et NORN_Core sont des dépôts publics : aucun nom d'agence, de client, de pays, de gabarit ni chemin de poste ;
-  `tools/check_private_terms.ps1` doit passer. NORN_Forge et le vault sont privés.
-- Revit appartient au mainteneur : aucun appel `mcp__rift__*`, aucune commande `rift-mcp` qui parle à Revit, aucune
-  installation tant qu'il n'a pas écrit dans le chat qu'il libère Revit. Ne jamais fermer Revit ni un document.
-- Ne rien supprimer d'existant sans accord du mainteneur (éléments, fichiers, skills, variables).
-- Le poste qui installe n'a besoin de rien d'autre que Windows 10/11, Revit 2026 et Claude : ni .NET, ni uv, ni Python,
-  ni PowerShell 7.
-- Fin de chaque tâche RIFT : build `Release R26` sans avertissement, `Rift.Tests` vert, `pytest`, `ruff`, listings
-  `--check`, ligne `CHANGELOG.md` (section `Unreleased`).
-- Le serveur embarqué est pris par `git archive` au commit de l'add-in : tout ce qui part doit être commité.
-- Le dossier parent des dépôts contient des crochets : PowerShell avec `-LiteralPath`, jamais de `cd` Bash dedans.
-- Commits RIFT : identité locale `Zhenko-J`, fin de message `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Revit 2026 mandatory; the 2025 builds stay as they are, 2027 out of scope.
+- RIFT and NORN_Core are public repositories: no firm, client, country or template name nor workstation path;
+  `tools/check_private_terms.ps1` must pass. NORN_Forge and the vault are private.
+- Revit belongs to the maintainer: no `mcp__rift__*` call, no `rift-mcp` command that talks to Revit, no
+  installation until they have written in the chat that they free Revit. Never close Revit nor a document.
+- Delete nothing existing without the maintainer's consent (elements, files, skills, variables).
+- The installing machine needs nothing other than Windows 10/11, Revit 2026 and Claude: no .NET, no uv, no Python,
+  no PowerShell 7.
+- End of each RIFT task: `Release R26` build without warnings, `Rift.Tests` green, `pytest`, `ruff`, `--check`
+  listings, `CHANGELOG.md` line (section `Unreleased`).
+- The embedded server is taken by `git archive` at the add-in's commit: everything that ships must be committed.
+- The parent folder of the repositories contains square brackets: PowerShell with `-LiteralPath`, never a Bash `cd`
+  into it.
+- RIFT commits: local identity `Zhenko-J`, message ending `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
-1. **Skills déjà présents en jonction** (poste du mainteneur : `~/.claude/skills/norn-trace` est une jonction vers le
-   vault) : l'installeur ne doit ni écrire dedans ni le supprimer à la désinstallation. Test : Task 12, cas
-   « dossier existant sans marqueur ou point de réanalyse → ignoré ».
-2. **`RIFT_SHARE_DIR` déjà posée et valide** (poste du mainteneur, dossier synchronisé) : gardée telle quelle, aucun dossier
-   créé. Test : Task 12, cas « variable valide → inchangée ».
-3. **Documents redirigés vers un dossier synchronisé** : le dossier de terrain suit `Environment.SpecialFolder.MyDocuments`, pas
-   `%USERPROFILE%\Documents`. Test : Task 12, chemin calculé par `MyDocuments`.
-4. **Premier lancement de Claude Code sans dossier `~/.claude/skills`** : l'installeur le crée. Test : Task 12.
-5. **Revit ouvert pendant l'installation** : refus, code 3, rien de posé (comportement existant à garder avec les
-   nouvelles lignes). Test : Task 14, `/silent` en aperçu avec un faux `Revit.exe` absent/présent si l'aperçu le
-   permet, sinon vérifié à la main et noté.
+1. **Skills already present as junctions** (maintainer's machine: `~/.claude/skills/norn-trace` is a junction to the
+   vault): the installer must neither write into it nor delete it on uninstall. Test: Task 12, case
+   "existing folder without marker or reparse point → ignored".
+2. **`RIFT_SHARE_DIR` already set and valid** (maintainer's machine, synchronised folder): kept as is, no folder
+   created. Test: Task 12, case "valid variable → unchanged".
+3. **Documents redirected to a synchronised folder**: the field folder follows `Environment.SpecialFolder.MyDocuments`,
+   not `%USERPROFILE%\Documents`. Test: Task 12, path computed through `MyDocuments`.
+4. **First launch of Claude Code without a `~/.claude/skills` folder**: the installer creates it. Test: Task 12.
+5. **Revit open during installation**: refusal, code 3, nothing placed (existing behaviour to keep with the new
+   lines). Test: Task 14, `/silent` in preview with a fake `Revit.exe` absent/present if the preview allows it,
+   otherwise checked by hand and noted.
 
 ---
 
-## Lot 1 — RIFT au top
+## Batch 1 — RIFT top-notch
 
-### Task 1: Commiter la branche de design
+### Task 1: Commit the design branch
 
-**Files:** les 15 modifiés et 7 nouveaux de `git status` (`addin/src/Rift.Ui/**`, `addin/src/Rift.Revit/**`,
+**Files:** the 15 modified and 7 new files of `git status` (`addin/src/Rift.Ui/**`, `addin/src/Rift.Revit/**`,
 `addin/tests/Rift.Tests/{DesignTests,RibbonIconTests,UiTests}.cs`, `addin/Directory.Build.props`, `CHANGELOG.md`,
-`docs/DECISIONS.md`, `CLAUDE.md`) ; `docs/plans/field-delivery/00-design.md`, `02-plan.md`.
+`docs/DECISIONS.md`, `CLAUDE.md`); `docs/plans/field-delivery/00-design.md`, `02-plan.md`.
 
 - [ ] **Step 1:** `dotnet build addin/rift.sln -c "Release R26"` → `0 Warning(s)`, `0 Error(s)`.
-- [ ] **Step 2:** `dotnet test addin/tests/Rift.Tests -c "Release R26"` → aucun échec.
-- [ ] **Step 3:** `pwsh -File tools/check_private_terms.ps1` → aucun terme. Lire `CLAUDE.md` (nouveau) : il ne doit
-  contenir aucun terme privé ; sinon le signaler, ne pas le commiter.
-- [ ] **Step 4:** vérifier que `CHANGELOG.md` `Unreleased` décrit l'identité visuelle ; sinon ajouter la ligne.
-- [ ] **Step 5:** deux commits sur `design/identite-i` : « UI: design identity I (Noir / Sable) » (code + tests +
-  changelog + ADR), « Plans: field delivery design and plan » (docs/plans/field-delivery).
-- [ ] **Step 6:** `git push -u origin design/identite-i`, `gh pr create --base main` (corps : résumé + ligne
-  `🤖 Generated with [Claude Code](https://claude.com/claude-code)`). Ne pas fusionner (Task 7).
+- [ ] **Step 2:** `dotnet test addin/tests/Rift.Tests -c "Release R26"` → no failure.
+- [ ] **Step 3:** `pwsh -File tools/check_private_terms.ps1` → no term. Read `CLAUDE.md` (new): it must contain no
+  private term; otherwise report it, do not commit it.
+- [ ] **Step 4:** check that `CHANGELOG.md` `Unreleased` describes the visual identity; otherwise add the line.
+- [ ] **Step 5:** two commits on `design/identite-i`: "UI: design identity I (Noir / Sable)" (code + tests +
+  changelog + ADR), "Plans: field delivery design and plan" (docs/plans/field-delivery).
+- [ ] **Step 6:** `git push -u origin design/identite-i`, `gh pr create --base main` (body: summary + line
+  `🤖 Generated with [Claude Code](https://claude.com/claude-code)`). Do not merge (Task 7).
 
-### Task 2: Audit automatique
+### Task 2: Automatic audit
 
-**Files:** Create `docs/plans/field-delivery/01-audit.md` (sections : Automatique, Relectures, Recette, Constats
-— tableau `id | zone | gravité | constat | preuve | état`).
+**Files:** Create `docs/plans/field-delivery/01-audit.md` (sections: Automatic, Reviews, Acceptance, Findings
+— table `id | area | severity | finding | evidence | state`).
 
-- [ ] **Step 1:** lancer et noter le résultat de chaque commande : `dotnet build addin/rift.sln -c "Release R25"`,
+- [ ] **Step 1:** run each command and note its result: `dotnet build addin/rift.sln -c "Release R25"`,
   `uv run --directory server pytest -q`, `uv run --directory server ruff check .`,
   `uv run --directory server ruff format --check .`, `uv run --directory server rift-mcp tools --check`,
   `rift-mcp schemas --check`, `rift-mcp permissions --check`, `uv run --directory server python ../tools/gen_pamphlet.py --check`,
   `dotnet run --project tools/revit_api_years -- --check`.
-- [ ] **Step 2:** chaque échec devient un constat `A-n` (gravité bloquant) dans `01-audit.md`.
-- [ ] **Step 3:** commit « Field delivery: automatic audit ».
+- [ ] **Step 2:** each failure becomes a finding `A-n` (severity blocker) in `01-audit.md`.
+- [ ] **Step 3:** commit "Field delivery: automatic audit".
 
-### Task 3: Relectures indépendantes
+### Task 3: Independent reviews
 
-**Files:** Modify `docs/plans/field-delivery/01-audit.md` (section Relectures, constats `R-n`).
+**Files:** Modify `docs/plans/field-delivery/01-audit.md` (Reviews section, findings `R-n`).
 
-- [ ] **Step 1:** lancer en parallèle, en lecture seule, un relecteur `revit-api-reviewer` par zone, chacun avec la
-  consigne « constats gradués bloquant / à corriger / mineur, avec fichier:ligne et preuve ; ne rien modifier ; aucun
-  appel Revit » :
-  1. socle : canal nommé et secret, `WriteGuard`, modes (`server/src/rift_mcp/mode.py` et côté add-in), politique de
-     document, reçus ;
-  2. modélisation : `server/src/rift_mcp/m8/modelling.py` et ses scripts `addin/src/Rift.Scripting/Tools/**` ;
-  3. édition, annotation, vues et feuilles : `m8/editing_annotation_views.py` et scripts ;
-  4. familles : `create_family`, `edit_family`, `rift_family` ;
-  5. interface de la branche de design : `addin/src/Rift.Ui/**`, `addin/src/Rift.Revit/Ui/**` (thread UI, fuites de
-     ressources, thème qui suit Revit) ;
-  6. sécurité du serveur (relecteur `general-purpose`) : garde de script Heimdall, chemins de fichiers, données du
-     modèle traitées comme données.
-- [ ] **Step 2:** reporter chaque constat dans `01-audit.md`. Écarter un constat seulement avec la preuve qu'il est
-  faux (citer le code), noté « écarté ».
-- [ ] **Step 3:** commit « Field delivery: review findings ».
+- [ ] **Step 1:** launch in parallel, read-only, one `revit-api-reviewer` reviewer per area, each with the
+  instruction "findings graded blocker / to fix / minor, with file:line and evidence; modify nothing; no Revit
+  call":
+  1. core: named pipe and secret, `WriteGuard`, modes (`server/src/rift_mcp/mode.py` and the add-in side), document
+     policy, receipts;
+  2. modelling: `server/src/rift_mcp/m8/modelling.py` and its scripts `addin/src/Rift.Scripting/Tools/**`;
+  3. editing, annotation, views and sheets: `m8/editing_annotation_views.py` and scripts;
+  4. families: `create_family`, `edit_family`, `rift_family`;
+  5. interface of the design branch: `addin/src/Rift.Ui/**`, `addin/src/Rift.Revit/Ui/**` (UI thread, resource
+     leaks, theme that follows Revit);
+  6. server security (`general-purpose` reviewer): Heimdall script guard, file paths, model data treated as data.
+- [ ] **Step 2:** carry each finding into `01-audit.md`. Dismiss a finding only with evidence that it is wrong
+  (cite the code), noted "dismissed".
+- [ ] **Step 3:** commit "Field delivery: review findings".
 
-### Task 4: Corrections (boucle par constat)
+### Task 4: Fixes (loop per finding)
 
-**Files:** selon le constat ; test dans `addin/tests/Rift.Tests/` (C#) ou `server/tests/unit/` (Python).
+**Files:** depending on the finding; test in `addin/tests/Rift.Tests/` (C#) or `server/tests/unit/` (Python).
 
-Pour chaque constat bloquant ou « à corriger », dans l'ordre de gravité :
-- [ ] **Step 1:** écrire le test qui reproduit le constat, nommé d'après lui (ex. `test_r3_heimdall_refuses_open`).
-- [ ] **Step 2:** le lancer → échec attendu.
-- [ ] **Step 3:** corriger au plus court.
-- [ ] **Step 4:** test vert, puis la suite complète du langage concerné.
-- [ ] **Step 5:** ligne `CHANGELOG.md`, état « corrigé » dans `01-audit.md`, commit « Fix R-n: <résumé> ».
-Les mineurs restent « ouvert » dans `01-audit.md`.
+For each blocker or "to fix" finding, in order of severity:
+- [ ] **Step 1:** write the test that reproduces the finding, named after it (e.g. `test_r3_heimdall_refuses_open`).
+- [ ] **Step 2:** run it → expected failure.
+- [ ] **Step 3:** fix in the shortest way.
+- [ ] **Step 4:** test green, then the full suite of the language concerned.
+- [ ] **Step 5:** `CHANGELOG.md` line, state "fixed" in `01-audit.md`, commit "Fix R-n: <summary>".
+Minor ones stay "open" in `01-audit.md`.
 
-### Task 5: Fichier de démarrage pour Claude
+### Task 5: Start-up file for Claude
 
-**Files:** Create `agents/connect.md` ; Modify `agents/README.md`, `AGENTS.md` (une ligne chacun) ;
+**Files:** Create `agents/connect.md`; Modify `agents/README.md`, `AGENTS.md` (one line each);
 Test `server/tests/unit/test_agents_connect.py`.
 
-**Interfaces:** Produces `agents/connect.md`, lu par Task 11 (copié en `rift-connect/SKILL.md` avec un en-tête
-`name: rift-connect` / `description:` ajouté au build). Le fichier ne porte donc pas d'en-tête YAML.
+**Interfaces:** Produces `agents/connect.md`, read by Task 11 (copied as `rift-connect/SKILL.md` with a
+`name: rift-connect` / `description:` header added at build time). The file therefore carries no YAML header.
 
-- [ ] **Step 1: test qui échoue**
+- [ ] **Step 1: failing test**
 
 ```python
 CONNECT = Path(__file__).parents[3] / "agents" / "connect.md"
@@ -139,165 +139,166 @@ def test_connect_guide_codes_are_documented_in_readme():
         assert code in text and code in readme
 ```
 
-- [ ] **Step 2:** `uv run --directory server pytest tests/unit/test_agents_connect.py -q` → FAIL (fichier absent).
-- [ ] **Step 3:** écrire `agents/connect.md` en anglais, dans l'ordre de la spec § Lot 1.6 : vérifier que le serveur
-  `rift` est là (Claude Code : `/mcp` ; sinon redémarrer Claude, puis relancer NORN-Setup) ; `get_context` ;
-  `TARGET_LOST` → ouvrir Revit, *Always Load*, rappeler une fois ; demander Heimdall ou Loki (une ligne chacun,
-  jamais choisi par Claude), `choose_mode` ; renvoi à `first-session.md` ; tableau des cinq codes avec la conduite à
-  tenir ; « answer in the user's language ». Ajouter une ligne vers lui dans `agents/README.md` et `AGENTS.md`.
-- [ ] **Step 4:** test vert ; `check_private_terms.ps1` vert.
-- [ ] **Step 5:** commit « Agents: connect guide for a fresh Claude ».
+- [ ] **Step 2:** `uv run --directory server pytest tests/unit/test_agents_connect.py -q` → FAIL (file missing).
+- [ ] **Step 3:** write `agents/connect.md` in English, in the order of the spec § Batch 1.6: check that the `rift`
+  server is there (Claude Code: `/mcp`; otherwise restart Claude, then run NORN-Setup again); `get_context`;
+  `TARGET_LOST` → open Revit, *Always Load*, call again once; ask for Heimdall or Loki (one line each, never chosen
+  by Claude), `choose_mode`; pointer to `first-session.md`; table of the five codes with what to do; "answer in the
+  user's language". Add a line pointing to it in `agents/README.md` and `AGENTS.md`.
+- [ ] **Step 4:** test green; `check_private_terms.ps1` green.
+- [ ] **Step 5:** commit "Agents: connect guide for a fresh Claude".
 
-### Task 6: Recette dans Revit — bloquée jusqu'à l'accord du mainteneur
+### Task 6: Acceptance in Revit — blocked until the maintainer's consent
 
-**Files:** Modify `docs/plans/m8-everything/recette/{core,reliability,see,know,modelling,editing_annotation_views,settings_schedules_worksharing_documents}.md`,
-`docs/plans/m8-everything/00-status.md`, `docs/plans/field-delivery/01-audit.md`, `docs/plans/family-authoring/05-recette.md`.
+**Files:** Modify `docs/plans/m8-everything/acceptance/{core,reliability,see,know,modelling,editing_annotation_views,settings_schedules_worksharing_documents}.md`,
+`docs/plans/m8-everything/00-status.md`, `docs/plans/field-delivery/01-audit.md`, `docs/plans/family-authoring/05-acceptance.md`.
 
-**Liste à jouer : `docs/plans/field-delivery/03-recette-livraison.md`** (revue finale I4) : fichiers M8 ci-dessus,
-recette des familles (les deux sections ajoutées après ADR-050 et R12/R18/R20), politique de script Heimdall,
-`audit_template(_write)`, et chaque doute « à vérifier en recette » de `01-audit.md`, R6 d'abord. Elle fait foi pour
-le Step 3.
+**List to play: `docs/plans/field-delivery/03-delivery-acceptance.md`** (final review I4): M8 files above,
+family acceptance (the two sections added after ADR-050 and R12/R18/R20), Heimdall script policy,
+`audit_template(_write)`, and each "to check in acceptance" doubt of `01-audit.md`, R6 first. It is authoritative
+for Step 3.
 
-- [ ] **Step 0:** attendre que le mainteneur écrive qu'il libère Revit et désigne un projet. Lui demander d'en faire
-  une copie nommée avec `SANDBOX` et de l'ouvrir (ou la faire par `save_document_as` sur son accord).
-- [ ] **Step 1:** `get_context` : document actif = la copie SANDBOX, sinon arrêt. Mode : demandé au mainteneur.
-- [ ] **Step 2:** `uv run --directory server rift-mcp selftest --tools` → noter chaque échec en constat `T-n`.
-- [ ] **Step 3:** jouer `03-recette-livraison.md` dans l'ordre : les points des fichiers de recette listés (pour
-  `settings_schedules_worksharing_documents.md` : nomenclatures et `save_document_as` seulement), un aller-retour
-  `create_family` → `edit_family` et tout `family-authoring/05-recette.md` (sections ADR-050 et R12/R18/R20), la
-  politique de script, `audit_template` / `audit_template_write` vers un dossier temporaire, puis les doutes de l'audit
-  (R6 d'abord). Cocher chaque point : réussi / échec (`T-n`) / limite connue (écrite).
-- [ ] **Step 4:** les `T-n` bloquants ou « à corriger » passent par la boucle de Task 4, puis on rejoue le point.
-- [ ] **Step 5:** `00-status.md` de M8 : tranche 11, ce qui est joué ; commit « Recette M8: field delivery scope ».
+- [ ] **Step 0:** wait for the maintainer to write that they free Revit and designate a project. Ask them to make
+  a copy named with `SANDBOX` and to open it (or make it through `save_document_as` with their consent).
+- [ ] **Step 1:** `get_context`: active document = the SANDBOX copy, otherwise stop. Mode: asked of the maintainer.
+- [ ] **Step 2:** `uv run --directory server rift-mcp selftest --tools` → note each failure as a finding `T-n`.
+- [ ] **Step 3:** play `03-delivery-acceptance.md` in order: the points of the listed acceptance files (for
+  `settings_schedules_worksharing_documents.md`: schedules and `save_document_as` only), a round trip
+  `create_family` → `edit_family` and all of `family-authoring/05-acceptance.md` (sections ADR-050 and
+  R12/R18/R20), the script policy, `audit_template` / `audit_template_write` to a temporary folder, then the audit
+  doubts (R6 first). Tick each point: passed / failed (`T-n`) / known limitation (written down).
+- [ ] **Step 4:** blocker or "to fix" `T-n` go through the Task 4 loop, then the point is replayed.
+- [ ] **Step 5:** M8's `00-status.md`: slice 11, what is played; commit "M8 acceptance: field delivery scope".
 
-### Task 7: Fusion et build de livraison
+### Task 7: Merge and delivery build
 
-- [ ] **Step 1:** critère « au top » de la spec vérifié dans `01-audit.md` (aucun bloquant ouvert, recette jouée).
-- [ ] **Step 2:** `addin/Directory.Build.props` : `<Version>1.1.0</Version>` ; `CHANGELOG.md` : `Unreleased` → `1.1.0 —
-  2026-12-<jour>`. Commit, push.
-- [ ] **Step 3:** fusionner la PR dans `main` (`gh pr merge --merge`), `git checkout main`, `git pull`.
-- [ ] **Step 4:** `dotnet build addin/rift.sln -c "Release R26"` et `-c "Release R25"` sur `main` propre → `addin/dist/2026`
-  et `2025` avec `SHA256SUMS.txt` ; `Rift.Addin.dll` porte `1.1.0+<commit de main>`.
+- [ ] **Step 1:** "top-notch" criterion of the spec checked in `01-audit.md` (no open blocker, acceptance played).
+- [ ] **Step 2:** `addin/Directory.Build.props`: `<Version>1.1.0</Version>`; `CHANGELOG.md`: `Unreleased` → `1.1.0 —
+  2026-12-<day>`. Commit, push.
+- [ ] **Step 3:** merge the PR into `main` (`gh pr merge --merge`), `git checkout main`, `git pull`.
+- [ ] **Step 4:** `dotnet build addin/rift.sln -c "Release R26"` and `-c "Release R25"` on a clean `main` → `addin/dist/2026`
+  and `2025` with `SHA256SUMS.txt`; `Rift.Addin.dll` carries `1.1.0+<main commit>`.
 
-## Lot 2 — Les autres plugins prêts à embarquer
+## Batch 2 — The other plugins ready to ship
 
-### Task 8: Paquet sans installation dans l'outil de bundle de NORN Core
+### Task 8: Package without installation in the NORN Core bundle tool
 
-**Files:** Modify `NORN_Core/tools/Deploy-NornBundle.ps1` ; Modify `NORN_Core/CHANGELOG.md`.
+**Files:** Modify `NORN_Core/tools/Deploy-NornBundle.ps1`; Modify `NORN_Core/CHANGELOG.md`.
 
-**Interfaces:** Produces `Deploy-NornBundle.ps1 -Manifest <psd1> -RevitVersions <years> -Package -OutDir <dir>` :
-écrit `<OutDir>\<BundleName>.bundle.zip` (dossier racine `<BundleName>.bundle`) et
-`<OutDir>\<BundleName>.bundle.zip.meta.txt` (`name=<DisplayName>`, `version=<version>`), n'installe rien, ne vérifie
-pas Revit, ne retire aucun ancien bundle. Code de sortie non nul si tests ou build échouent.
+**Interfaces:** Produces `Deploy-NornBundle.ps1 -Manifest <psd1> -RevitVersions <years> -Package -OutDir <dir>`:
+writes `<OutDir>\<BundleName>.bundle.zip` (root folder `<BundleName>.bundle`) and
+`<OutDir>\<BundleName>.bundle.zip.meta.txt` (`name=<DisplayName>`, `version=<version>`), installs nothing, does not
+check Revit, removes no old bundle. Non-zero exit code if tests or build fail.
 
-- [ ] **Step 1:** test manuel qui échoue : `pwsh -File tools/Deploy-NornBundle.ps1 -Manifest samples/NornSample/norn.bundle.psd1 -Package -OutDir $env:TEMP\nb`
-  → erreur « paramètre -Package inconnu ».
-- [ ] **Step 2:** ajouter `[switch]$Package` et `[string]$OutDir` (obligatoire avec `-Package`) ; réutiliser la
-  préparation du bundle en dossier temporaire, puis zipper au lieu de remplacer le bundle installé.
-- [ ] **Step 3:** relancer la commande du Step 1 → zip et meta présents ; `NornSample.bundle` absent de
-  `%APPDATA%\Autodesk\ApplicationPlugins` (inchangé).
-- [ ] **Step 4:** tests du dépôt (`dotnet test NornCore.sln`) verts ; commit, push.
+- [ ] **Step 1:** failing manual test: `pwsh -File tools/Deploy-NornBundle.ps1 -Manifest samples/NornSample/norn.bundle.psd1 -Package -OutDir $env:TEMP\nb`
+  → error "unknown parameter -Package".
+- [ ] **Step 2:** add `[switch]$Package` and `[string]$OutDir` (mandatory with `-Package`); reuse the bundle
+  preparation in a temporary folder, then zip instead of replacing the installed bundle.
+- [ ] **Step 3:** rerun the Step 1 command → zip and meta present; `NornSample.bundle` absent from
+  `%APPDATA%\Autodesk\ApplicationPlugins` (unchanged).
+- [ ] **Step 4:** repository tests (`dotnet test NornCore.sln`) green; commit, push.
 
-### Task 9: Manifestes de bundle pour Edda et Texture, Trace vérifié
+### Task 9: Bundle manifests for Edda and Texture, Trace checked
 
-**Files:** Create `NORN_Edda/norn.bundle.psd1`, `NORN_Texture/norn.bundle.psd1` (champs du modèle de Trace, valeurs
-reprises de leurs `scripts/deploy-revit-addin.ps1` : projet, tests, binaires, `revit/*.addin`,
-`revit/PackageContents.xml`, anciens bundles).
+**Files:** Create `NORN_Edda/norn.bundle.psd1`, `NORN_Texture/norn.bundle.psd1` (fields of the Trace model, values
+taken from their `scripts/deploy-revit-addin.ps1`: project, tests, binaries, `revit/*.addin`,
+`revit/PackageContents.xml`, old bundles).
 
-**Interfaces:** Consumes Task 8. Produces trois manifestes que Task 11 passe à `Deploy-NornBundle.ps1 -Package`.
+**Interfaces:** Consumes Task 8. Produces three manifests that Task 11 passes to `Deploy-NornBundle.ps1 -Package`.
 
-- [ ] **Step 1:** pour chacun des trois plugins : `Deploy-NornBundle.ps1 -Manifest <psd1> -RevitVersions 2026 -Package -OutDir $env:TEMP\nb`
-  → tests et build verts, zip produit.
-- [ ] **Step 2:** comparer le contenu du zip à ce que pose le script `deploy-revit-addin.ps1` du plugin (même liste de
-  fichiers) ; un écart = corriger le manifeste.
-- [ ] **Step 3:** commit dans chaque dépôt « Bundle manifest for NORN-Setup », push. Les scripts de déploiement
-  existants restent en place.
+- [ ] **Step 1:** for each of the three plugins: `Deploy-NornBundle.ps1 -Manifest <psd1> -RevitVersions 2026 -Package -OutDir $env:TEMP\nb`
+  → tests and build green, zip produced.
+- [ ] **Step 2:** compare the content of the zip with what the plugin's `deploy-revit-addin.ps1` script places
+  (same list of files); a difference = fix the manifest.
+- [ ] **Step 3:** commit in each repository "Bundle manifest for NORN-Setup", push. The existing deployment scripts
+  stay in place.
 
-## Lot 3 — L'installeur NORN-Setup
+## Batch 3 — The NORN-Setup installer
 
-### Task 10: Skills Claude prêts pour un poste installé
+### Task 10: Claude skills ready for an installed machine
 
-**Files:** Modify vault `norn-texture/SKILL.md` et `README.md`, `norn-trace/SKILL.md`.
+**Files:** Modify vault `norn-texture/SKILL.md` and `README.md`, `norn-trace/SKILL.md`.
 
-- [ ] **Step 1:** `norn-texture` : ajouter « Sur un poste installé par NORN-Setup, lancer les scripts avec
-  `%LOCALAPPDATA%\NORN\rift-server\python\python.exe` (pillow, numpy, openpyxl présents) ; sans accès à la
-  bibliothèque partagée, le repli local s'applique. »
-- [ ] **Step 2:** `norn-trace` : vérifier que la procédure ne dépend d'aucun chemin du poste du mainteneur ; sinon
-  écrire la variante « poste installé ».
-- [ ] **Step 3:** ligne `CHANGELOG.md` de chaque skill.
+- [ ] **Step 1:** `norn-texture`: add "On a machine installed by NORN-Setup, run the scripts with
+  `%LOCALAPPDATA%\NORN\rift-server\python\python.exe` (pillow, numpy, openpyxl present); without access to the
+  shared library, the local fallback applies."
+- [ ] **Step 2:** `norn-trace`: check that the procedure depends on no path of the maintainer's machine; otherwise
+  write the "installed machine" variant.
+- [ ] **Step 3:** `CHANGELOG.md` line of each skill.
 
-### Task 11: `build-installer.ps1` — trois add-ins, Python pour Texture, skills, dossier de terrain
+### Task 11: `build-installer.ps1` — three add-ins, Python for Texture, skills, field folder
 
 **Files:** Modify `NORN_Forge/05_Source/scripts/build-installer.ps1`.
 
 **Interfaces:**
-- Consumes : Task 7 (dist RIFT), Task 8–9 (`-Package`), Task 5 (`agents/connect.md`), Task 10 (skills).
-- Produces ressources : `NornTrace.bundle.zip`, `NornEdda.bundle.zip`, `NornTexture.bundle.zip` (+ `.meta.txt`) ;
-  `claude.skills.zip` (racine : `rift-connect/`, `norn-trace/`, `norn-texture/`, chacun avec un fichier
-  `.norn-setup` contenant `version=<stamp>`) ; meta du serveur avec `share_dir=` par défaut
-  `%DOCUMENTS%\NORN\RIFT-Terrain` (jeton `%DOCUMENTS%` résolu par l'exe, Task 12).
+- Consumes: Task 7 (RIFT dist), Task 8–9 (`-Package`), Task 5 (`agents/connect.md`), Task 10 (skills).
+- Produces resources: `NornTrace.bundle.zip`, `NornEdda.bundle.zip`, `NornTexture.bundle.zip` (+ `.meta.txt`);
+  `claude.skills.zip` (root: `rift-connect/`, `norn-trace/`, `norn-texture/`, each with a `.norn-setup` file
+  containing `version=<stamp>`); server meta with `share_dir=` defaulting to
+  `%DOCUMENTS%\NORN\RIFT-Terrain` (`%DOCUMENTS%` token resolved by the exe, Task 12).
 
-- [ ] **Step 1:** paramètres `-SkipTrace`, `-SkipEdda`, `-SkipTexture`, `-TraceDir`, `-EddaDir`, `-TextureDir`,
-  `-CoreDir`, `-SkillsDir` (défaut : dossier des skills BIM du vault privé, lu par une variable d'environnement ou paramètre), `-SkipSkills`.
-- [ ] **Step 2:** pour Trace, Edda, Texture : appeler `Deploy-NornBundle.ps1 -Package -OutDir $stagingDir`, ajouter zip
-  et meta aux ressources et au résumé.
-- [ ] **Step 3:** après l'installation des dépendances du serveur : `uv pip install --python $pyExe pillow numpy openpyxl`
-  et contrôle `& $pyExe -I -c "import PIL, numpy, openpyxl"`.
-- [ ] **Step 4:** skills : copier `norn-trace` et `norn-texture` (sans `CHANGELOG.md`), générer `rift-connect/SKILL.md` =
-  en-tête YAML (`name: rift-connect`, `description: Connect to RIFT (Revit) on this machine and start a session — use
-  when the user asks to connect to RIFT, to Revit, or to work in their Revit model.`) + `agents/connect.md` ; un
-  `.norn-setup` par skill ; zipper en `claude.skills.zip`.
-- [ ] **Step 5:** défaut `$RiftShareDir = '%DOCUMENTS%\NORN\RIFT-Terrain'`.
-- [ ] **Step 6:** `pwsh -File 05_Source/scripts/build-installer.ps1 -Preview -SkipTests` → exe d'aperçu construit,
-  résumé avec six add-ins, skills, serveur.
+- [ ] **Step 1:** parameters `-SkipTrace`, `-SkipEdda`, `-SkipTexture`, `-TraceDir`, `-EddaDir`, `-TextureDir`,
+  `-CoreDir`, `-SkillsDir` (default: BIM skills folder of the private vault, read from an environment variable or
+  parameter), `-SkipSkills`.
+- [ ] **Step 2:** for Trace, Edda, Texture: call `Deploy-NornBundle.ps1 -Package -OutDir $stagingDir`, add zip
+  and meta to the resources and to the summary.
+- [ ] **Step 3:** after installing the server dependencies: `uv pip install --python $pyExe pillow numpy openpyxl`
+  and check `& $pyExe -I -c "import PIL, numpy, openpyxl"`.
+- [ ] **Step 4:** skills: copy `norn-trace` and `norn-texture` (without `CHANGELOG.md`), generate `rift-connect/SKILL.md` =
+  YAML header (`name: rift-connect`, `description: Connect to RIFT (Revit) on this machine and start a session — use
+  when the user asks to connect to RIFT, to Revit, or to work in their Revit model.`) + `agents/connect.md`; one
+  `.norn-setup` per skill; zip as `claude.skills.zip`.
+- [ ] **Step 5:** default `$RiftShareDir = '%DOCUMENTS%\NORN\RIFT-Terrain'`.
+- [ ] **Step 6:** `pwsh -File 05_Source/scripts/build-installer.ps1 -Preview -SkipTests` → preview exe built,
+  summary with six add-ins, skills, server.
 
-### Task 12: L'exe — dossier de terrain et skills
+### Task 12: The exe — field folder and skills
 
-**Files:** Modify `NORN_Forge/05_Source/installer/src/RiftServer.cs`, `Program.cs` ; Create
-`NORN_Forge/05_Source/installer/src/ClaudeSkills.cs` (ajouté à la liste `csc` de `build-installer.ps1`).
+**Files:** Modify `NORN_Forge/05_Source/installer/src/RiftServer.cs`, `Program.cs`; Create
+`NORN_Forge/05_Source/installer/src/ClaudeSkills.cs` (added to the `csc` list of `build-installer.ps1`).
 
 **Interfaces:**
-- `RiftServer.EnsureShareDir(string metaValue, string cliOverride) : string` (note d'affichage) : valeur =
-  `cliOverride` sinon `metaValue` ; `%DOCUMENTS%` → `Environment.GetFolderPath(SpecialFolder.MyDocuments)` ;
-  variable utilisateur absente **ou** dossier qu'elle désigne inexistant → crée le dossier et pose la variable ;
-  variable posée et dossier existant → rien.
-- `ClaudeSkills.Install(string skillsRoot) : List<string>` et `ClaudeSkills.Uninstall(string skillsRoot)` ;
-  `skillsRoot` = `%USERPROFILE%\.claude\skills`. Install : crée `skillsRoot` si absent ; pour chaque skill du zip, si
-  le dossier cible n'existe pas → l'écrire ; s'il existe **avec** `.norn-setup` et n'est pas un point de réanalyse →
-  le remplacer ; sinon (jonction, lien, dossier sans marqueur) → ne rien toucher, ligne « kept (not installed by
-  NORN-Setup) ». Uninstall : supprime seulement les dossiers avec `.norn-setup` qui ne sont pas des points de
-  réanalyse.
-- Ligne de commande : `/share-dir:"<chemin>"`, `/no-skills`.
+- `RiftServer.EnsureShareDir(string metaValue, string cliOverride) : string` (display note): value =
+  `cliOverride` otherwise `metaValue`; `%DOCUMENTS%` → `Environment.GetFolderPath(SpecialFolder.MyDocuments)`;
+  user variable absent **or** the folder it designates non-existent → creates the folder and sets the variable;
+  variable set and folder existing → nothing.
+- `ClaudeSkills.Install(string skillsRoot) : List<string>` and `ClaudeSkills.Uninstall(string skillsRoot)`;
+  `skillsRoot` = `%USERPROFILE%\.claude\skills`. Install: creates `skillsRoot` if absent; for each skill of the zip,
+  if the target folder does not exist → write it; if it exists **with** `.norn-setup` and is not a reparse point →
+  replace it; otherwise (junction, link, folder without marker) → touch nothing, line "kept (not installed by
+  NORN-Setup)". Uninstall: deletes only the folders with `.norn-setup` that are not reparse points.
+- Command line: `/share-dir:"<path>"`, `/no-skills`.
 
-- [ ] **Step 1:** en mode `UI_PREVIEW` (dossiers temporaires), écrire un scénario `-Preview` qui crée dans le
-  `skillsRoot` d'aperçu : `norn-trace` en jonction vers un dossier témoin, `norn-texture` sans marqueur ; lancer
-  l'exe d'aperçu `/silent` → attendu : le témoin et `norn-texture` inchangés, `rift-connect` écrit avec
-  `.norn-setup`. Puis `/silent /uninstall` → `rift-connect` retiré, témoin intact. Ce scénario est d'abord rouge.
-- [ ] **Step 2:** implémenter `ClaudeSkills` et l'appeler depuis l'installation et la désinstallation de
-  `Program.cs`, une ligne par skill dans la carte (`Ui.cs`) comme pour les polices.
-- [ ] **Step 3:** implémenter `EnsureShareDir` et `/share-dir:` ; cas d'aperçu : variable absente → dossier
-  `…\NORN\RIFT-Terrain` sous le dossier Documents d'aperçu créé ; variable vers dossier existant → inchangée.
-- [ ] **Step 4:** scénario du Step 1 vert ; mettre à jour `05_Source/installer/README.md` (six add-ins, skills,
-  dossier de terrain, options) ; commit, push.
+- [ ] **Step 1:** in `UI_PREVIEW` mode (temporary folders), write a `-Preview` scenario that creates in the preview
+  `skillsRoot`: `norn-trace` as a junction to a witness folder, `norn-texture` without marker; run the preview exe
+  `/silent` → expected: the witness and `norn-texture` unchanged, `rift-connect` written with `.norn-setup`. Then
+  `/silent /uninstall` → `rift-connect` removed, witness intact. This scenario is red first.
+- [ ] **Step 2:** implement `ClaudeSkills` and call it from the installation and uninstallation of `Program.cs`,
+  one line per skill in the card (`Ui.cs`) as for the fonts.
+- [ ] **Step 3:** implement `EnsureShareDir` and `/share-dir:`; preview cases: variable absent → folder
+  `…\NORN\RIFT-Terrain` created under the preview Documents folder; variable pointing to an existing folder →
+  unchanged.
+- [ ] **Step 4:** Step 1 scenario green; update `05_Source/installer/README.md` (six add-ins, skills, field folder,
+  options); commit, push.
 
-### Task 13: Guide de poste et texte pour Claude Desktop (anglais)
+### Task 13: Workstation guide and text for Claude Desktop (English)
 
-**Files:** Create `NORN_Forge/07_Outputs/deliverables/NORN-Setup-Guide.md` (+ PDF généré avec le skill pdf, design
-sobre), `NORN_Forge/07_Outputs/deliverables/RIFT-for-Claude-Desktop.md` (= `agents/connect.md` + une ligne « paste
-this into the instructions of a Claude project »).
+**Files:** Create `NORN_Forge/07_Outputs/deliverables/NORN-Setup-Guide.md` (+ PDF generated with the pdf skill,
+sober design), `NORN_Forge/07_Outputs/deliverables/RIFT-for-Claude-Desktop.md` (= `agents/connect.md` + a line
+"paste this into the instructions of a Claude project").
 
-- [ ] **Step 1:** guide : sections Requirements, Install, First start, Troubleshooting, contenu de la spec § Guide de
-  poste ; entièrement en anglais, y compris titres et légendes.
-- [ ] **Step 2:** relecture : aucun mot français restant (recherche des accents `é è à ç`), aucun chemin du poste du
-  mainteneur.
+- [ ] **Step 1:** guide: sections Requirements, Install, First start, Troubleshooting, content of the spec
+  § Workstation guide; entirely in English, including headings and captions.
+- [ ] **Step 2:** review: no French word left (search for the accents `é è à ç`), no path of the maintainer's
+  machine.
 
-### Task 14: Exe final
+### Task 14: Final exe
 
-- [ ] **Step 1:** `pwsh -File 05_Source/scripts/build-installer.ps1` (sans `-Preview`) → `NORN-Setup-<date>.exe`, résumé :
-  FORGE, PRESS, RIFT 1.1.0, TRACE, EDDA, TEXTURE, serveur, skills, cinq polices.
-- [ ] **Step 2:** aperçu `/silent` puis `/silent /uninstall` de cet exe en `-Preview` : codes 0.
-- [ ] **Step 3:** quand le mainteneur a fermé Revit lui-même et l'a dit : `NORN-Setup-<date>.exe /silent` sur son
-  poste → code 0 ; vérifier qu'une relance donne « already there » partout et que ses jonctions de skills et son
-  `RIFT_SHARE_DIR` sont intacts.
-- [ ] **Step 4:** `00-status.md` du chantier field-delivery (Create, comme les autres chantiers) : ce qui est fait,
-  ce qui n'a pas été joué (poste vierge, domaines hors usage) ; commit RIFT.
+- [ ] **Step 1:** `pwsh -File 05_Source/scripts/build-installer.ps1` (without `-Preview`) → `NORN-Setup-<date>.exe`,
+  summary: FORGE, PRESS, RIFT 1.1.0, TRACE, EDDA, TEXTURE, server, skills, five fonts.
+- [ ] **Step 2:** preview `/silent` then `/silent /uninstall` of this exe in `-Preview`: codes 0.
+- [ ] **Step 3:** when the maintainer has closed Revit themselves and said so: `NORN-Setup-<date>.exe /silent` on
+  their machine → code 0; check that a rerun gives "already there" everywhere and that their skill junctions and
+  their `RIFT_SHARE_DIR` are intact.
+- [ ] **Step 4:** `00-status.md` of the field-delivery workstream (Create, like the other workstreams): what is done,
+  what was not played (clean machine, domains outside usage); RIFT commit.

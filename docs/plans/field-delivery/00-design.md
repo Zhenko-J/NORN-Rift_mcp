@@ -1,182 +1,182 @@
-# Livraison terrain — conception
+# Field delivery — design
 
-Écrit le 2026-12-11, révisé le même jour après la relecture et les réponses du mainteneur. Statut : en attente de
-validation du mainteneur.
+Written on 2026-12-11, revised the same day after the review and the maintainer's answers. Status: awaiting the
+maintainer's approval.
 
-> Ce fichier vit dans le dépôt public RIFT : il ne nomme ni l'agence, ni l'équipe, ni les chemins de poste. Les
-> parties propres aux autres dépôts NORN sont décrites ici parce que la livraison passe par RIFT ; leur détail
-> d'exécution va dans le dépôt concerné.
+> This file lives in the public RIFT repository: it names neither the firm, nor the team, nor workstation paths. The
+> parts specific to the other NORN repositories are described here because the delivery goes through RIFT; their
+> execution details go in the repository concerned.
 
-## Intention
+## Intent
 
-Livrer la **suite NORN complète** à une équipe distante (agence sœur, Revit 2026) pour un usage quotidien :
-modélisation, modification de plans, audits de gabarit à l'occasion, et les plugins de la suite. Un seul exe
-(`NORN-Setup.exe`, dépôt NORN_Forge, `05_Source/installer/`) installe tout sur chaque poste.
+Deliver the **complete NORN suite** to a remote team (sister firm, Revit 2026) for daily use: modelling, plan
+changes, occasional template audits, and the plugins of the suite. A single exe (`NORN-Setup.exe`, NORN_Forge
+repository, `05_Source/installer/`) installs everything on each machine.
 
-Deux attentes :
+Two expectations:
 
-1. **RIFT est « au top »** avant de partir : code relu, outils utilisés par l'équipe joués au moins une fois dans
-   Revit, ce qui casse corrigé.
-2. **Zéro galère au démarrage** : sur un poste où Claude est déjà installé, l'utilisateur lance l'exe, ouvre Revit,
-   et son Claude sait se brancher sur RIFT (et sur les plugins qui passent par Claude) sans explication.
+1. **RIFT is "top-notch"** before it ships: code reviewed, tools used by the team played at least once in Revit,
+   whatever breaks fixed.
+2. **Zero hassle at start-up**: on a machine where Claude is already installed, the user runs the exe, opens Revit,
+   and their Claude knows how to connect to RIFT (and to the plugins that go through Claude) without explanation.
 
-## Constat de départ
+## Starting point
 
-- Le poste du mainteneur a l'add-in RIFT `1.0.3+e7d15dc` (tête de `main`) : tous les outils (344 au README) sont
-  livrés et servis. Ce qui manque est la **recette dans Revit** de la vague M8 (`m8-everything/00-status.md`,
-  tranche 11).
-- RIFT : la branche `design/identite-i` porte l'identité visuelle de l'interface, non commitée. Elle part dans la
-  livraison.
-- La suite compte six add-ins Revit et une bibliothèque :
+- The maintainer's machine has the RIFT add-in `1.0.3+e7d15dc` (head of `main`): all tools (344 in the README) are
+  delivered and served. What is missing is the **acceptance in Revit** of the M8 wave (`m8-everything/00-status.md`,
+  slice 11).
+- RIFT: the `design/identite-i` branch carries the visual identity of the interface, uncommitted. It ships with the
+  delivery.
+- The suite counts six Revit add-ins and one library:
 
-  | Dépôt | Nature | Dans l'exe aujourd'hui |
+  | Repository | Nature | In the exe today |
   |---|---|---|
-  | NORN_Forge | add-in (bundle) + l'installeur lui-même | oui |
-  | NORN_Press | add-in (bundle, qpdf) | oui |
-  | RIFT | add-in + serveur MCP Python | oui |
-  | NORN_Trace | add-in ; s'appuie sur Claude (skill `norn-trace`) pour lire la photo | **non** |
-  | NORN_Edda | add-in (légendes) | **non** |
-  | NORN_Texture | add-in + skill Claude `norn-texture` | **non** |
-  | NORN_Core | bibliothèque de sources, compilée dans chaque plugin ; aucun fichier à installer | — |
+  | NORN_Forge | add-in (bundle) + the installer itself | yes |
+  | NORN_Press | add-in (bundle, qpdf) | yes |
+  | RIFT | add-in + Python MCP server | yes |
+  | NORN_Trace | add-in; relies on Claude (skill `norn-trace`) to read the photo | **no** |
+  | NORN_Edda | add-in (legends) | **no** |
+  | NORN_Texture | add-in + Claude skill `norn-texture` | **no** |
+  | NORN_Core | source library, compiled into each plugin; no file to install | — |
 
-- L'installeur pose `RIFT_SHARE_DIR` sur un dossier synchronisé fixé à la construction. Ce dossier sert à ADR-047 :
-  chaque poste y pousse ses journaux (échecs Revit, erreurs de script, refus, délais) que `rift-mcp field-report`
-  regroupe. Le serveur ne crée jamais ce dossier. L'équipe distante n'a pas un accès fiable au même dossier synchronisé.
-- Claude est installé **avant** l'exe sur chaque poste. Licence Arial MT Pro couverte. Exe non signé : accepté.
+- The installer sets `RIFT_SHARE_DIR` to a synchronised folder fixed at build time. This folder serves ADR-047: each
+  machine pushes its logs there (Revit failures, script errors, refusals, timeouts) that `rift-mcp field-report`
+  gathers. The server never creates this folder. The remote team does not have reliable access to the same
+  synchronised folder.
+- Claude is installed **before** the exe on each machine. Arial MT Pro licence covered. Unsigned exe: accepted.
 
-## Buts, non-buts, anti-buts
+## Goals, non-goals, anti-goals
 
-**Buts**
-- Audit du code et recette dans Revit de RIFT, centrés sur l'usage de l'équipe.
-- Un exe qui installe les six add-ins, les polices, le serveur RIFT et ce dont Claude a besoin (fichier de démarrage
-  RIFT, skills Trace et Texture).
-- Un dossier de terrain local créé par l'installeur, sans dépendre du dossier synchronisé.
-- Un guide de poste en anglais : prérequis, installation, premier démarrage.
+**Goals**
+- Code audit and acceptance in Revit of RIFT, focused on the team's usage.
+- An exe that installs the six add-ins, the fonts, the RIFT server and what Claude needs (RIFT start-up file, Trace
+  and Texture skills).
+- A local field folder created by the installer, without depending on the synchronised folder.
+- A workstation guide in English: prerequisites, installation, first start-up.
 
-**Non-buts**
-- Recetter les domaines RIFT hors usage : MEP, structure, AutoCAD, worksharing, impression (livrés, notés « pas joué
-  dans Revit »).
-- Revit 2025 et 2027. Signer l'exe.
+**Non-goals**
+- Acceptance of the RIFT domains outside usage: MEP, structure, AutoCAD, worksharing, printing (delivered, noted "not
+  played in Revit").
+- Revit 2025 and 2027. Signing the exe.
 
-**Anti-buts**
-- Un Claude distant qui choisit le mode Heimdall/Loki à la place de l'utilisateur, ou qui teste en modifiant une vraie
-  affaire.
-- Une livraison qui demande d'installer .NET, uv, PowerShell 7, Python, ou de taper une commande.
-- Un nom d'agence, de client, de pays ou de chemin de poste dans un dépôt public.
-- Une recette jouée dans le Revit du mainteneur pendant qu'il y travaille.
+**Anti-goals**
+- A remote Claude that picks the Heimdall/Loki mode in place of the user, or that tests by modifying a real project.
+- A delivery that asks to install .NET, uv, PowerShell 7, Python, or to type a command.
+- A firm, client, country or workstation-path name in a public repository.
+- An acceptance run played in the maintainer's Revit while they are working in it.
 
-## Approches considérées (RIFT : audit et recette)
+## Approaches considered (RIFT: audit and acceptance)
 
-| | Approche | Coût | Ce qu'elle laisse passer |
+| | Approach | Cost | What it lets through |
 |---|---|---|---|
-| **A** | Audit du code ciblé + vérifications automatiques + `selftest --tools` et recette ciblée sur copie SANDBOX, puis corrections | moyen ; du temps de Revit du mainteneur | domaines hors usage |
-| B | Audit du code seul, recette par les retours de terrain | faible | bugs trouvés par l'équipe |
-| C | Recette complète de tous les outils | très élevé | rien, mais la moitié ne sert pas |
+| **A** | Targeted code audit + automatic checks + `selftest --tools` and targeted acceptance on a SANDBOX copy, then fixes | medium; some of the maintainer's Revit time | domains outside usage |
+| B | Code audit only, acceptance through field feedback | low | bugs found by the team |
+| C | Full acceptance of all tools | very high | nothing, but half of it is not used |
 
-**Retenue : A**, choisie par le mainteneur le 2026-12-11.
+**Chosen: A**, picked by the maintainer on 2026-12-11.
 
-## Ce qui sera fait
+## What will be done
 
-Trois lots, dans cet ordre (le lot 3 dépend des deux autres).
+Three batches, in this order (batch 3 depends on the other two).
 
-### Lot 1 — RIFT au top
+### Batch 1 — RIFT top-notch
 
-1. **Branche de design** : vérifier `design/identite-i` telle quelle (build `Release R26` sans avertissement,
-   `Rift.Tests`, termes privés), committer, pousser, ouvrir la PR vers `main`. Fusion après les étapes 2–4.
-2. **Audit automatique** : builds `Release R26` et `R25` sans avertissement, `Rift.Tests`, `pytest`, `ruff check` et
+1. **Design branch**: check `design/identite-i` as is (`Release R26` build without warnings, `Rift.Tests`, private
+   terms), commit, push, open the PR to `main`. Merge after steps 2–4.
+2. **Automatic audit**: `Release R26` and `R25` builds without warnings, `Rift.Tests`, `pytest`, `ruff check` and
    `format --check`, `rift-mcp tools|schemas|permissions --check`, `gen_pamphlet.py --check`, `revit_api_years
    --check`, `check_private_terms.ps1`.
-3. **Relecture indépendante** (relecteurs en lecture seule, une zone chacun) : socle (canal nommé et secret, garde
-   d'écriture, modes, politique de document, reçus) ; modélisation ; édition, annotation, vues et feuilles ;
-   familles ; interface de la branche de design ; sécurité du serveur (garde de script Heimdall, chemins, données du
-   modèle traitées comme données). Constats notés bloquant / à corriger / mineur avec preuve, dans `01-audit.md`.
-4. **Recette dans Revit**, seulement quand le mainteneur libère son Revit et l'annonce dans le chat, sur une **copie
-   SANDBOX** d'un projet qu'il désigne : `rift-mcp selftest --tools`, puis les points de `recette/core.md`,
-   `reliability.md`, `see.md`, `know.md`, `modelling.md`, `editing_annotation_views.md`, un aller-retour famille,
-   `audit_template` / `audit_template_write`, et les points nomenclatures et `save_document_as` de
-   `settings_schedules_worksharing_documents.md`. Résultats cochés dans ces fichiers et dans `00-status.md` de M8.
-5. **Corrections** : chaque constat bloquant ou « à corriger » → test qui le reproduit, correctif, ligne
-   `CHANGELOG.md`. Mineurs listés et laissés au mainteneur.
-6. **Fichier de démarrage pour Claude** : `agents/connect.md` (anglais, générique, source unique) :
-   1. vérifier que le serveur `rift` est déclaré et connecté ; sinon dire quoi faire (redémarrer Claude, relancer
-      l'exe) ;
-   2. `get_context` ; sur `TARGET_LOST` : demander d'ouvrir Revit et de répondre *Always Load* ;
-   3. demander le mode Heimdall ou Loki (une ligne chacun), `choose_mode` avec la réponse ;
-   4. renvoyer à `agents/first-session.md` ;
-   5. table des refus courants (`PAUSED`, `LEASE_HELD`, `REVIT_BUSY`, `AGENT_CONFLICT`, `MODE_REQUIRED`) ;
-   6. répondre dans la langue de l'utilisateur.
+3. **Independent review** (read-only reviewers, one area each): core (named pipe and secret, write guard, modes,
+   document policy, receipts); modelling; editing, annotation, views and sheets; families; interface of the design
+   branch; server security (Heimdall script guard, paths, model data treated as data). Findings graded blocker / to
+   fix / minor with evidence, in `01-audit.md`.
+4. **Acceptance in Revit**, only when the maintainer frees their Revit and announces it in the chat, on a **SANDBOX
+   copy** of a project they designate: `rift-mcp selftest --tools`, then the points of `acceptance/core.md`,
+   `reliability.md`, `see.md`, `know.md`, `modelling.md`, `editing_annotation_views.md`, a family round trip,
+   `audit_template` / `audit_template_write`, and the schedule and `save_document_as` points of
+   `settings_schedules_worksharing_documents.md`. Results ticked in these files and in M8's `00-status.md`.
+5. **Fixes**: each blocker or "to fix" finding → test that reproduces it, fix, `CHANGELOG.md` line. Minor ones listed
+   and left to the maintainer.
+6. **Start-up file for Claude**: `agents/connect.md` (English, generic, single source):
+   1. check that the `rift` server is declared and connected; otherwise say what to do (restart Claude, run the exe
+      again);
+   2. `get_context`; on `TARGET_LOST`: ask to open Revit and to answer *Always Load*;
+   3. ask for the Heimdall or Loki mode (one line each), `choose_mode` with the answer;
+   4. point to `agents/first-session.md`;
+   5. table of common refusals (`PAUSED`, `LEASE_HELD`, `REVIT_BUSY`, `AGENT_CONFLICT`, `MODE_REQUIRED`);
+   6. answer in the user's language.
 
-### Lot 2 — Les autres plugins prêts à embarquer
+### Batch 2 — The other plugins ready to ship
 
-Pour Trace, Edda et Texture (absents de l'exe) et pour Forge et Press (déjà dedans) :
-- chaque dépôt construit son add-in Revit 2026 avec ses tests, depuis la tête de sa branche principale, sur le socle
-  NORN Core qu'il embarque ;
-- chaque dépôt fournit à l'installeur un paquet au format attendu (`<Nom>.bundle.zip` ou `<nom>.addin.zip`, avec
-  `.meta.txt`), par un script de build appelable depuis `build-installer.ps1` ;
-- Trace et Texture fournissent aussi leur skill Claude (`norn-trace`, `norn-texture`) sous une forme générique
-  installable, sans chemin de poste ni nom d'agence.
+For Trace, Edda and Texture (absent from the exe) and for Forge and Press (already in it):
+- each repository builds its Revit 2026 add-in with its tests, from the head of its main branch, on the NORN Core
+  base it embeds;
+- each repository provides the installer with a package in the expected format (`<Name>.bundle.zip` or
+  `<name>.addin.zip`, with `.meta.txt`), through a build script callable from `build-installer.ps1`;
+- Trace and Texture also provide their Claude skill (`norn-trace`, `norn-texture`) in a generic installable form,
+  without workstation path or firm name.
 
-Vérification de ces plugins : build et tests seulement.
+Checks for these plugins: build and tests only.
 
-### Lot 3 — L'installeur NORN-Setup (dépôt NORN_Forge)
+### Batch 3 — The NORN-Setup installer (NORN_Forge repository)
 
-- **Six add-ins** : Forge, Press, RIFT (existants), plus Trace, Edda, Texture. Chacun en ligne de la carte, avec son
-  état. Les années de Revit installées seulement (2026 au minimum).
-- **Polices** : inchangé (Space Mono, Arial MT Pro).
-- **Serveur RIFT** : inchangé (Python autonome, déclaré dans Claude Code et Claude Desktop).
-- **Dossier de terrain** : l'installeur crée `Documents\NORN\RIFT-Terrain` de l'utilisateur et y pose
-  `RIFT_SHARE_DIR`, si la variable est absente ou pointe vers un dossier inexistant. Une valeur valide déjà posée est
-  gardée. `/silent` accepte `/share-dir:"<chemin>"` pour viser un autre dossier (un dossier synchronisé commun, plus tard). Les
-  journaux restent sur le poste ; le mainteneur les récupère quand il en a besoin (`field-report` sur ce dossier).
-- **Pour Claude** :
-  - Claude Code : les skills `rift-connect` (contenu de `agents/connect.md`), `norn-trace` et `norn-texture` posés
-    dans `~/.claude/skills/` de l'utilisateur, sans écraser un skill de même nom d'une autre origine ;
-  - Claude Desktop : le même texte de démarrage livré en fichier à côté de l'exe (à coller dans les instructions
-    d'un « Project » de Claude Desktop), faute de dossier de skills que l'installeur pourrait remplir pour ce client.
-- Désinstallation : retire les six add-ins et les skills posés par l'exe ; garde polices, données et dossier de
-  terrain.
-- Reconstruire l'exe une fois les lots 1 et 2 finis.
+- **Six add-ins**: Forge, Press, RIFT (existing), plus Trace, Edda, Texture. Each one a line of the card, with its
+  state. Only the installed Revit years (2026 at minimum).
+- **Fonts**: unchanged (Space Mono, Arial MT Pro).
+- **RIFT server**: unchanged (standalone Python, declared in Claude Code and Claude Desktop).
+- **Field folder**: the installer creates the user's `Documents\NORN\RIFT-Terrain` and sets `RIFT_SHARE_DIR` to it,
+  if the variable is absent or points to a non-existent folder. A valid value already set is kept. `/silent` accepts
+  `/share-dir:"<path>"` to target another folder (a shared synchronised folder, later). The logs stay on the
+  machine; the maintainer collects them when they need them (`field-report` on that folder).
+- **For Claude**:
+  - Claude Code: the skills `rift-connect` (content of `agents/connect.md`), `norn-trace` and `norn-texture` placed
+    in the user's `~/.claude/skills/`, without overwriting a skill of the same name from another origin;
+  - Claude Desktop: the same start-up text delivered as a file next to the exe (to paste into the instructions of a
+    Claude Desktop "Project"), for lack of a skills folder the installer could fill for this client.
+- Uninstall: removes the six add-ins and the skills placed by the exe; keeps fonts, data and field folder.
+- Rebuild the exe once batches 1 and 2 are done.
 
-### Guide de poste (anglais)
+### Workstation guide (English)
 
-Livré à côté de l'exe, `NORN-Setup-Guide.md` (et en PDF) :
-- **Prérequis** : Windows 10 ou 11 ; Revit 2026 ; Claude Code ou Claude Desktop installé et connecté. Rien d'autre
-  (ni .NET, ni uv, ni Python, ni PowerShell 7).
-- **Installer** : fermer Revit, lancer l'exe, *install* ; pas de droits administrateur (sauf polices pour toute la
-  machine, facultatif). L'antivirus peut demander une autorisation (exe non signé).
-- **Premier démarrage** : ouvrir Revit, répondre *Always Load* pour chaque add-in non signé, redémarrer Claude, lui
-  dire « connect to RIFT ».
-- **Dépannage** : les cas les plus courants et quoi faire.
+Delivered next to the exe, `NORN-Setup-Guide.md` (and as PDF):
+- **Prerequisites**: Windows 10 or 11; Revit 2026; Claude Code or Claude Desktop installed and signed in. Nothing
+  else (no .NET, no uv, no Python, no PowerShell 7).
+- **Install**: close Revit, run the exe, *install*; no administrator rights (except fonts for the whole machine,
+  optional). The antivirus may ask for an authorisation (unsigned exe).
+- **First start-up**: open Revit, answer *Always Load* for each unsigned add-in, restart Claude, tell it "connect to
+  RIFT".
+- **Troubleshooting**: the most common cases and what to do.
 
-## Critère « au top »
+## "Top-notch" criterion
 
-- RIFT : aucun constat bloquant ouvert ; `selftest --tools` vert sur la copie SANDBOX ; chaque point de recette du
-  lot 1 joué (réussi, corrigé, ou limite connue écrite) ; vérifications automatiques vertes.
-- Chaque plugin : build 2026 et tests verts, paquet accepté par l'installeur.
-- L'exe : installation et réinstallation sans erreur sur le poste du mainteneur ; idéalement sur un poste vierge :
-  exe → Revit → Claude → `get_context` ok sans aide.
+- RIFT: no open blocker finding; `selftest --tools` green on the SANDBOX copy; each acceptance point of batch 1
+  played (passed, fixed, or known limitation written down); automatic checks green.
+- Each plugin: 2026 build and tests green, package accepted by the installer.
+- The exe: installation and reinstallation without error on the maintainer's machine; ideally on a clean machine:
+  exe → Revit → Claude → `get_context` ok without help.
 
-## Décisions du mainteneur (2026-12-11)
-- Revit 2026 ; usage : modélisation, modification de plans, audits occasionnels.
-- Approche A pour RIFT.
-- La branche `design/identite-i` part dans la livraison.
-- Claude installé avant l'exe. Arial MT Pro couverte. Exe non signé : accepté.
-- L'exe embarque **toute** la suite : Forge, Press, RIFT, Trace, Edda, Texture (et NORN Core à travers eux).
-- Dossier de terrain : créé localement dans les Documents de l'utilisateur, pas dans un dossier synchronisé.
-- Guide en anglais.
+## Maintainer's decisions (2026-12-11)
+- Revit 2026; usage: modelling, plan changes, occasional audits.
+- Approach A for RIFT.
+- The `design/identite-i` branch ships with the delivery.
+- Claude installed before the exe. Arial MT Pro covered. Unsigned exe: accepted.
+- The exe embeds the **whole** suite: Forge, Press, RIFT, Trace, Edda, Texture (and NORN Core through them).
+- Field folder: created locally in the user's Documents, not in a synchronised folder.
+- Guide in English.
 
-## Choix de l'auteur (à relire)
-- Fusion de la branche de design après l'audit.
-- `agents/connect.md` en anglais, source unique ; posé en skill pour Claude Code, en fichier pour Claude Desktop.
-- Skills `norn-trace` et `norn-texture` installés par l'exe (sans eux, Trace et Texture ne marchent pas côté Claude).
-- Domaines RIFT hors usage livrés sans recette. Constats mineurs non corrigés.
-- Dossier de terrain dans `Documents\NORN\RIFT-Terrain`, plus de fenêtre de choix.
+## Author's choices (to review)
+- Merge of the design branch after the audit.
+- `agents/connect.md` in English, single source; placed as a skill for Claude Code, as a file for Claude Desktop.
+- Skills `norn-trace` and `norn-texture` installed by the exe (without them, Trace and Texture do not work on the
+  Claude side).
+- RIFT domains outside usage delivered without acceptance. Minor findings not fixed.
+- Field folder in `Documents\NORN\RIFT-Terrain`, no more choice window.
 
-## Question tranchée après la relecture
-- Trace, Edda, Texture, Forge et Press : **build et tests seulement** (mainteneur, 2026-12-11), pas de relecture ni de
-  recette dans Revit dans ce chantier.
+## Question decided after the review
+- Trace, Edda, Texture, Forge and Press: **build and tests only** (maintainer, 2026-12-11), no review nor acceptance
+  in Revit in this workstream.
 
-## Laissé au constructeur
-- Découpage exact des relectures.
-- Forme des nouvelles lignes de la carte de l'installeur (`Ui.cs`).
-- Format de paquet par plugin, dans la convention existante de `Program.cs`.
+## Left to the builder
+- Exact split of the reviews.
+- Shape of the new lines of the installer card (`Ui.cs`).
+- Package format per plugin, within the existing convention of `Program.cs`.

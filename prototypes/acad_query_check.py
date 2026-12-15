@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M6 tranche 2 acceptance (checks A2 read, A3, A4 of docs/plans/m6-autocad/03-conception.md).
+"""M6 tranche 2 acceptance (checks A2 read, A3, A4 of docs/plans/m6-autocad/03-design.md).
 
 Run with AutoCAD open on a drawing whose file name carries a SANDBOX marker (active), through
 the server's own ``run_query`` code path:

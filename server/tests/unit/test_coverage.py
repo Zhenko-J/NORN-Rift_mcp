@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M7 plan tests (ADR-042, docs/plans/m7-coverage/03-conception.md § 5): every rvt-mcp tool has a
+"""M7 plan tests (ADR-042, docs/plans/m7-coverage/03-design.md § 5): every rvt-mcp tool has a
 fate, every typed M7 tool has its arguments and its script, pagination and budgets are bounded,
 files read by Revit are checked, Heimdall asks above a size and before reloading or unloading a
 link, the server writes and reads its files, the seven prompts are served."""
