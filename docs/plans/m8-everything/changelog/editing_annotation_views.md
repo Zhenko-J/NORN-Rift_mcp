@@ -14,7 +14,7 @@
 - Paper lengths for annotation offsets (`leader_mm`, `shoulder_mm`, annotation crop offsets) are in paper mm, multiplied by the view scale; every other length is model mm.
 - `ViewportRotation.None` and `StorageType.None` are reached with `getattr`: `None` is a keyword in Python 3.
 
-### Pour l'intégrateur
+### For the integrator
 
 - `server.py` `INSTRUCTIONS` (proposal, one sentence): "Editing, annotation and views (M8): reshape_elements, align_elements, array_elements, match_element_properties, copy_elements_between; create_spot_dimension, create_revision_cloud, place_line_based_detail, edit_text_notes, edit_dimensions, edit_tags, set_datum_extents; set_plan_view_range, set_3d_view, duplicate_views, set_view_crop_shape, edit_color_fill, set_temporary_view_mode, set_viewport_properties, set_sheet_titleblock — and the reads get_view_settings, get_datum_extents, list_annotations, list_color_fill_schemes."
 - `_common.py` helpers worth sharing (copied into several scripts of this domain): `elements_of(values)` (deduplicated elements, already in M7 scripts), `view_point(value)` (a point given in a view's plane: model [x, y] in a plan or on a sheet, [right, up] from the origin otherwise; in `create_revision_cloud`, `place_line_based_detail`, `set_view_crop_shape`), `geometry_line_ref(el, view)` (also in `create_dimension`), `curve_of(el)` (the curve that drives a linear element).

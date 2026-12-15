@@ -1,70 +1,70 @@
-# Tranches : chantier UI — bandeau, fenêtres et carte d'activité (M5)
+# Slices: UI workstream — ribbon, windows and activity card (M5)
 
-Porte 4, rédigée le 2026-10-13 après l'approbation de la porte 3. Chaque tranche est verticale (clic dans Revit ou appel de l'assistant → add-in → écran), exécutable, et se termine par un commit avec ses tests. Les numéros renvoient au plan de tests de la porte 3 (1-22 automatiques, 23-28 recettes dans Revit). Toute recette se fait sur une copie `SANDBOX` ; la session Revit est celle du mainteneur.
+Gate 4, written on 2026-10-13 after the approval of gate 3. Each slice is vertical (click in Revit or call from the assistant → add-in → screen), executable, and ends with a commit with its tests. The numbers refer to the test plan of gate 3 (1-22 automatic, 23-28 acceptances in Revit). Every acceptance is done on a `SANDBOX` copy; the Revit session is the maintainer's.
 
-**Quand.** Aucune tranche n'ouvre avant la livraison de M2 (ADR-026 §5). Si M1 tranche 6 a déjà livré les éléments « tôt » (thème, carte restylée, icônes des boutons existants, « Probe Python » masqué), les tranches 1 et 2 ne reprennent que ce qui manque et le notent dans `00-status.md`.
+**When.** No slice opens before the delivery of M2 (ADR-026 §5). If M1 slice 6 has already delivered the "early" items (theme, restyled card, icons for the existing buttons, "Probe Python" hidden), slices 1 and 2 only take on what is missing and note it in `00-status.md`.
 
-## Tranche 1 — balle traçante : un clic met l'assistant en pause, la carte le dit
+## Slice 1 — tracer bullet: a click pauses the assistant, the card says so
 
-**Ce qui devient vrai.** Critère 1 du produit, de bout en bout : dans Revit, un clic sur le bouton du panneau `RIFT` met le serveur en pause ; tout appel de l'assistant reçoit `PAUSED` sans rien exécuter, le client oublie son bail ; la carte, servie depuis le nouveau projet `Rift.Ui`, affiche la pastille vide `paused by you` ; second clic → l'appel suivant passe.
+**What becomes true.** Product criterion 1, end to end: in Revit, a click on the button of the `RIFT` panel pauses the server; every call from the assistant receives `PAUSED` without executing anything, the client forgets its lease; the card, served from the new `Rift.Ui` project, shows the empty dot `paused by you`; second click → the next call goes through.
 
-**Contenu.** Projet `Rift.Ui` (csproj, ajout à `rift.sln`, `deps.json`, cible `Stage`) avec `Theme.cs` minimal et `ActivityCard` déplacée + `CardContent` (états connecté, résultat, en pause, repris) ; `PauseGate`, `JobTable.CancelNotStarted`, `Job.Finished`, porte de pause dans `RequestRouter` ; bootstrap : `App.Invoke`, `RelayCommand`, `ServerToggleCommand` (+ `StatusCommand`, `ProbePythonCommand` relayés) ; `Ribbon.Build` dans `Rift.Revit` avec le bouton on/off (libellés permutés `server on` / `paused`) ; `Host.Start(app, bootstrapPath)`, `Host.Invoke` ; client Python : `PAUSED` ; PipeHost : `RIFT_PIPEHOST_PAUSED` ; `docs/PROTOCOL.md` (`PAUSED`), ADR-021 renvoyé à ADR-029 §9.
+**Content.** `Rift.Ui` project (csproj, added to `rift.sln`, `deps.json`, `Stage` target) with a minimal `Theme.cs` and `ActivityCard` moved + `CardContent` (states connected, result, paused, resumed); `PauseGate`, `JobTable.CancelNotStarted`, `Job.Finished`, pause gate in `RequestRouter`; bootstrap: `App.Invoke`, `RelayCommand`, `ServerToggleCommand` (+ `StatusCommand`, `ProbePythonCommand` relayed); `Ribbon.Build` in `Rift.Revit` with the on/off button (swapped labels `server on` / `paused`); `Host.Start(app, bootstrapPath)`, `Host.Invoke`; Python client: `PAUSED`; PipeHost: `RIFT_PIPEHOST_PAUSED`; `docs/PROTOCOL.md` (`PAUSED`), ADR-021 referred to ADR-029 §9.
 
-**Bouchonné.** Boutons sans icône ; Status reste la boîte de dialogue texte actuelle (avec une ligne « server: paused since … ») ; pas de journal d'activité ni de fenêtres ; la carte garde son minimum Z_D01 (fond, pastille, police) sans le kit complet.
+**Stubbed.** Buttons without icons; Status stays the current text dialog box (with a line "server: paused since …"); no activity log nor windows; the card keeps its Z_D01 minimum (background, dot, font) without the full kit.
 
-**Preuve.** Tests 1, 2, 3, 4, 10, 15 (partie fenêtre non activée et pastille vide), 20 (partie `Rift.Ui` sans API Revit et bootstrap), 21, 22. Dans Revit : recette 23 ; ligne de démarrage `alc=rift` et carte créée depuis `Rift.Ui` (lève l'incertitude 1) ; changement du bouton juste après le clic (incertitude 4). Si l'incertitude 1 tombe : repli de la porte 3 (fusion dans `Rift.Revit`) **avant** la tranche 2.
+**Evidence.** Tests 1, 2, 3, 4, 10, 15 (non-activated window part and empty dot), 20 (`Rift.Ui` without Revit API part and bootstrap), 21, 22. In Revit: acceptance 23; start-up line `alc=rift` and card created from `Rift.Ui` (lifts uncertainty 1); button change just after the click (uncertainty 4). If uncertainty 1 falls: gate 3 fallback (merge into `Rift.Revit`) **before** slice 2.
 
-## Tranche 2 — le panneau complet, avec ses icônes
+## Slice 2 — the complete panel, with its icons
 
-**Ce qui devient vrai.** Le panneau `RIFT` de l'onglet `NORN` a sa forme finale : on/off (grand), status, history, card (pile de trois), tools (grand), « Probe Python » seulement avec `developer: true` ; icônes Lucide nettes à 100 % et 150 % ; l'icône « on » est le seul élément orange du ruban ; `card` bascule la carte et `config.json` s'en souvient d'une séance à l'autre ; history et tools ouvrent pour l'instant une boîte texte « coming in this work stream » (aucune action cachée).
+**What becomes true.** The `RIFT` panel of the `NORN` tab has its final shape: on/off (large), status, history, card (stack of three), tools (large), "Probe Python" only with `developer: true`; Lucide icons sharp at 100 % and 150 %; the "on" icon is the only orange element of the ribbon; `card` toggles the card and `config.json` remembers it from one session to the next; history and tools open, for now, a text box "coming in this work stream" (no hidden action).
 
-**Contenu.** `Icons.cs` (tracés Lucide + rendu), `Ribbon` complet (`SetPaused`, `SetCard`, pile, séparateurs, échelle du moniteur), `CardCommand`, `HistoryCommand`, `ToolsCommand`, `RiftConfig.Developer` + `WithActivityCard`, `Host.SetActivityCard` persistant, `THIRD_PARTY.md` (Lucide, ISC).
+**Content.** `Icons.cs` (Lucide paths + rendering), complete `Ribbon` (`SetPaused`, `SetCard`, stack, separators, monitor scale), `CardCommand`, `HistoryCommand`, `ToolsCommand`, `RiftConfig.Developer` + `WithActivityCard`, persistent `Host.SetActivityCard`, `THIRD_PARTY.md` (Lucide, ISC).
 
-**Bouchonné.** History et Tools (boîte texte) ; Status toujours en texte.
+**Stubbed.** History and Tools (text box); Status still as text.
 
-**Preuve.** Tests 9, 16, 19, 20 (complet). Dans Revit : recette 28 (onglet partagé) ; partie « icônes » de la recette 25 à 100 % et 150 % (incertitude 3 ; repli PNG au build appliqué dans cette tranche s'il le faut) ; place dans l'onglet (incertitude 8).
+**Evidence.** Tests 9, 16, 19, 20 (complete). In Revit: acceptance 28 (shared tab); "icons" part of acceptance 25 at 100 % and 150 % (uncertainty 3; PNG-at-build fallback applied in this slice if needed); room in the tab (uncertainty 8).
 
-## Tranche 3 — le kit Z_D01 et la fenêtre Status
+## Slice 3 — the Z_D01 kit and the Status window
 
-**Ce qui devient vrai.** Status devient une vraie fenêtre Z_D01 (non modale, propriétaire Revit, une seule instance) : numéral `CALLS SERVED`, tuiles client et depuis quand / état du serveur / tube / journal, interrupteur `activity card`, boutons `pause` (même effet que le ruban) et `copy log path` ; la carte passe au kit complet (micro-libellé interlettré, aparté, code en échec). La boîte de dialogue texte disparaît.
+**What becomes true.** Status becomes a real Z_D01 window (modeless, owned by Revit, a single instance): numeral `CALLS SERVED`, tiles client and since when / server state / pipe / log, `activity card` switch, `pause` buttons (same effect as the ribbon) and `copy log path`; the card moves to the full kit (letter-spaced micro-label, aside, code on failure). The text dialog box disappears.
 
-**Contenu.** `Tracked`, `Z` (toutes les primitives), `ZTable`, `ZAudit`, `Theme` complet (ombre, mouvement, `ReduceMotion`), `RiftWindow`, `UiWindows`, `StatusWindow`, `StatusSnapshot` (remplace `StatusReport`), `IUiHost` implémenté par `Host`, presse-papiers avec un nouvel essai.
+**Content.** `Tracked`, `Z` (all primitives), `ZTable`, `ZAudit`, complete `Theme` (shadow, motion, `ReduceMotion`), `RiftWindow`, `UiWindows`, `StatusWindow`, `StatusSnapshot` (replaces `StatusReport`), `IUiHost` implemented by `Host`, clipboard with one retry.
 
-**Bouchonné.** History et Tools toujours en boîte texte.
+**Stubbed.** History and Tools still as text boxes.
 
-**Preuve.** Tests 11, 12, 13 (Status et carte), 15 (complet), 18. Dans Revit : capture Z_D01 de Status et de la carte dans ses quatre états (partie de la recette 25) ; ombre et placement de la carte (incertitude 7) ; interlettrage à l'écran (incertitude 2).
+**Evidence.** Tests 11, 12, 13 (Status and card), 15 (complete), 18. In Revit: Z_D01 capture of Status and of the card in its four states (part of acceptance 25); shadow and placement of the card (uncertainty 7); letter spacing on screen (uncertainty 2).
 
-## Tranche 4 — History : ce que l'assistant a fait pendant la séance
+## Slice 4 — History: what the assistant did during the session
 
-**Ce qui devient vrai.** Critère 2 (sans les reçus) et critère 4 : la fenêtre History liste chaque demande de la séance — heure, outil, résultat, code, durée — avec le numéral `THIS SESSION` et la grille de pastilles (7 par ligne) ; un job long n'occupe qu'une ligne, passée de l'orange à son état final même si l'assistant ne vient pas chercher le résultat ; les refus d'authentification y figurent ; carte et History disent la même chose parce qu'elles lisent la même table de résultats.
+**What becomes true.** Criterion 2 (without receipts) and criterion 4: the History window lists each request of the session — time, tool, result, code, duration — with the numeral `THIS SESSION` and the dot grid (7 per row); a long job takes only one line, moved from orange to its final state even if the assistant does not come and fetch the result; authentication refusals appear in it; card and History say the same thing because they read the same results table.
 
-**Contenu.** `RequestRecord`, `ActivityLog`, `Outcome`, `RequestRouter.Completed(RequestRecord)` (pas d'événement pour `op: job`, second enregistrement à `Job.Finished`), `Host.OnCompleted`/`OnUnauthorized` vers le journal, `CardContent.From(record)`, `HistoryView`, `HistoryWindow`.
+**Content.** `RequestRecord`, `ActivityLog`, `Outcome`, `RequestRouter.Completed(RequestRecord)` (no event for `op: job`, second record at `Job.Finished`), `Host.OnCompleted`/`OnUnauthorized` to the log, `CardContent.From(record)`, `HistoryView`, `HistoryWindow`.
 
-**Preuve.** Tests 5, 6, 7, 13 (History), 14. Dans Revit : recette 24 (scénarios 3, 8, 9, 10, 11, 12 — chaque code identique à celui reçu par l'assistant), recette 26 (rafale de 20 appels pendant la saisie ; boîte modale ouverte), `run_query` long qui finit sans être interrogé (incertitude 6).
+**Evidence.** Tests 5, 6, 7, 13 (History), 14. In Revit: acceptance 24 (scenarios 3, 8, 9, 10, 11, 12 — each code identical to the one received by the assistant), acceptance 26 (burst of 20 calls while typing; modal box open), long `run_query` that finishes without being polled (uncertainty 6).
 
-## Tranche 5 — Tools, recette complète et clôture du chantier (hors reçus)
+## Slice 5 — Tools, full acceptance and closure of the workstream (excluding receipts)
 
-**Ce qui devient vrai.** Le catalogue s'ouvre depuis le ruban : numéral = nombre d'outils, pastille pleine = livré, vide = prévu, filtre par niveau de risque, même contenu que le pamphlet ; les cinq critères du produit sont recettés et consignés avec leurs mesures et captures.
+**What becomes true.** The catalogue opens from the ribbon: numeral = number of tools, solid dot = delivered, empty = planned, filter by risk level, same content as the pamphlet; the five product criteria are acceptance-tested and recorded with their measures and captures.
 
-**Contenu.** `ToolCatalog` (ressource `tools.json` liée), `ToolsWindow`, README (captures), `SECURITY.md` (pause côté add-in), `CHANGELOG.md`, `addin/README.md`.
+**Content.** `ToolCatalog` (linked `tools.json` resource), `ToolsWindow`, README (captures), `SECURITY.md` (pause on the add-in side), `CHANGELOG.md`, `addin/README.md`.
 
-**Preuve.** Tests 13 (Tools), 17. Dans Revit : recette 25 complète (grille en cinq points pour carte, Status, History, Tools), recette 27 (nom changé en une constante). Les cinq critères cochés dans `00-status.md`.
+**Evidence.** Tests 13 (Tools), 17. In Revit: full acceptance 25 (five-point grid for card, Status, History, Tools), acceptance 27 (name changed in one constant). The five criteria ticked in `00-status.md`.
 
-## Tranche 6 — reçus de changement dans History (après M2)
+## Slice 6 — change receipts in History (after M2)
 
-**Ce qui devient vrai.** Critère 2 complet : chaque appel qui écrit dans le modèle montre dans History ce qu'il a changé — ajoutés, modifiés, supprimés par catégorie — et la raison enregistrée par `record_change`.
+**What becomes true.** Complete criterion 2: each call that writes into the model shows in History what it changed — added, modified, deleted per category — and the reason recorded by `record_change`.
 
-**Contenu.** `ChangeSummary.From` calé sur le format `changes` que M2 aura fixé, colonne et détail dans `HistoryView`/`HistoryWindow`.
+**Content.** `ChangeSummary.From` aligned on the `changes` format that M2 will have fixed, column and detail in `HistoryView`/`HistoryWindow`.
 
-**Bouchonné.** Rien ; n'ouvre que lorsque M2 a livré `changes` et `record_change`. Si M2 est livré avant l'ouverture du chantier, cette tranche se fond dans la tranche 4.
+**Stubbed.** Nothing; only opens once M2 has delivered `changes` and `record_change`. If M2 is delivered before the workstream opens, this slice merges into slice 4.
 
-**Preuve.** Test 8 ; dans Revit : un `run_modify` sur la copie `SANDBOX` → la ligne History montre les mêmes comptes que la réponse reçue par l'assistant.
+**Evidence.** Test 8; in Revit: a `run_modify` on the `SANDBOX` copy → the History line shows the same counts as the response received by the assistant.
 
-## Hors périmètre
+## Out of scope
 
-- **Boîte de réception des commandes figées** : écran conçu en porte 1, construit avec M4 (son format de stockage n'existe pas encore) ; le bouton n'apparaît qu'alors.
-- Thème sombre, traduction de l'interface, logo (Z_D01 n'en a pas).
-- Pause mémorisée entre deux séances ; historique conservé entre deux séances (la trace durable reste `runs\` et le journal de l'add-in).
-- Ouverture de l'Explorateur ou de tout autre programme depuis l'add-in.
-- Revit 2027 (`net10.0-windows`) et années antérieures : à la première configuration ajoutée, une recette des tranches 1 et 2 suffit.
-- Toute commande de pause depuis l'assistant (aucune op de protocole).
+- **Inbox of baked commands**: screen designed in gate 1, built with M4 (its storage format does not exist yet); the button only appears then.
+- Dark theme, interface translation, logo (Z_D01 has none).
+- Pause remembered between two sessions; history kept between two sessions (the durable trace remains `runs\` and the add-in's log).
+- Opening Explorer or any other program from the add-in.
+- Revit 2027 (`net10.0-windows`) and earlier years: when the first configuration is added, an acceptance of slices 1 and 2 is enough.
+- Any pause command from the assistant (no protocol op).

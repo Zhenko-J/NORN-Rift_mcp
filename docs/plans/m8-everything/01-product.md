@@ -1,48 +1,48 @@
-# Porte 1 — Produit : au-delà de la parité
+# Gate 1 — Product: beyond parity
 
-Date : 2026-11-12. Rédigé après la livraison de M7 et la demande du mainteneur (« tous les lots et au-delà »).
+Date: 2026-11-12. Written after the delivery of M7 and the maintainer's request ("all the batches and beyond").
 
-## Le problème, dans les mots de l'utilisateur
+## The problem, in the user's words
 
-Avec M7, l'assistant fait dans Revit tout ce que font les autres serveurs MCP, avec essai à blanc, reçu et accord. Restent les choses qu'un modeleur fait encore seul, ou qu'aucun serveur ne fait :
+With M7, the assistant does in Revit everything the other MCP servers do, with dry run, receipt and consent. What remains are the things a modeller still does alone, or that no server does:
 
-- « **Montre-moi** la coupe AA » : l'assistant décrit le modèle mais ne le voit pas ; il ne sait pas non plus qu'une boîte de dialogue de Revit attend une réponse et bloque tout.
-- « Est-ce que cette méthode **existe dans ma version** de Revit ? » : l'assistant devine l'API au lieu de la lire ; il ne sait pas relire un tableur de valeurs à importer.
-- « Mon bureau est encore en **Revit 2025** » : RIFT ne se construit que pour 2026.
-- « Fais l'**escalier**, le garde-corps, la trémie, le mur-rideau » ; « **aligne**, ajuste, scinde, décale, réseau » ; « la plage de vue », « la boîte de coupe », « la légende de couleurs » : les gestes que M7 a laissés de côté.
-- « Prépare la **nomenclature des matériaux**, les styles de ligne, les unités, active le **travail partagé** et crée les sous-projets, imprime » : réglages, nomenclatures, documents et travail partagé.
-- « Le **circuit** de ce tableau », « l'isolation de ce réseau », « la ferme », « le ferraillage surfacique » : fluides et structure au-delà de la pose.
-- « Corrige aussi le **DWG** » : AutoCAD n'est qu'en lecture.
-- « Qu'est-ce qui a **changé** depuis ce matin ? », « fais-le sur **ces trois maquettes** » : comparer deux états, travailler sur plusieurs documents.
-- Et, en fond, la **fiabilité** : un appel long qu'on ne peut pas annuler pendant qu'on l'attend, une instance de Revit relancée qui fait échouer l'appel en cours, un script qui défait le délai coopératif.
+- "**Show me** section AA": the assistant describes the model but does not see it; nor does it know that a Revit dialog box is waiting for an answer and blocking everything.
+- "Does this method **exist in my version** of Revit?": the assistant guesses the API instead of reading it; it cannot read back a spreadsheet of values to import.
+- "My office is still on **Revit 2025**": RIFT only builds for 2026.
+- "Make the **stairs**, the railing, the shaft, the curtain wall"; "**align**, trim, split, offset, array"; "the view range", "the section box", "the colour legend": the gestures M7 left aside.
+- "Prepare the **material takeoff**, the line styles, the units, enable **worksharing** and create the worksets, print": settings, schedules, documents and worksharing.
+- "The **circuit** of this panel", "the insulation of this system", "the truss", "the area reinforcement": MEP and structure beyond placement.
+- "Fix the **DWG** too": AutoCAD is read-only.
+- "What has **changed** since this morning?", "do it on **these three models**": compare two states, work on several documents.
+- And, underneath, **reliability**: a long call that cannot be cancelled while one waits for it, a restarted Revit instance that makes the current call fail, a script that defeats the cooperative timeout.
 
-## Ce qui sera possible, domaine par domaine
+## What will be possible, domain by domain
 
-1. **Fiabilité** (`reliability`) : annuler un travail en cours depuis le client, retrouver une instance relancée dans le même appel, délais de lecture du canal, rotation du secret limitée en fréquence, refus des appels qui défont le délai coopératif (expression régulière catastrophique), selftest à blanc outil par outil.
-2. **Voir** (`see`) : une vue, une feuille ou une zone rendue comme image MCP dans la réponse ; lire une boîte de dialogue modale de Revit et y répondre avec l'accord de l'utilisateur.
-3. **Connaître** (`know`) : `describe_api` (membres, surcharges, valeurs d'énumération de l'API chargée), import de valeurs de paramètres depuis un CSV ou un XLSX lu par le serveur, jeux d'outils activés en cours de session.
-4. **Chaque année** (`years`) : RIFT construit pour d'autres années de Revit que 2026.
-5. **Modéliser** (`modelling`) : escaliers, garde-corps, rampes, ouvertures et trémies, réseaux, meneaux et panneaux de murs-rideaux, terrain (toposolide), toit par extrusion, lignes de modèle, plans de référence, DirectShape, attacher un mur, profil de mur.
-6. **Éditer, annoter, régler les vues** (`editing_annotation_views`) : aligner, ajuster/prolonger, scinder, décaler, réseau ; cotes d'élévation et de coordonnées, nuages de révision, composants de détail, symboles, étendues 2D des quadrillages et niveaux ; plage de vue, boîte de coupe, orientation et caméra 3D, vues dépendantes, duplication de légende, légendes de couleurs.
-7. **Réglages, nomenclatures, travail partagé, documents** (`settings_schedules_worksharing_documents`) : nomenclatures de clés, métrés de matériaux, listes de feuilles, champs calculés ; styles et motifs de ligne, motifs de remplissage, styles d'objet, unités, types de texte et de cote, paramètres globaux, transfert de normes entre documents ; activer le travail partagé, créer des sous-projets, recharger la dernière version, emprunter et rendre ; nouveau document depuis un gabarit, enregistrer sous, imprimer.
-8. **Fluides et structure** (`mep_structure`) : circuits, isolation, dimensionnement ; fermes, ferraillage surfacique et linéaire, modèle analytique.
-9. **AutoCAD** (`autocad`) : écritures gardées dans AutoCAD (aujourd'hui six lectures).
-10. **Au-delà** (`beyond`) : instantanés et comparaison de deux états du modèle, un outil exécuté sur plusieurs documents, et ce que le plan justifiera en route.
+1. **Reliability** (`reliability`): cancel a running job from the client, find a restarted instance within the same call, read timeouts on the pipe, rate-limited secret rotation, refusal of calls that defeat the cooperative timeout (catastrophic regular expression), tool-by-tool dry-run selftest.
+2. **See** (`see`): a view, a sheet or a region rendered as an MCP image in the answer; read a Revit modal dialog box and answer it with the user's consent.
+3. **Know** (`know`): `describe_api` (members, overloads, enumeration values of the loaded API), import of parameter values from a CSV or XLSX read by the server, toolsets enabled during the session.
+4. **Every year** (`years`): RIFT built for Revit years other than 2026.
+5. **Model** (`modelling`): stairs, railings, ramps, openings and shafts, curtain wall grids, mullions and panels, terrain (toposolid), extrusion roof, model lines, reference planes, DirectShape, attach a wall, wall profile.
+6. **Edit, annotate, set up views** (`editing_annotation_views`): align, trim/extend, split, offset, array; spot elevations and spot coordinates, revision clouds, detail components, symbols, 2D extents of grids and levels; view range, section box, 3D orientation and camera, dependent views, legend duplication, colour legends.
+7. **Settings, schedules, worksharing, documents** (`settings_schedules_worksharing_documents`): key schedules, material takeoffs, sheet lists, calculated fields; line styles and patterns, fill patterns, object styles, units, text and dimension types, global parameters, transfer of standards between documents; enable worksharing, create worksets, reload latest, borrow and relinquish; new document from a template, save as, print.
+8. **MEP and structure** (`mep_structure`): circuits, insulation, sizing; trusses, area and path reinforcement, analytical model.
+9. **AutoCAD** (`autocad`): kept writes in AutoCAD (today six reads).
+10. **Beyond** (`beyond`): snapshots and comparison of two states of the model, one tool run on several documents, and whatever the plan justifies along the way.
 
-Et partout, ce que M7 garantit déjà : essai à blanc, reçu, une seule entrée « Annuler », accord avant ce qui ne s'annule pas, listes paginées, budgets de temps.
+And everywhere, what M7 already guarantees: dry run, receipt, a single "Undo" entry, consent before what cannot be undone, paged lists, time budgets.
 
-Correction de M7 : la porte 1 de M7 disait que l'API de Revit ne crée pas d'escaliers paramétriques. C'est faux : `StairsEditScope` les crée. Leur exclusion était un choix ; M8 la lève (ADR-043).
+Correction to M7: gate 1 of M7 said that Revit's API does not create parametric stairs. That is wrong: `StairsEditScope` creates them. Their exclusion was a choice; M8 lifts it (ADR-043).
 
-## Critères de réussite
+## Success criteria
 
-| # | Critère | Mesure |
+| # | Criterion | Measure |
 |---|---|---|
-| 1 | **Ajouter un outil n'édite aucun fichier partagé.** | Le socle le prouve avec `list_scope_boxes` : un fragment, un script, un fichier de test, deux notes de plan, plus les listings régénérés. Les branches des domaines fusionnent sans conflit hors listings générés (régénérés après fusion). |
-| 2 | **Mêmes garanties qu'en M7.** | `registry.validate()` applique ADR-012 et les règles de fragment à chaque outil M8 ; `test_m8.py` vérifie arguments, script ou gestionnaire, annotations, notes de plan ; les conventions des scripts M7 s'appliquent aux scripts M8. |
-| 3 | **Chaque domaine livre ce que sa section promet**, ou écrit pourquoi pas (exclusion motivée, report). | `changelog/<domaine>.md` et `recette/<domaine>.md` de chaque domaine. |
-| 4 | **Joué dans Revit avant d'être dit accepté.** | `05-acceptance.md` assemblé, joué sur une copie SANDBOX, coché avec date et résultat. |
-| 5 | **Rien de privé.** | `tools/check_private_terms.ps1` passe sur chaque branche. |
+| 1 | **Adding a tool edits no shared file.** | The foundation proves it with `list_scope_boxes`: one fragment, one script, one test file, two plan notes, plus the regenerated listings. The domain branches merge without conflicts outside generated listings (regenerated after merge). |
+| 2 | **Same guarantees as in M7.** | `registry.validate()` applies ADR-012 and the fragment rules to every M8 tool; `test_m8.py` checks arguments, script or handler, annotations, plan notes; the conventions of the M7 scripts apply to the M8 scripts. |
+| 3 | **Each domain delivers what its section promises**, or writes why not (reasoned exclusion, postponement). | `changelog/<domain>.md` and `acceptance/<domain>.md` of each domain. |
+| 4 | **Run in Revit before being called accepted.** | `05-acceptance.md` assembled, run on a SANDBOX copy, ticked with date and result. |
+| 5 | **Nothing private.** | `tools/check_private_terms.ps1` passes on every branch. |
 
-## L'annonce avant la fonctionnalité
+## The announcement before the feature
 
-RIFT voit maintenant ce qu'il fait : une vue ou une feuille revient en image dans la conversation, et une boîte de dialogue de Revit ne bloque plus l'assistant sans que vous le sachiez. Il lit l'API de votre version de Revit au lieu de la deviner, importe vos tableurs de valeurs, et se construit pour plusieurs années de Revit. Escaliers, garde-corps, murs-rideaux, alignements, plages de vue, nomenclatures de matériaux, styles de ligne, travail partagé, circuits, fermes, et l'écriture gardée dans AutoCAD rejoignent les gestes déjà couverts — toujours à blanc d'abord, avec un reçu, une entrée « Annuler » et votre accord avant ce qui ne s'annule pas. Et vous pouvez demander ce qui a changé depuis ce matin.
+RIFT now sees what it does: a view or a sheet comes back as an image in the conversation, and a Revit dialog box no longer blocks the assistant without you knowing. It reads the API of your version of Revit instead of guessing it, imports your spreadsheets of values, and builds for several years of Revit. Stairs, railings, curtain walls, alignments, view ranges, material takeoffs, line styles, worksharing, circuits, trusses, and kept writes in AutoCAD join the gestures already covered — always as a dry run first, with a receipt, an "Undo" entry and your consent before what cannot be undone. And you can ask what has changed since this morning.

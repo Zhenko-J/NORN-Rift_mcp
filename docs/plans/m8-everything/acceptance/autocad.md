@@ -1,37 +1,37 @@
-## autocad — écritures gardées dans AutoCAD
+## autocad — kept writes in AutoCAD
 
-Rien n'a été joué dans AutoCAD ni dans Revit (ils appartiennent à l'utilisateur pendant le chantier). Toutes les vérifications ci-dessous se font sur une **copie jetable** d'un dessin (nom marqué `SANDBOX`), le mode choisi par l'utilisateur, après installation du build par l'utilisateur. Chaque nom de l'API AutoCAD utilisé par les scripts a été vérifié par réflexion sur les assemblages de référence `AutoCAD.NET` 25.1.0 ; le C# est compilé contre eux. Ce qui suit ne se vérifie qu'en exécutant.
+Nothing has been run in AutoCAD or in Revit (they belong to the user during the work). Every check below is done on a **throwaway copy** of a drawing (name marked `SANDBOX`), in the mode chosen by the user, after the user has installed the build. Every AutoCAD API name used by the scripts was checked by reflection on the `AutoCAD.NET` 25.1.0 reference assemblies; the C# is compiled against them. What follows can only be checked by running it.
 
-### Chemin de modification (ADR-044)
+### Modification path (ADR-044)
 
-1. **Une entrée d'annulation.** `acad_edit_layers {operation: create, items: [{name: "RIFT-TEST"}]}` à blanc puis gardé (mêmes arguments, `dry_run: false`) : la ligne de commande affiche une ligne `RIFT kept "acad_edit_layers": 1 added…` ; un seul `U` fait disparaître le calque (`acad_list_layers` identique à avant).
-2. **Essai à blanc sans trace.** Après un essai à blanc de chaque écriture : la liste déroulante d'annulation ne gagne aucune entrée `EXECUTEFUNCTION` (l'essai tourne dans le contexte d'application) ; `acad_describe_drawing` est identique ; aucun `*Annuler*` sur la ligne de commande.
-3. **Reçu.** `acad_create_entities` de trois lignes sur un calque `A` : `changes.added == 3`, `by_category.LINE.added == 3`, `by_layer.A.added == 3`, trois échantillons portant `handle` et `layer` ; les handles répondent à `acad_get_entities`.
-4. **Pas de finaliseur.** Enchaîner 20 lectures et 10 écritures à blanc puis forcer un ramasse-miettes (laisser AutoCAD tourner 2 min) : aucune boîte « unhandled exception » (ADR-039 : le prélude passe maintenant par `rift_tx`, l'enveloppe propriétaire de la transaction).
-5. **Transaction imbriquée.** Quand `run_modify` sera ouvert à AutoCAD (voir le changelog, « Pour l'intégrateur ») : un script qui ouvre et valide une transaction imbriquée doit être gardé. S'il revient `rolled_back` avec la note `outside_transaction:N`, AutoCAD émet des événements d'objet à la validation imbriquée : le noter, la garde devra ignorer les événements tant que sa transaction est ouverte.
-6. **Mauvais dessin.** Deux dessins ouverts, essai à blanc sur A, l'utilisateur active B, garder : `DOCUMENT_MISMATCH`, B intact.
-7. **Annulation en cours.** `cancel_job` sur une écriture longue (2000 entités) : `rolled_back`, raison `cancelled`, rien ne reste.
+1. **One undo entry.** `acad_edit_layers {operation: create, items: [{name: "RIFT-TEST"}]}` as a dry run then kept (same arguments, `dry_run: false`): the command line shows a line `RIFT kept "acad_edit_layers": 1 added…`; a single `U` makes the layer disappear (`acad_list_layers` identical to before).
+2. **Dry run without a trace.** After a dry run of each write: the undo drop-down list gains no `EXECUTEFUNCTION` entry (the dry run runs in the application context); `acad_describe_drawing` is identical; no `*Cancel*` on the command line.
+3. **Receipt.** `acad_create_entities` of three lines on a layer `A`: `changes.added == 3`, `by_category.LINE.added == 3`, `by_layer.A.added == 3`, three samples carrying `handle` and `layer`; the handles answer `acad_get_entities`.
+4. **No finalizer.** Chain 20 reads and 10 dry-run writes then force a garbage collection (let AutoCAD run for 2 min): no "unhandled exception" box (ADR-039: the prelude now goes through `rift_tx`, the wrapper that owns the transaction).
+5. **Nested transaction.** When `run_modify` is opened to AutoCAD (see the changelog, "For the integrator"): a script that opens and commits a nested transaction must be kept. If it comes back `rolled_back` with the note `outside_transaction:N`, AutoCAD raises object events on the nested commit: note it; the guard will have to ignore events while its transaction is open.
+6. **Wrong drawing.** Two drawings open, dry run on A, the user activates B, keep: `DOCUMENT_MISMATCH`, B untouched.
+7. **Cancellation in progress.** `cancel_job` on a long write (2000 entities): `rolled_back`, reason `cancelled`, nothing remains.
 
-### Outils
+### Tools
 
-8. `acad_transform_entities mirror` d'un cercle et d'un texte : le cercle copié garde une normale `(0,0,1)` (miroir par un plan vertical, pas par une droite 3D).
-9. `acad_insert_block` d'un bloc à attributs : les valeurs données sont visibles, les autres gardent la valeur par défaut de la définition.
-10. `acad_set_block_attributes {items: [{block: "<cartouche>", layout: "A1", values: {...}}]}` : seules les valeurs qui changent sont réécrites ; une étiquette absente est dans `skipped`, le reste est fait.
-11. `acad_edit_layouts create` puis `add_viewport` (échelle 0.01) : la fenêtre est allumée et montre le modèle autour de `view_center` à 1:100 ; la présentation active ne change pas ; à blanc, la présentation n'est pas créée (LayoutManager sous la transaction de la garde, à vérifier).
-12. `acad_replace_text` à blanc : la liste `changes` (ancien → nouveau) est complète ; un MText formaté dont la correspondance est coupée par un code est dans `skipped`.
-13. `acad_purge` à blanc liste les calques vides ; gardé (Heimdall demande l'accord), ils disparaissent ; un `U` les ramène.
-14. `acad_get_selection` après une sélection faite à la main : les handles correspondent ; la sélection reste.
+8. `acad_transform_entities mirror` of a circle and a text: the copied circle keeps a normal `(0,0,1)` (mirror through a vertical plane, not through a 3D line).
+9. `acad_insert_block` of a block with attributes: the given values are visible, the others keep the definition's default value.
+10. `acad_set_block_attributes {items: [{block: "<title block>", layout: "A1", values: {...}}]}`: only the values that change are rewritten; a missing tag is in `skipped`, the rest is done.
+11. `acad_edit_layouts create` then `add_viewport` (scale 0.01): the viewport is on and shows the model around `view_center` at 1:100; the active layout does not change; as a dry run, the layout is not created (LayoutManager under the guard's transaction, to check).
+12. `acad_replace_text` as a dry run: the `changes` list (old → new) is complete; a formatted MText whose match is split by a code is in `skipped`.
+13. `acad_purge` as a dry run lists the empty layers; kept (Heimdall asks for consent), they disappear; one `U` brings them back.
+14. `acad_get_selection` after a selection made by hand: the handles match; the selection stays.
 
-### Opérations hors annulation
+### Operations outside undo
 
-15. `acad_export_pdf` de deux présentations dans un dossier choisi : deux PDF, `BACKGROUNDPLOT` revient à sa valeur, aucune fenêtre de progression ne reste, les présentations ne changent pas (mise en page intacte).
-16. `acad_edit_xrefs reload` puis `detach` d'une référence externe ; `attach` d'un DWG au point `[0,0]` : la référence est insérée dans l'espace objet. Heimdall demande l'accord avant chacune.
-17. `acad_save_drawing save_as` vers un nouveau `.dwg` ; `acad_close_drawing save: false` sur un second dessin, puis sur le dessin actif (accord demandé en Heimdall).
-18. `acad_open_drawing` d'un `.dwg` : il devient actif ; un `.dwt` est refusé.
+15. `acad_export_pdf` of two layouts into a chosen folder: two PDFs, `BACKGROUNDPLOT` returns to its value, no progress window remains, the layouts do not change (page setup intact).
+16. `acad_edit_xrefs reload` then `detach` of an external reference; `attach` of a DWG at point `[0,0]`: the reference is inserted in model space. Heimdall asks for consent before each one.
+17. `acad_save_drawing save_as` to a new `.dwg`; `acad_close_drawing save: false` on a second drawing, then on the active drawing (consent asked in Heimdall).
+18. `acad_open_drawing` of a `.dwg`: it becomes active; a `.dwt` is refused.
 
-Ajouté à l'intégration (routage et nom du dessin) :
+Added at integration (routing and drawing name):
 
-19. Revit et AutoCAD ouverts, aucun `pid` : `acad_save_drawing` va à AutoCAD, `save_document` à Revit ; avec le `pid` de l'autre hôte, `WRONG_HOST` sans rien envoyer.
-20. `run_modify`, `get_change_records`, `record_change`, `list_jobs` et `cancel_job` avec le `pid` d'AutoCAD : servis par AutoCAD.
-21. `expected_document: "plan.dwg"` (le nom du fichier seul) sur `run_modify` et sur une écriture `acad_*` : accepté pour le dessin actif `plan.dwg`, `DOCUMENT_MISMATCH` pour `autre.dwg` ; le chemin complet marche aussi.
-22. `get_context` dans AutoCAD : `policy.milestone` vaut `M8`, `run_modes` `[query, modify]`.
+19. Revit and AutoCAD open, no `pid`: `acad_save_drawing` goes to AutoCAD, `save_document` to Revit; with the other host's `pid`, `WRONG_HOST` without sending anything.
+20. `run_modify`, `get_change_records`, `record_change`, `list_jobs` and `cancel_job` with AutoCAD's `pid`: served by AutoCAD.
+21. `expected_document: "plan.dwg"` (the file name alone) on `run_modify` and on an `acad_*` write: accepted for the active drawing `plan.dwg`, `DOCUMENT_MISMATCH` for `other.dwg`; the full path works too.
+22. `get_context` in AutoCAD: `policy.milestone` is `M8`, `run_modes` `[query, modify]`.

@@ -19,79 +19,77 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / "docs" / "plans" / "m8-everything"
-RECETTE = PLAN / "05-acceptance.md"
+ACCEPTANCE = PLAN / "05-acceptance.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 
-HEADER = """# Recette M8 — à jouer dans Revit
+HEADER = """# M8 acceptance — to run in Revit
 
-Fichier assemblé par `tools/assemble_acceptance.py` depuis `recette/<domaine>.md` et les notes
-`to_check_in_revit` des fragments (`server/src/rift_mcp/domains/<domaine>.py`) : ne pas l'éditer à la
-main, éditer la source du domaine puis relancer l'assembleur.
+File assembled by `tools/assemble_acceptance.py` from `acceptance/<domain>.md` and the
+`to_check_in_revit` notes of the fragments (`server/src/rift_mcp/domains/<domain>.py`): do not edit
+it by hand, edit the domain's source then rerun the assembler.
 
-Règles communes : une copie SANDBOX d'un projet ou d'un gabarit ouverte dans Revit 2026 ; mode
-Heimdall ; chaque écriture d'abord à blanc (reçu lu), puis gardée ; `rift-mcp selftest --write`
-sur la copie avant et après la vague. Un point joué se coche ici avec la date et le résultat.
+Common rules: a SANDBOX copy of a project or of a template open in Revit 2026; Heimdall mode; each
+write first as a dry run (receipt read), then kept; `rift-mcp selftest --write` on the copy before
+and after the wave. A point that has been run is ticked here with the date and the result.
 
-## Par où commencer (une fois Revit fermé)
+## Where to start (once Revit is closed)
 
-1. Installer l'add-in de la bonne année : `pwsh -File setup.ps1 -CheckOnly`, puis
-   `pwsh -File setup.ps1 -Year 2026` (Revit et AutoCAD fermés) ; relancer Revit, « Always Load ».
-2. `rift-mcp doctor` : une instance Revit vivante, la bonne version, aucun enregistrement ignoré.
-3. `rift-mcp selftest` sur n'importe quel document (lectures seules), puis ouvrir une copie
-   SANDBOX et `rift-mcp selftest --write`.
-4. `rift-mcp selftest --tools` sur la copie SANDBOX : chaque outil typé joué une fois, écritures à
-   blanc ; lire les `failed`, puis les `skipped` faute d'élément (ajouter l'élément à la copie et
-   rejouer avec `--only`).
-5. `prototypes/model_recette.py` (M7) : les 3 étapes encore à passer.
-6. Les points M8 dont un mauvais comportement rendrait l'outil dangereux ou inutile, dans cet
-   ordre :
-   1. un escalier à blanc (`create_stairs`) ne laisse rien dans le modèle ;
-   2. `capture_view` avec une région : le cadrage se fait dans une transaction annulée, la vue de
-      l'utilisateur est inchangée ;
-   3. `cancel_job` pendant l'attente d'un `run_modify` long : le travail s'arrête, rien n'est
-      gardé ;
-   4. AutoCAD : un `acad_*` gardé s'annule d'un seul `U` ; un essai à blanc ne laisse aucune entrée
-      d'annulation ;
-   5. `for_each_document` laisse ouverts et intacts les documents que l'utilisateur avait ouverts,
-      ne referme que ce qu'il a ouvert ;
-   6. worksharing (`enable_worksharing`, `worksharing_operation`) seulement sur une paire
-      central/local jetable, jamais sur un modèle partagé réel ;
-   7. `print_sheets` jamais vers une vraie imprimante (une imprimante PDF virtuelle est refusée) ;
-   8. `get_activity` : une modification faite à la main apparaît, une modification de RIFT
-      n'apparaît pas ; `watch_activity: false` coupe l'enregistrement.
-7. Puis le reste, domaine par domaine, dans l'ordre de ce fichier.
+1. Install the add-in for the right year: `pwsh -File setup.ps1 -CheckOnly`, then
+   `pwsh -File setup.ps1 -Year 2026` (Revit and AutoCAD closed); restart Revit, "Always Load".
+2. `rift-mcp doctor`: one live Revit instance, the right version, no ignored registration.
+3. `rift-mcp selftest` on any document (reads only), then open a SANDBOX copy and
+   `rift-mcp selftest --write`.
+4. `rift-mcp selftest --tools` on the SANDBOX copy: each typed tool run once, writes as dry
+   runs; read the `failed` ones, then the `skipped` ones for lack of an element (add the element
+   to the copy and run again with `--only`).
+5. `prototypes/model_recette.py` (M7): the 3 steps still to pass.
+6. The M8 points where wrong behaviour would make the tool dangerous or useless, in this
+   order:
+   1. a stairs dry run (`create_stairs`) leaves nothing in the model;
+   2. `capture_view` with a region: the cropping is done in a rolled-back transaction, the
+      user's view is unchanged;
+   3. `cancel_job` while waiting for a long `run_modify`: the job stops, nothing is kept;
+   4. AutoCAD: a kept `acad_*` is undone by a single `U`; a dry run leaves no undo entry;
+   5. `for_each_document` leaves the documents the user had open open and intact, and only
+      closes what it opened;
+   6. worksharing (`enable_worksharing`, `worksharing_operation`) only on a throwaway
+      central/local pair, never on a real shared model;
+   7. `print_sheets` never to a real printer (a virtual PDF printer is refused);
+   8. `get_activity`: a change made by hand appears, a change made by RIFT does not appear;
+      `watch_activity: false` turns the recording off.
+7. Then the rest, domain by domain, in the order of this file.
 """
 
 
 def domains() -> list[tuple[str, str, tuple[str, ...]]]:
-    """(domain, title, notes) of every fragment, in fragment order, plus recette files of
+    """(domain, title, notes) of every fragment, in fragment order, plus acceptance files of
     domains that have no fragment yet."""
     sys.path.insert(0, str(ROOT / "server" / "src"))
     from rift_mcp.fragment import load_fragments
 
     found = [(f.domain, f.title, f.to_check_in_revit) for f in load_fragments()]
     known = {d for d, _, _ in found}
-    for path in sorted((PLAN / "recette").glob("*.md")):
+    for path in sorted((PLAN / "acceptance").glob("*.md")):
         if path.stem not in known:
             found.append((path.stem, "", ()))
     return found
 
 
-def render_recette() -> str:
+def render_acceptance() -> str:
     parts = [HEADER.rstrip()]
     for domain, title, notes in domains():
-        source = PLAN / "recette" / f"{domain}.md"
+        source = PLAN / "acceptance" / f"{domain}.md"
         text = source.read_text(encoding="utf-8").strip() if source.is_file() else ""
         parts.append(text or f"## {domain} — {title}")
         if notes:
             lines = "\n".join(f"- [ ] {n}" for n in notes)
-            parts.append(f"Points déclarés par le fragment `{domain}` :\n\n{lines}")
+            parts.append(f"Points declared by the fragment `{domain}`:\n\n{lines}")
     return "\n\n".join(parts).rstrip() + "\n"
 
 
 def entry_lines(text: str) -> list[str]:
     """The changelog entry of a domain file: its non-empty lines up to the first heading or HTML
-    comment. What follows (decisions, notes "For the integrator" / "Pour l'intégrateur") stays in
+    comment. What follows (decisions, notes "For the integrator", in English or in French) stays in
     the plan and never reaches CHANGELOG.md."""
     lines: list[str] = []
     for ln in text.splitlines():
@@ -126,15 +124,15 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="fail when 05-acceptance.md is stale")
     parser.add_argument("--changelog", action="store_true", help="merge into CHANGELOG.md")
     args = parser.parse_args()
-    recette = render_recette()
+    acceptance = render_acceptance()
     if args.check:
-        current = RECETTE.read_text(encoding="utf-8") if RECETTE.is_file() else ""
-        if current != recette:
+        current = ACCEPTANCE.read_text(encoding="utf-8") if ACCEPTANCE.is_file() else ""
+        if current != acceptance:
             print("05-acceptance.md is stale: run tools/assemble_acceptance.py")
             return 1
         return 0
-    RECETTE.write_text(recette, encoding="utf-8", newline="\n")
-    print(f"written: {RECETTE.relative_to(ROOT).as_posix()}")
+    ACCEPTANCE.write_text(acceptance, encoding="utf-8", newline="\n")
+    print(f"written: {ACCEPTANCE.relative_to(ROOT).as_posix()}")
     if args.changelog:
         text = CHANGELOG.read_text(encoding="utf-8")
         CHANGELOG.write_text(

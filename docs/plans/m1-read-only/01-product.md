@@ -1,46 +1,46 @@
-# Produit : M1 — lecture seule de bout en bout
+# Product: M1 — read-only end to end
 
-## Problème
+## Problem
 
-Aujourd'hui, quand un BIM manager demande à son assistant « montre-moi tous les gabarits de vue de ce projet » ou « sors-moi l'inventaire des paramètres partagés », l'assistant passe par un relais qui a été construit pour dépanner : il accepte n'importe quelle demande venant de n'importe quel programme du poste, il n'a aucun moyen de prouver que c'est bien l'assistant qui parle, et il ne distingue pas une question (« liste ») d'une action (« renomme »). Pour un simple inventaire, le BIM manager prend donc le même risque que pour une modification.
+Today, when a BIM manager asks their assistant "show me all the view templates of this project" or "give me the inventory of the shared parameters", the assistant goes through a relay that was built as a stopgap: it accepts any request coming from any program on the machine, it has no way to prove that it really is the assistant speaking, and it does not distinguish a question ("list") from an action ("rename"). For a simple inventory, the BIM manager therefore takes the same risk as for a modification.
 
-Par ailleurs, les inventaires de gabarit — la base des audits de consolidation — sont produits par six scripts à lancer un par un, à la main, dans un ordre précis, en copiant-collant leur contenu dans l'assistant à chaque projet. Si un script est lancé deux fois ou oublié, les tableaux comparatifs se décalent et personne ne s'en aperçoit avant la réunion.
+Moreover, the template inventories — the basis of the consolidation audits — are produced by six scripts to be run one by one, by hand, in a precise order, copy-pasting their content into the assistant for each project. If a script is run twice or forgotten, the comparison tables shift and nobody notices before the meeting.
 
-Ce que le BIM manager veut : poser une question sur le projet ouvert dans Revit et obtenir la réponse, sans risque pour la maquette, sans se demander qui d'autre pourrait parler à son Revit, et obtenir ses inventaires d'audit en une demande au lieu de six manipulations — avec exactement les mêmes tableaux qu'avant, pour que les comparaisons entre projets restent valables.
+What the BIM manager wants: ask a question about the project open in Revit and get the answer, with no risk to the model, without wondering who else might be talking to their Revit, and get their audit inventories in one request instead of six manipulations — with exactly the same tables as before, so that comparisons between projects remain valid.
 
-## Qui est l'utilisateur final
+## Who the end user is
 
-- **Le BIM manager** (le mainteneur du projet, puis toute personne qui installe RIFT) : il a Revit ouvert sur une maquette ou un gabarit et un assistant à côté ; il veut lire, inventorier, comparer. Il ne veut pas lire de code.
-- **L'assistant** (Claude Code, Claude Desktop, Cursor…) : il reçoit la question en langage courant et doit pouvoir y répondre en interrogeant Revit, sans qu'on lui demande de deviner comment Revit est branché.
+- **The BIM manager** (the project's maintainer, then anyone who installs RIFT): they have Revit open on a model or a template and an assistant beside it; they want to read, inventory, compare. They do not want to read code.
+- **The assistant** (Claude Code, Claude Desktop, Cursor…): it receives the question in everyday language and must be able to answer it by querying Revit, without being asked to guess how Revit is wired.
 
-## Critère de réussite
+## Success criteria
 
-1. **Mêmes résultats qu'avant, à la virgule près.** Sur un même projet, les six inventaires produits par RIFT et par les six scripts actuels, passés dans l'outil de comparaison existant, donnent **zéro différence**. Mesure : le comparatif sort vide. Précision (approbation du 2026-10-09) : la comparaison porte sur les tableaux par domaine, c'est-à-dire sur les clés et les valeurs des inventaires ; l'heure de génération, qui change à chaque passage, n'en fait pas partie.
-2. **Un seul programme peut parler à Revit, et c'est le bon.** Un programme qui tente de joindre Revit sans être l'assistant installé est refusé avant d'avoir rien exécuté ; un deuxième assistant qui arrive pendant qu'un premier travaille se voit répondre « occupé par X » plutôt que servi en silence. Mesure : les deux scénarios sont rejoués et le refus est explicite.
-3. **Une question ne peut pas abîmer la maquette.** Toute demande passée par M1 laisse la maquette exactement comme avant : rien à annuler dans Revit, fichier intact, et une tentative d'écriture déguisée en question est annulée et signalée. Mesure : la pile « Annuler » de Revit est vide après chaque demande ; la taille et la date du fichier n'ont pas bougé.
-4. **Installé en une commande.** Un poste qui a Revit 2026 et Claude Code passe de « rien » à « l'assistant répond sur la maquette ouverte » avec une commande d'installation côté Revit et une côté assistant, sans éditer de fichier à la main.
-5. **Un audit complet n'est pas plus long qu'avant.** Les six inventaires sur un gabarit courant prennent au plus le temps de la chaîne actuelle (mesuré sur le même poste, même projet).
+1. **Same results as before, to the decimal point.** On the same project, the six inventories produced by RIFT and by the six current scripts, passed through the existing comparison tool, give **zero differences**. Measure: the comparison comes out empty. Clarification (approval of 2026-10-09): the comparison covers the tables per domain, that is the keys and values of the inventories; the generation time, which changes on every run, is not part of it.
+2. **Only one program can talk to Revit, and it is the right one.** A program that tries to reach Revit without being the installed assistant is refused before having executed anything; a second assistant that arrives while a first one is working is answered "busy with X" rather than served silently. Measure: both scenarios are replayed and the refusal is explicit.
+3. **A question cannot damage the model.** Any request passed through M1 leaves the model exactly as before: nothing to undo in Revit, file intact, and a write attempt disguised as a question is rolled back and reported. Measure: Revit's "Undo" stack is empty after each request; the file's size and date have not moved.
+4. **Installed with one command.** A machine that has Revit 2026 and Claude Code goes from "nothing" to "the assistant answers about the open model" with one installation command on the Revit side and one on the assistant side, without editing any file by hand.
+5. **A full audit takes no longer than before.** The six inventories on a typical template take at most the time of the current chain (measured on the same machine, same project).
 
-## L'annonce avant la fonctionnalité
+## The announcement before the feature
 
-> Avec RIFT M1, votre assistant peut enfin regarder votre maquette Revit sans pouvoir la toucher. Vous lui demandez ce qui est ouvert, quels gabarits de vue, nomenclatures, styles de ligne, pochages ou paramètres existent, et il vous répond avec les mêmes tableaux que vos audits actuels — identiques, donc comparables avec tout ce que vous avez déjà produit. Chaque demande est signée : seul l'assistant que vous avez installé peut parler à votre Revit, et un seul à la fois. Chaque réponse se fait dans un mode où rien ne peut être enregistré, ni modifié, ni exporté : si une demande essaie quand même, elle est annulée et vous le voyez. L'installation tient en une commande de chaque côté. Les modifications gardées (avec aperçu et Garder/Annuler dans Revit) arrivent au jalon suivant.
+> With RIFT M1, your assistant can finally look at your Revit model without being able to touch it. You ask it what is open, which view templates, schedules, line styles, filled regions or parameters exist, and it answers with the same tables as your current audits — identical, so comparable with everything you have already produced. Every request is signed: only the assistant you installed can talk to your Revit, and only one at a time. Every response is produced in a mode where nothing can be saved, modified or exported: if a request tries anyway, it is rolled back and you see it. Installation takes one command on each side. Kept modifications (with preview and Keep/Discard in Revit) arrive in the next milestone.
 
-## Ce que M1 ne fait pas (volontairement)
+## What M1 does not do (on purpose)
 
-- Aucune modification de la maquette, même en aperçu : c'est M2.
-- Pas d'installation pour d'autres assistants que Claude Code ; pas d'autre version de Revit que 2026.
-- Pas de « bibliothèque » d'actions prêtes à l'emploi ni de rapport d'audit en un clic (`00_AUDIT`) : seulement les six inventaires bruts, identiques aux scripts actuels ; la fusion et les tableaux comparatifs continuent de se faire avec les outils existants hors Revit.
-- Pas d'envoi vers Notion ni vers un tableur : M1 produit les données, pas les classeurs.
+- No modification of the model, not even as a preview: that is M2.
+- No installation for assistants other than Claude Code; no Revit version other than 2026.
+- No "library" of ready-to-use actions nor one-click audit report (`00_AUDIT`): only the six raw inventories, identical to the current scripts; the merge and the comparison tables are still done with the existing tools outside Revit.
+- No sending to Notion or to a spreadsheet: M1 produces the data, not the workbooks.
 
-## Écrans
+## Screens
 
-Un seul élément nouveau dans Revit : une **carte d'activité** (ajoutée le 2026-10-09). Le reste est déjà en place depuis M0 : le panneau « RIFT » (onglet « NORN » depuis ADR-028) avec le bouton **Status** (qui dira désormais aussi *qui* est connecté et depuis quand) et **Probe Python**. Côté assistant : une ligne de commande d'installation et les réponses en texte/tableaux.
+A single new element in Revit: an **activity card** (added on 2026-10-09). The rest has been in place since M0: the "RIFT" panel ("NORN" tab since ADR-028) with the **Status** button (which will now also say *who* is connected and since when) and **Probe Python**. On the assistant side: one installation command line and the answers as text/tables.
 
-**Carte d'activité.** Quand l'assistant parle à Revit, le BIM manager a les yeux sur Revit, pas sur la fenêtre de l'assistant. Aujourd'hui, si une demande échoue (aucun document ouvert, Revit occupé par une boîte de dialogue, demande refusée), il ne le voit que dans l'assistant, parfois trop tard. La carte d'activité est une petite fenêtre non modale, dans un coin de Revit, qui apparaît à l'événement et disparaît seule :
+**Activity card.** When the assistant talks to Revit, the BIM manager has their eyes on Revit, not on the assistant's window. Today, if a request fails (no document open, Revit busy with a dialog box, request refused), they only see it in the assistant, sometimes too late. The activity card is a small non-modal window, in a corner of Revit, that appears on the event and disappears by itself:
 
-- **Ce qu'elle montre** : « Assistant connecté » à l'arrivée d'un client ; puis, à chaque demande terminée, le nom de l'outil, le résultat en un mot (réussi / échoué / refusé) et, en cas d'échec, la raison telle qu'elle est renvoyée à l'assistant (même code, même phrase). Une même carte est mise à jour par les demandes successives au lieu d'en empiler plusieurs.
-- **Ce qu'elle ne fait jamais** : prendre le focus clavier, bloquer Revit, s'afficher par-dessus une boîte de dialogue modale (elle attend), montrer le contenu d'un script ou d'une donnée du modèle (le journal est déjà expurgé à la source, ADR-005 ; la carte ne montre que le nom de l'outil et le code d'erreur).
-- **Réglable** : on peut la désactiver depuis le bouton **Status** et par la configuration locale ; elle est active par défaut.
-- **Mesure** : sur chaque scénario de refus du critère 2 et sur chaque annulation du critère 3, la carte affiche le même code que celui reçu par l'assistant ; sur une demande réussie, elle disparaît sans action de l'utilisateur.
+- **What it shows**: "Assistant connected" when a client arrives; then, on each completed request, the tool name, the result in one word (succeeded / failed / refused) and, on failure, the reason as it is returned to the assistant (same code, same sentence). The same card is updated by successive requests instead of stacking several.
+- **What it never does**: take keyboard focus, block Revit, show over a modal dialog box (it waits), show the content of a script or of model data (the log is already redacted at the source, ADR-005; the card only shows the tool name and the error code).
+- **Configurable**: it can be turned off from the **Status** button and through the local configuration; it is on by default.
+- **Measure**: on each refusal scenario of criterion 2 and on each rollback of criterion 3, the card shows the same code as the one received by the assistant; on a successful request, it disappears without user action.
 
-Référence observée : rvt-mcp (bimwright) affiche depuis sa v0.6 une carte de ce type dans Revit ; c'est son comportement sur une erreur « aucun document ouvert » qui a motivé cet ajout.
+Observed reference: rvt-mcp (bimwright) has shown a card of this kind in Revit since its v0.6; its behaviour on a "no document open" error is what motivated this addition.

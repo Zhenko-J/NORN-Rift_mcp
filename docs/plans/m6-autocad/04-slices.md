@@ -1,84 +1,84 @@
-# Plan de tranches : M6 — RIFT dans AutoCAD
+# Slice plan: M6 — RIFT in AutoCAD
 
-Rédigé le 2026-10-29 après approbation de la porte 3. Chaque tranche va de l'assistant au dessin et se termine par quelque chose qu'on peut lancer. Numéros de tests et de contrôles : ceux de `03-design.md`.
+Written on 2026-10-29 after gate 3 was approved. Each slice goes from the assistant to the drawing and ends with something that can be run. Test and check numbers: those of `03-design.md`.
 
-**Avant la première ligne de code** : ADR-038 (RIFT multi-logiciel, profil d'hôte, outils `acad_*`, protocole 2.1) et ADR-039 (garde et annulation dans AutoCAD, limites) entrent dans `docs/DECISIONS.md`, avec les points tranchés en portes 2 et 3. Les incertitudes y sont écrites comme telles ; la tranche 1 les met à jour.
+**Before the first line of code**: ADR-038 (multi-application RIFT, host profile, `acad_*` tools, protocol 2.1) and ADR-039 (guard and undo in AutoCAD, limits) go into `docs/DECISIONS.md`, with the points decided at gates 2 and 3. The uncertainties are written there as such; slice 1 updates them.
 
-**Règles communes à toutes les tranches**
-- Build `dotnet build addin/rift.sln -c "Release R26"` **et** `-c "Release A26"` ; `dotnet test addin/tests/Rift.Tests` ; `uv run --directory server pytest -q` ; `rift-mcp tools --check`. Rouge = la tranche n'est pas finie.
-- Aucun test Revit existant n'est modifié pour passer ; s'il casse, c'est le code qui est faux.
-- Essais dans AutoCAD sur un DWG dont le nom porte `SANDBOX`, jamais sur un dessin reçu original.
-- Charger une nouvelle version de l'add-in demande qu'AutoCAD soit fermé puis rouvert : **c'est toi qui fermes AutoCAD**, je te le demande en fin de build et j'attends ; je ne ferme jamais AutoCAD ni un dessin.
-- En fin de tranche : case cochée dans `00-status.md`, CHANGELOG, commit ; liste des modifications.
+**Rules common to all slices**
+- Build `dotnet build addin/rift.sln -c "Release R26"` **and** `-c "Release A26"`; `dotnet test addin/tests/Rift.Tests`; `uv run --directory server pytest -q`; `rift-mcp tools --check`. Red = the slice is not finished.
+- No existing Revit test is modified to make it pass; if one breaks, the code is wrong.
+- Trials in AutoCAD on a DWG whose name carries `SANDBOX`, never on an original received drawing.
+- Loading a new version of the add-in requires AutoCAD to be closed then reopened: **you close AutoCAD**, I ask you at the end of the build and wait; I never close AutoCAD or a drawing.
+- At the end of a slice: box ticked in `00-status.md`, CHANGELOG, commit; list of changes.
 
-## Tranche 1 — balle traçante : AutoCAD répond à `get_context`
+## Slice 1 — tracer bullet: AutoCAD answers `get_context`
 
-**But** : lever les trois incertitudes de la porte 2 avant d'écrire le reste.
+**Goal**: lift the three uncertainties of gate 2 before writing the rest.
 
-- `Rift.AutoCAD.Bootstrap` (amorce, `RiftLoadContext` copié, `PackageContents.xml`) et `Rift.AutoCAD` minimal : `AcadHost.Start/Stop`, `AcadDispatcher` (`Idle` → contexte de commande), `AcadContextOp`, `RIFTSTATUS`.
-- Cœur : `DiscoveryFile` à préfixe, `InstanceInfo.host/host_version`, `busyCode` du routeur. Tests 6, 7, 9, 10.
-- Serveur : `Instance.host`, lecture de `acad-*.json`, `resolve_target` (cas utiles à `get_context` et `list_targets`), `ToolSpec.hosts`. Tests 11, 12 (partiel). `Rift.PipeHost --host autocad` et test 14.
-- Configuration `Release A26` ; déploiement de développement du paquet par un script `tools/dev-deploy-acad.ps1` (l'étape `setup.ps1` vient en tranche 8).
-- **Prototype d'annulation** (`prototypes/acad-undo/`, jetable, hors livraison) : commande de test qui, depuis `Idle` et `ExecuteInCommandContextAsync`, ajoute une ligne dans une transaction validée ; on regarde la liste d'annulation. Même essai avec une transaction ouverte sur un second dessin non actif. Même essai avec le repli `RIFTRUN`.
+- `Rift.AutoCAD.Bootstrap` (loader, copied `RiftLoadContext`, `PackageContents.xml`) and a minimal `Rift.AutoCAD`: `AcadHost.Start/Stop`, `AcadDispatcher` (`Idle` → command context), `AcadContextOp`, `RIFTSTATUS`.
+- Core: prefixed `DiscoveryFile`, `InstanceInfo.host/host_version`, the router's `busyCode`. Tests 6, 7, 9, 10.
+- Server: `Instance.host`, reading of `acad-*.json`, `resolve_target` (cases needed by `get_context` and `list_targets`), `ToolSpec.hosts`. Tests 11, 12 (partial). `Rift.PipeHost --host autocad` and test 14.
+- `Release A26` configuration; development deployment of the bundle by a script `tools/dev-deploy-acad.ps1` (the `setup.ps1` step comes in slice 8).
+- **Undo prototype** (`prototypes/acad-undo/`, throwaway, not delivered): test command that, from `Idle` and `ExecuteInCommandContextAsync`, adds a line in a committed transaction; we look at the undo list. Same trial with a transaction open on a second, non-active drawing. Same trial with the `RIFTRUN` fallback.
 
-**Fini quand** : AutoCAD ouvert sur un dessin `SANDBOX`, l'assistant appelle `list_targets` (Revit et AutoCAD listés si les deux sont ouverts) puis `get_context` sur AutoCAD et reçoit `host: "autocad"`, la version 25.1 et le chemin du dessin ; `RIFTSTATUS` affiche l'assistant connecté ; le journal montre IronPython chargé dans le contexte isolé avec l'auto-test de trace > 0. ADR-039 est mis à jour avec le résultat du prototype (chemin principal ou repli retenu).
+**Done when**: AutoCAD open on a `SANDBOX` drawing, the assistant calls `list_targets` (Revit and AutoCAD listed if both are open) then `get_context` on AutoCAD and receives `host: "autocad"`, version 25.1 and the drawing's path; `RIFTSTATUS` shows the connected assistant; the log shows IronPython loaded in the isolated context with the trace self-test > 0. ADR-039 is updated with the prototype's result (main path or fallback chosen).
 
-## Tranche 2 — `run_query` dans AutoCAD
+## Slice 2 — `run_query` in AutoCAD
 
-- `HostProfile` (Revit et AutoCad) ; `ScriptPolicy`, `BlockedCalls`, `CSharpPolicy`, `CheckpointRewriter`, `RunQueryOp`, `CSharpEngine` lisent le profil. Tests 1 à 5.
-- `AcadRunHost`, `AcadReadGuard`, `ObjectWatch`, `AcadJson` ; `CSharpHostShape.AutoCad`.
-- Vérification de la précision des noms courts (`Add`, `Open`, `Save`) — décision la moins sûre n° 4 ; la liste est qualifiée si besoin avant d'être figée.
+- `HostProfile` (Revit and AutoCad); `ScriptPolicy`, `BlockedCalls`, `CSharpPolicy`, `CheckpointRewriter`, `RunQueryOp`, `CSharpEngine` read the profile. Tests 1 to 5.
+- `AcadRunHost`, `AcadReadGuard`, `ObjectWatch`, `AcadJson`; `CSharpHostShape.AutoCad`.
+- Check of the precision of short names (`Add`, `Open`, `Save`) — least certain decision no. 4; the list is qualified if needed before being frozen.
 
-**Fini quand** : `run_query` Python et C# lit le dessin (nombre de calques, liste d'objets) ; contrôles **A2** (partie lecture), **A3** et **A4** passent ; une écriture déguisée est rendue `WRITE_IN_QUERY` avec `DBMOD` à 0.
+**Done when**: Python and C# `run_query` read the drawing (number of layers, list of objects); checks **A2** (read part), **A3** and **A4** pass; a disguised write is returned as `WRITE_IN_QUERY` with `DBMOD` at 0.
 
-## Tranche 3 — lecture typée
+## Slice 3 — typed reads
 
-- Catalogue AutoCAD (`Load(asm, HostProfile)`, exclusion du sous-dossier pour Revit, `PreludeLines` d'instance) ; `_common.py`.
-- `acad_describe_drawing`, `acad_list_layers`, `acad_list_blocks`, `acad_list_xrefs`, `acad_list_layouts`, `acad_find_entities` ; déclarations dans `registry.py`. Tests 8, 13 (lecture).
+- AutoCAD catalogue (`Load(asm, HostProfile)`, subfolder excluded for Revit, instance `PreludeLines`); `_common.py`.
+- `acad_describe_drawing`, `acad_list_layers`, `acad_list_blocks`, `acad_list_xrefs`, `acad_list_layouts`, `acad_find_entities`; declarations in `registry.py`. Tests 8, 13 (read).
 
-**Fini quand** : contrôle **A7** sur les trois DWG reçus (copies `SANDBOX`) — zéro écart avec le gestionnaire des calques, `COUNT` et le gestionnaire des références externes ; la convention de comptage (décision n° 6) est écrite dans la description de l'outil.
+**Done when**: check **A7** on the three received DWGs (`SANDBOX` copies) — zero difference with the layer manager, `COUNT` and the external references manager; the counting convention (decision no. 6) is written in the tool's description.
 
-## Tranche 4 — écritures gardées : calques et unités
+## Slice 4 — guarded writes: layers and units
 
-- `AcadWriteGuard` ; `run_modify` vers AutoCAD (Heimdall : essai à blanc puis garde ; Loki : direct) ; `DOCUMENT_CHANGED`.
+- `AcadWriteGuard`; `run_modify` to AutoCAD (Heimdall: dry run then keep; Loki: direct); `DOCUMENT_CHANGED`.
 - `acad_map_layers`, `acad_set_layer_properties`, `acad_move_to_layer`, `acad_set_units`.
-- Décision n° 2 tranchée sur `INSUNITS` : défait par l'annulation de la transaction ou restauré par l'outil.
+- Decision no. 2 decided on `INSUNITS`: undone by rolling back the transaction or restored by the tool.
 
-**Fini quand** : contrôles **A1**, **A2** (écriture) et **A5** passent ; le reçu donne les objets modifiés par calque ; une table de correspondance de calques appliquée à un DWG `SANDBOX` se défait d'un seul `U`.
+**Done when**: checks **A1**, **A2** (write) and **A5** pass; the receipt gives the modified objects by layer; a layer mapping table applied to a `SANDBOX` DWG is undone with a single `U`.
 
-## Tranche 5 — cartouches et création simple
+## Slice 5 — title blocks and simple creation
 
 - `acad_set_block_attributes`, `acad_add_text`, `acad_add_line`, `acad_insert_block`.
 
-**Fini quand** : sur un dessin de 10 présentations, les 10 cartouches sont remplis à partir d'une liste en une demande, essai à blanc puis garde, et se défont d'un seul `U` ; une étiquette absente est signalée sur l'élément concerné sans bloquer les autres.
+**Done when**: on a drawing with 10 layouts, the 10 title blocks are filled in from a list in one request, dry run then keep, and are undone with a single `U`; a missing tag is reported on the item concerned without blocking the others.
 
-## Tranche 6 — suppressions confirmées
+## Slice 6 — confirmed deletions
 
-- `acad_erase_entities`, `acad_purge` (`write deletes`) ; `CONFIRM_IN_CHAT` et `confirm_change` existants ; règles de permission en `ask`. Test 13 (suppressions).
+- `acad_erase_entities`, `acad_purge` (`write deletes`); existing `CONFIRM_IN_CHAT` and `confirm_change`; permission rules as `ask`. Test 13 (deletions).
 
-**Fini quand** : en Heimdall, `acad_purge` à blanc liste ce qui partirait ; à `dry_run: false` RIFT renvoie `CONFIRM_IN_CHAT`, rien n'est supprimé sans le jeton ; avec le jeton, un seul `U` rétablit tout. En Loki, la suppression part directement, comme pour Revit.
+**Done when**: in Heimdall, `acad_purge` as a dry run lists what would go; at `dry_run: false` RIFT returns `CONFIRM_IN_CHAT`, nothing is deleted without the token; with the token, a single `U` restores everything. In Loki, the deletion goes through directly, as for Revit.
 
-## Tranche 7 — dessins et PDF
+## Slice 7 — drawings and PDF
 
-- `AcadDocumentOp` (`acad_open_drawing`, `acad_save_drawing`, `acad_close_drawing` confirmé en Heimdall) ; `AcadPlotOp` (`acad_export_pdf`, `BACKGROUNDPLOT` remis à sa valeur, `ExportPaths`).
+- `AcadDocumentOp` (`acad_open_drawing`, `acad_save_drawing`, `acad_close_drawing` confirmed in Heimdall); `AcadPlotOp` (`acad_export_pdf`, `BACKGROUNDPLOT` restored to its value, `ExportPaths`).
 
-**Fini quand** : contrôle **A8** (10 PDF, un par présentation, dans le dossier choisi) ; une présentation sans mise en page valide est sautée et nommée dans la réponse ; fermer un dessin en Heimdall passe par le chat.
+**Done when**: check **A8** (10 PDFs, one per layout, in the chosen folder); a layout without a valid page setup is skipped and named in the answer; closing a drawing in Heimdall goes through the chat.
 
-## Tranche 8 — installation, occupation, multi-logiciel complet
+## Slice 8 — installation, busy state, full multi-application
 
-- `setup.ps1` : détection d'AutoCAD 2026, dépôt du paquet, AutoCAD fermé exigé ; `rift-mcp doctor` par logiciel ; `selftest --host autocad` (A1 à A6) ; `ACAD_BUSY` avec la raison ; `WRONG_HOST` et `AMBIGUOUS_TARGET` complets (test 12 entier) ; `Coexistence` par hôte.
+- `setup.ps1`: detection of AutoCAD 2026, bundle dropped, AutoCAD closed required; `rift-mcp doctor` per application; `selftest --host autocad` (A1 to A6); `ACAD_BUSY` with the reason; full `WRONG_HOST` and `AMBIGUOUS_TARGET` (whole test 12); `Coexistence` per host.
 
-**Fini quand** : sur le poste, `pwsh -File setup.ps1` installe les deux côtés ; `doctor` les montre ; contrôles **A6** et **A9** passent ; `selftest --host autocad` est vert.
+**Done when**: on the machine, `pwsh -File setup.ps1` installs both sides; `doctor` shows them; checks **A6** and **A9** pass; `selftest --host autocad` is green.
 
-## Tranche 9 — recette et documentation
+## Slice 9 — acceptance and documentation
 
-- `docs/PROTOCOL.md` 2.1, `SECURITY.md` (limite de la garde AutoCAD, variables système si elles restent hors transaction), README (feuille de route M6, table des outils générée), `agents/install.md`, `agents/first-session.md`, CHANGELOG.
-- Contrôle **A10** : `rift-mcp selftest` Revit et la recette Revit rejoués sans écart, sur une copie `SANDBOX`.
-- Contrôle **A11** : nettoyage des trois DWG chronométré à la main puis avec l'assistant (critère 2 : moins de 5 minutes au lieu de 30) ; c'est toi qui fais la partie « à la main ».
+- `docs/PROTOCOL.md` 2.1, `SECURITY.md` (limit of the AutoCAD guard, system variables if they stay outside the transaction), README (M6 roadmap, generated tool table), `agents/install.md`, `agents/first-session.md`, CHANGELOG.
+- Check **A10**: Revit `rift-mcp selftest` and the Revit acceptance replayed without difference, on a `SANDBOX` copy.
+- Check **A11**: cleanup of the three DWGs timed by hand then with the assistant (criterion 2: less than 5 minutes instead of 30); you do the "by hand" part.
 
-**Fini quand** : les 11 contrôles et les 14 tests sont verts, les six critères de la porte 1 sont mesurés et leurs chiffres sont écrits dans `00-status.md`.
+**Done when**: the 11 checks and the 14 tests are green, the six criteria of gate 1 are measured and their figures are written in `00-status.md`.
 
-## Ce qui peut faire bouger le plan
+## What could change the plan
 
-- Si la tranche 1 montre qu'aucune des deux voies ne donne une seule entrée d'annulation, on s'arrête : la porte 1 (critère 3) et ADR-039 repassent en discussion avant la tranche 2.
-- Si les noms courts ne peuvent pas être refusés précisément (tranche 2), la politique AutoCAD passe par des noms qualifiés et la porte 3 est amendée.
+- If slice 1 shows that neither path gives a single undo entry, we stop: gate 1 (criterion 3) and ADR-039 go back to discussion before slice 2.
+- If the short names cannot be refused precisely (slice 2), the AutoCAD policy goes through qualified names and gate 3 is amended.

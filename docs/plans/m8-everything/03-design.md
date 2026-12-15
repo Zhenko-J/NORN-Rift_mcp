@@ -1,24 +1,24 @@
-# Porte 3 — Conception
+# Gate 3 — Design
 
-Date : 2026-11-12. Références : `server/src/rift_mcp/fragment.py` (le contrat), `server/src/rift_mcp/m8/core.py` (le modèle), `02-architecture.md` (gabarits), ADR-043.
+Date: 2026-11-12. References: `server/src/rift_mcp/fragment.py` (the contract), `server/src/rift_mcp/m8/core.py` (the model), `02-architecture.md` (templates), ADR-043.
 
-## 1. Le socle livré
+## 1. The foundation delivered
 
-| Élément | Fichier | Rôle |
+| Element | File | Role |
 |---|---|---|
-| Vague | `registry.py` | `Wave` + `"M8"`, `WAVES` + `"M8"`, `CURRENT_WAVE = "M8"`, `WAVE_TITLES["M8"] = "beyond parity: see, know the API, every Revit year, the remaining gestures"`, `_shipped` livre M3, M7, M8 |
-| Enregistrements | `spec.py` | `ToolSpec`, `PromptSpec`, `ResourceSpec`, `Risk`, `Status`, `Wave` (réexportés par `registry`) |
-| Contrat | `fragment.py` | `Fragment`, `Op`, `Served`, `PromptText`, `SelftestCheck`, `SelftestContext`, `SkipCheck`, constructeurs, `load_fragments`, `fragment_problems` |
-| Paquet | `m8/__init__.py`, `m8/core.py` | fragments ; `core` porte `list_scope_boxes` |
-| Outils servis | `tools/served.py` | signature et erreurs des `Served` |
-| Découverte C# | `Rift.Scripting/Runs/ToolHandlerDiscovery.cs` | `[DiscoveredToolHandler]`, `ToolHandlerDiscovery.Create/Marked` |
-| Services d'hôte | `Rift.Revit/Ops/RevitToolServices.cs`, `Rift.AutoCAD/Ops/AcadToolServices.cs` | ce qu'un gestionnaire découvert reçoit |
-| Script | `Rift.Scripting/Tools/list_scope_boxes.py` | première lecture M8 |
-| Assembleur | `tools/assemble_m8.py` | `05-acceptance.md` et `CHANGELOG.md` depuis les fichiers de domaine (intégrateur) |
+| Wave | `registry.py` | `Wave` + `"M8"`, `WAVES` + `"M8"`, `CURRENT_WAVE = "M8"`, `WAVE_TITLES["M8"] = "beyond parity: see, know the API, every Revit year, the remaining gestures"`, `_shipped` ships M3, M7, M8 |
+| Records | `spec.py` | `ToolSpec`, `PromptSpec`, `ResourceSpec`, `Risk`, `Status`, `Wave` (re-exported by `registry`) |
+| Contract | `fragment.py` | `Fragment`, `Op`, `Served`, `PromptText`, `SelftestCheck`, `SelftestContext`, `SkipCheck`, constructors, `load_fragments`, `fragment_problems` |
+| Package | `m8/__init__.py`, `m8/core.py` | fragments; `core` carries `list_scope_boxes` |
+| Served tools | `tools/served.py` | signature and errors of the `Served` |
+| C# discovery | `Rift.Scripting/Runs/ToolHandlerDiscovery.cs` | `[DiscoveredToolHandler]`, `ToolHandlerDiscovery.Create/Marked` |
+| Host services | `Rift.Revit/Ops/RevitToolServices.cs`, `Rift.AutoCAD/Ops/AcadToolServices.cs` | what a discovered handler receives |
+| Script | `Rift.Scripting/Tools/list_scope_boxes.py` | first M8 read |
+| Assembler | `tools/assemble_m8.py` | `05-acceptance.md` and `CHANGELOG.md` from the domain files (integrator) |
 
 ## 2. Signatures
 
-### Serveur
+### Server
 
 ```python
 # fragment.py
@@ -91,33 +91,33 @@ public sealed record AcadToolServices(FileLog Log, Func<RiftConfig> Config, RunQ
 
 ## 3. `list_scope_boxes`
 
-- Arguments : `name` (partie du nom, casse ignorée), `include_users` (faux), `limit` (500, 1–5000), `offset` (0).
-- Réponse : `{scope_boxes: [{id, name, min_mm, max_mm, size_mm, rotation_deg, rotated, used_by?}], total, offset, limit, returned, truncated, next_offset, order: "name", include_users}`. `used_by` : `{views, levels, grids}`, chacun `{count, ids, truncated}` (paramètres `VIEWER_VOLUME_OF_INTEREST_CROP` des vues hors gabarits, `DATUM_VOLUME_OF_INTEREST` des niveaux et quadrillages).
-- Étendue : boîte englobante du modèle (`get_BoundingBox(None)`), donc alignée sur les axes pour une zone tournée ; l'angle vient des arêtes horizontales de la géométrie (`rotation_deg` dans [0, 90[, `None` sans arête).
-- Selftest : `core.list_scope_boxes_page` (une page, champs de pagination présents).
+- Arguments: `name` (part of the name, case ignored), `include_users` (false), `limit` (500, 1–5000), `offset` (0).
+- Answer: `{scope_boxes: [{id, name, min_mm, max_mm, size_mm, rotation_deg, rotated, used_by?}], total, offset, limit, returned, truncated, next_offset, order: "name", include_users}`. `used_by`: `{views, levels, grids}`, each `{count, ids, truncated}` (parameters `VIEWER_VOLUME_OF_INTEREST_CROP` of views other than templates, `DATUM_VOLUME_OF_INTEREST` of levels and grids).
+- Extent: bounding box of the model (`get_BoundingBox(None)`), hence axis-aligned for a rotated box; the angle comes from the horizontal edges of the geometry (`rotation_deg` in [0, 90[, `None` without an edge).
+- Selftest: `core.list_scope_boxes_page` (one page, pagination fields present).
 
-## 4. Plan de tests
+## 4. Test plan
 
 | # | Test | Assertion |
 |---|---|---|
-| S1 | `test_m8.py::test_fragments_are_found_in_name_order_and_well_formed` | fragments triés, `core` présent, `fragment_problems == []`, `validate()` et `validate_surfaces()` passent, `CURRENT_WAVE == "M8"` |
-| S2 | `test_m8.py::test_a_fragment_module_imports_only_the_fragment_module` | dans un interpréteur neuf, importer chaque fragment n'importe ni `registry`, ni `tools.typed`, ni `mode`, ni `lint`, ni `server`, ni `client` |
-| S3 | `test_m8.py::test_every_typed_tool_has_its_arguments_and_its_script` | `ARGS`, `PAGED`, script présent, en-tête conforme (lecture, écriture, suppression) |
-| S4 | `test_m8.py::test_every_operation_is_routed_to_a_csharp_handler` | `OPS`, un `.cs` de `addin/src` porte le préfixe ; `mode` connaît les opérations qui changent |
-| S5 | `test_m8.py::test_every_fragment_tool_is_served_with_its_annotations` | annotations, `expected_document` requis et `dry_run` vrai par défaut pour les écritures, prompts servis |
+| S1 | `test_m8.py::test_fragments_are_found_in_name_order_and_well_formed` | fragments sorted, `core` present, `fragment_problems == []`, `validate()` and `validate_surfaces()` pass, `CURRENT_WAVE == "M8"` |
+| S2 | `test_m8.py::test_a_fragment_module_imports_only_the_fragment_module` | in a fresh interpreter, importing each fragment imports neither `registry`, nor `tools.typed`, nor `mode`, nor `lint`, nor `server`, nor `client` |
+| S3 | `test_m8.py::test_every_typed_tool_has_its_arguments_and_its_script` | `ARGS`, `PAGED`, script present, conforming header (read, write, delete) |
+| S4 | `test_m8.py::test_every_operation_is_routed_to_a_csharp_handler` | `OPS`, a `.cs` in `addin/src` carries the prefix; `mode` knows the operations that change |
+| S5 | `test_m8.py::test_every_fragment_tool_is_served_with_its_annotations` | annotations, `expected_document` required and `dry_run` true by default for writes, prompts served |
 | S6 | `test_m8.py::test_side_lists_take_in_every_fragment` | `DELETES`, `OVERWRITING_WRITES`, `DOCUMENT_CHANGES`, `EXCLUDED`, `lifts`, lint, `FIXED_READ_OPS` |
-| S7 | `test_m8.py::test_every_fragment_has_its_test_file_and_its_plan_notes` | `test_m8_<domaine>.py`, `recette/<domaine>.md`, `changelog/<domaine>.md` |
-| S8 | `test_m8.py` (mécanique, fragment synthétique) | chargeur trié, `_*` ignoré, refus sans `FRAGMENT` ou nom différent ; neuf règles de fragment ; opération ou code de lint partagés refusés ; outil servi et prompt servis par le serveur MCP ; erreurs d'un outil servi ; opération qui exige son document ; contrôles de selftest ok / ignoré / échoué |
-| S9 | `test_m8_core.py` | `list_scope_boxes` : spec, arguments envoyés, schéma servi, contrôle de selftest |
-| S10 | `ToolHandlerDiscoveryTests` | classe marquée trouvée et routée, ordre par nom, refus (sans constructeur, préfixe vide, préfixe chevauchant, pas un gestionnaire, deux préfixes égaux) |
-| S11 | `TypedToolTests`, `TypedToolConventionTests` | `list_scope_boxes.py` compile, conventions M7 appliquées aux scripts M8 |
-| S12 | existants | `test_m7.py` compte les 196 outils hors M8 ; `test_registry.py` admet M8 dans les vagues livrées, les suppressions et écrasements des fragments, les outils `acad_*` de vague M8 ; `test_selftest.py` ne joue pas les contrôles de fragments avec son faux add-in |
+| S7 | `test_m8.py::test_every_fragment_has_its_test_file_and_its_plan_notes` | `test_m8_<domain>.py`, `acceptance/<domain>.md`, `changelog/<domain>.md` |
+| S8 | `test_m8.py` (mechanics, synthetic fragment) | loader sorted, `_*` ignored, refusal without `FRAGMENT` or with a different name; nine fragment rules; shared operation or lint code refused; served tool and prompt served by the MCP server; errors of a served tool; operation that requires its document; selftest checks ok / skipped / failed |
+| S9 | `test_m8_core.py` | `list_scope_boxes`: spec, arguments sent, served schema, selftest check |
+| S10 | `ToolHandlerDiscoveryTests` | marked class found and routed, order by name, refusals (no constructor, empty prefix, overlapping prefix, not a handler, two equal prefixes) |
+| S11 | `TypedToolTests`, `TypedToolConventionTests` | `list_scope_boxes.py` compiles, M7 conventions applied to M8 scripts |
+| S12 | existing | `test_m7.py` counts the 196 tools outside M8; `test_registry.py` admits M8 among the shipped waves, the fragments' deletions and overwrites, the M8-wave `acad_*` tools; `test_selftest.py` does not run the fragment checks with its fake add-in |
 
-## 5. Décisions dont on est le moins sûr
+## 5. Decisions we are least sure of
 
-1. **Chargement à l'import** : les fragments sont chargés quand `registry` (et `typed`, `mode`, `lint`, `operations`) s'importent. Un fragment cassé empêche le serveur de démarrer. Choisi : échouer fort et tôt plutôt que servir un catalogue partiel ; les tests le voient avant.
-2. **Règle d'import** : vérifiée par un test en sous-processus plutôt que par une structure qui la rendrait impossible ; un agent qui l'enfreint le voit au premier `pytest`.
-3. **Listings générés** : partagés par nature ; la règle « régénérer après fusion » remplace une impossible absence de conflit.
-4. **`_common.py`** : reste partagé. Une aide nouvelle va dans le script ; l'intégrateur factorise après fusion si plusieurs domaines l'ont copiée.
-5. **Ordre des gestionnaires C#** : par nom complet de type, après les intégrés ; deux domaines ne peuvent pas partager un préfixe (refus au démarrage de l'add-in, et `test_m8.py` vérifie qu'un préfixe d'opération existe dans le code C#).
-6. **Contrôles de selftest des fragments** : ils s'exécutent dans `rift-mcp selftest` après les contrôles du socle ; le faux add-in de `test_selftest.py` ne les connaît pas, ils sont testés par domaine avec `run_fragment_checks`.
+1. **Loading at import**: the fragments are loaded when `registry` (and `typed`, `mode`, `lint`, `operations`) are imported. A broken fragment prevents the server from starting. Chosen: fail loudly and early rather than serve a partial catalogue; the tests see it first.
+2. **Import rule**: checked by a test in a subprocess rather than by a structure that would make it impossible; an agent that breaks it sees it at the first `pytest`.
+3. **Generated listings**: shared by nature; the rule "regenerate after merge" replaces an impossible absence of conflict.
+4. **`_common.py`**: stays shared. A new helper goes into the script; the integrator factors it out after merge if several domains copied it.
+5. **Order of the C# handlers**: by full type name, after the built-in ones; two domains cannot share a prefix (refusal at add-in start-up, and `test_m8.py` checks that an operation prefix exists in the C# code).
+6. **Fragment selftest checks**: they run in `rift-mcp selftest` after the foundation checks; the fake add-in of `test_selftest.py` does not know them, they are tested per domain with `run_fragment_checks`.

@@ -1,39 +1,39 @@
-# État : création de familles et parité avec l'utilisateur
+# Status: family creation and parity with the user
 
-Ouvert le 2026-11-04 à la demande du mainteneur : « RIFT doit permettre de faire tout ce qu'un humain pourrait faire », à commencer par créer n'importe quel type de famille (chargeable, système, annotation…). Points de départ : bimwright/rvt-mcp et l'extension MCP de pyRevit.
+Opened on 2026-11-04 at the maintainer's request: "RIFT must make it possible to do everything a human could do", starting with creating any kind of family (loadable, system, annotation…). Starting points: bimwright/rvt-mcp and the pyRevit MCP extension.
 
-- Porte 1 — Produit : APPROUVÉE 2026-11-04
-- Porte 2 — Architecture : APPROUVÉE 2026-11-04 (30 gestes de l'annexe validés avec)
-- Porte 3 — Conception : APPROUVÉE 2026-11-04
-- Porte 4 — Plan de tranches : APPROUVÉE 2026-11-04
+- Gate 1 — Product: APPROVED 2026-11-04
+- Gate 2 — Architecture: APPROVED 2026-11-04 (30 actions of the appendix approved with it)
+- Gate 3 — Design: APPROVED 2026-11-04
+- Gate 4 — Slice plan: APPROVED 2026-11-04
 
-## Tranches
-- [x] 1 — Balle traçante : famille vide créée, chargée, annulable (ADR-041 avant le code ; R1 tranche les incertitudes 2 et 5)
-  - 2026-11-04 : code et tests faits hors Revit (ADR-041 au journal ; `OwnedDocuments`, `WritePermits.None`, garde qui possède et referme, `RunModify`, `create_family.py`, registre, `ARGS`, selftest `family_lifecycle` / `family_keep_undo`). 2026-11-05 : R1 et R3 passés dans Revit (`05-acceptance.md`).
-  - Écart à la porte 3 : le selftest travaille sur la copie SANDBOX affichée, pas sur « un projet neuf créé par le selftest » (la cible non affichée n'arrive qu'en tranche 7).
-- [x] 2 — Famille paramétrique par corps de script, flexion, pose — code et tests hors Revit faits le 2026-11-05 (`_family.py` = module `rift_family`, `body` en Python seulement, C# reporté ; politique par usage `RunPurpose`)
-- [x] 3 — Enregistrer le `.rfa`, essai à blanc sans fichier, accord sur écrasement — code et tests faits le 2026-11-05 (`WritePermits`, `args.writes`, `files` dans le reçu, W006, accord Heimdall sur `files[].existed` et `replaced`)
-- [x] 4 — Modifier puis recharger une famille — code fait le 2026-11-05 (`edit_family`)
-- [x] 5 — Familles d'annotation et cartouche — code fait le 2026-11-05 ; `label()` ne sait que copier un label d'une famille source (l'API n'en crée pas) : **à vérifier en premier dans Revit, retour porte 1 si la copie échoue**
-- [x] 6 — Types système — code fait le 2026-11-05 (`set_type_layers`)
-- [x] 7 — Travailler dans un autre document — code fait le 2026-11-05 (`TargetResolver`, `open_document background`, `save_document save_as/overwrite`, `.rft` refusé)
-- [x] 8 — Les 30 gestes rejoués et la documentation — documentation faite le 2026-11-05 (README, PROTOCOL, SECURITY, first-session, instructions MCP, CHANGELOG) ; les 30 gestes restent à rejouer dans Revit (`05-acceptance.md` à écrire)
+## Slices
+- [x] 1 — Tracer bullet: empty family created, loaded, undoable (ADR-041 before the code; R1 settles uncertainties 2 and 5)
+  - 2026-11-04: code and tests done outside Revit (ADR-041 in the log; `OwnedDocuments`, `WritePermits.None`, guard that owns and closes again, `RunModify`, `create_family.py`, registry, `ARGS`, selftest `family_lifecycle` / `family_keep_undo`). 2026-11-05: R1 and R3 passed in Revit (`05-acceptance.md`).
+  - Deviation from gate 3: the selftest works on the SANDBOX copy shown, not on "a new project created by the selftest" (the non-shown target only arrives in slice 7).
+- [x] 2 — Parametric family from a script body, flexing, placement — code and tests outside Revit done on 2026-11-05 (`_family.py` = `rift_family` module, `body` in Python only, C# postponed; per-purpose policy `RunPurpose`)
+- [x] 3 — Save the `.rfa`, dry run without a file, agreement on overwrite — code and tests done on 2026-11-05 (`WritePermits`, `args.writes`, `files` in the receipt, W006, Heimdall agreement on `files[].existed` and `replaced`)
+- [x] 4 — Edit then reload a family — code done on 2026-11-05 (`edit_family`)
+- [x] 5 — Annotation families and title block — code done on 2026-11-05; `label()` can only copy a label from a source family (the API does not create one): **to check first in Revit, back to gate 1 if the copy fails**
+- [x] 6 — System types — code done on 2026-11-05 (`set_type_layers`)
+- [x] 7 — Work in another document — code done on 2026-11-05 (`TargetResolver`, `open_document background`, `save_document save_as/overwrite`, `.rft` refused)
+- [x] 8 — The 30 actions replayed and the documentation — documentation done on 2026-11-05 (README, PROTOCOL, SECURITY, first-session, MCP instructions, CHANGELOG); the 30 actions remain to be replayed in Revit (`05-acceptance.md` to write)
 
-Écarts à la conception (porte 3) notés le 2026-11-05 : le `body` n'accepte que l'IronPython (C# reporté) ; `label()` copie depuis une famille source au lieu d'un gabarit ; pas de classe `DocumentArgs` ni de test A11 côté add-in (validation testée côté serveur, S3) ; les outils de famille tournent avec la confiance de l'assistant (le préambule `_common.py` a dû éviter le nom `GetField`, confondu avec la réflexion par la politique).
+Deviations from the design (gate 3) noted on 2026-11-05: the `body` accepts only IronPython (C# postponed); `label()` copies from a source family instead of a template; no `DocumentArgs` class nor A11 test on the add-in side (validation tested on the server side, S3); the family tools run with the assistant's trust level (the `_common.py` preamble had to avoid the name `GetField`, mistaken for reflection by the policy).
 
-**Acceptation dans Revit faite le 2026-11-05** (`05-acceptance.md`) : selftest `family_lifecycle` / `family_keep_undo` ok ; recette `prototypes/family_recette.py` 13/13 à blanc, 18/18 en `--keep` ; critères 1, 3, 4, 6 tenus, 2 tenu avec la limite des labels (copie de même catégorie), 5 tenu (`family_gestures.py` 18/18 : les 27 gestes faisables rejoués, les 3 impossibles refusés avec équivalent). Six défauts trouvés dans Revit, corrigés et commités le jour même. Restent non vérifiés : corps C#, valeurs d'instance au rechargement.
+**Acceptance in Revit done on 2026-11-05** (`05-acceptance.md`): selftest `family_lifecycle` / `family_keep_undo` ok; acceptance script `prototypes/family_recette.py` 13/13 dry, 18/18 with `--keep`; criteria 1, 3, 4, 6 met, 2 met with the label limitation (copy within the same category), 5 met (`family_gestures.py` 18/18: the 27 feasible actions replayed, the 3 impossible ones refused with an equivalent). Six defects found in Revit, fixed and committed the same day. Still unverified: C# body, instance values on reload.
 
-Tranches 1 à 8 : faites. La fonctionnalité est livrée ; le journal de décisions porte ADR-041.
+Slices 1 to 8: done. The feature is delivered; the decision log carries ADR-041.
 
-## Décisions reportées au journal
-(aucune encore — le journal de RIFT est `docs/DECISIONS.md`, format ADR-NNN)
+## Decisions recorded in the log
+(none yet — RIFT's log is `docs/DECISIONS.md`, ADR-NNN format)
 
-## Pour une session neuve
-- Constat du 2026-11-04 (lecture du code, rien d'essayé dans Revit) : ce qui empêche aujourd'hui de créer une famille.
-  1. Aucun outil dédié : la création d'éléments est hors catalogue (ADR-027 §4).
-  2. Heimdall refuse `NewFamilyDocument` et toute ouverture ou création de document dans un script (`ScriptPolicy.DeferredMembers`, ADR-036). Trou repéré : `EditFamily` n'y est pas.
-  3. Dans les deux modes, le garde d'écriture annule enregistrer, enregistrer sous, fermer, synchroniser et exporter sur **tous** les documents pendant un script (`WriteGuard.Block`) ; les groupes posés sur les autres documents sont toujours annulés.
-  4. Le lint serveur arrête `run_modify` sur `Save/SaveAs/Close` (E011) et sur `IFailuresPreprocessor` (E014) même en Loki (seules E012 et W005 sautent en Loki) — or un préprocesseur d'échecs est nécessaire pour certaines familles (luminaires).
-  5. `save_document` refuse un document jamais enregistré ; pas d'enregistrer-sous. `open_document` sur un `.rft` ouvre le gabarit lui-même (un enregistrement l'écraserait).
-  6. Les boîtes de dialogue levées par un script sont annulées (ADR-009), `PostCommand` est refusé : les commandes qui n'existent que dans l'interface restent hors de portée.
-- Recherche bimwright / pyRevit : `00-research.md` (2026-11-04). En bref : aucun des deux n'a d'outil de création de famille ni de couches ; les motifs à reprendre sont le cycle complet d'un document de famille dans un appel (créer ou éditer → transaction → charger → fermer dans un `finally`), les options de chargement paramétrées, l'essai à blanc en deux temps et le repérage des documents ouverts. In situ : impossible par l'API.
+## For a fresh session
+- Finding of 2026-11-04 (code reading, nothing tried in Revit): what currently prevents creating a family.
+  1. No dedicated tool: element creation is outside the catalogue (ADR-027 §4).
+  2. Heimdall refuses `NewFamilyDocument` and any opening or creation of a document in a script (`ScriptPolicy.DeferredMembers`, ADR-036). Gap spotted: `EditFamily` is not in it.
+  3. In both modes, the write guard cancels save, save as, close, synchronise and export on **all** documents during a script (`WriteGuard.Block`); the groups placed on the other documents are always rolled back.
+  4. The server lint stops `run_modify` on `Save/SaveAs/Close` (E011) and on `IFailuresPreprocessor` (E014) even in Loki (only E012 and W005 are skipped in Loki) — yet a failure preprocessor is necessary for some families (lighting fixtures).
+  5. `save_document` refuses a document never saved; no save-as. `open_document` on an `.rft` opens the template itself (a save would overwrite it).
+  6. Dialog boxes raised by a script are cancelled (ADR-009), `PostCommand` is refused: commands that exist only in the user interface remain out of reach.
+- bimwright / pyRevit research: `00-research.md` (2026-11-04). In short: neither has a tool for creating families or layers; the patterns to take over are the full life cycle of a family document in one call (create or edit → transaction → load → close in a `finally`), parameterised load options, the two-stage dry run and the tracking of opened documents. In-place: impossible through the API.

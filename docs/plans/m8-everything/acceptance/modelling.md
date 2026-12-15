@@ -1,68 +1,68 @@
-## modelling — escaliers, garde-corps, ouvertures, murs-rideaux, toposolides, formes, toits par extrusion, lignes de modèle, plans de référence, DirectShape, murs, pièces et assemblages
+## modelling — stairs, railings, openings, curtain walls, toposolids, shapes, extrusion roofs, model lines, reference planes, DirectShape, walls, parts and assemblies
 
-Rien n'a été joué dans Revit (Revit appartient à l'utilisateur pendant le chantier). Les noms d'API ont tous été vérifiés par réflexion sur l'assemblage de référence Revit 2026.3 que la solution référence ; ce qui suit est du **comportement**, à jouer sur une **copie SANDBOX** d'un projet qui a deux niveaux à 3000 mm d'écart (« Niveau 1 », « Niveau 2 »), un mur de base droit, un mur-rideau sans réseau, un plancher, un toit en pente, une poutre et un type de mur empilé avec une occurrence. Mode Heimdall : chaque écriture d'abord à blanc, puis gardée avec les mêmes arguments.
+Nothing has been run in Revit (Revit belongs to the user during the work). The API names were all checked by reflection on the Revit 2026.3 reference assembly that the solution references; what follows is **behaviour**, to run on a **SANDBOX copy** of a project that has two levels 3000 mm apart (« Niveau 1 », « Niveau 2 », French install), a straight basic wall, a curtain wall without a grid, a floor, a sloped roof, a beam and a stacked wall type with one instance. Heimdall mode: each write first as a dry run, then kept with the same arguments.
 
-### 0. Préalable
-1. `rift-mcp selftest --write` sur la copie SANDBOX : `modelling.list_stairs_page` et `modelling.list_openings_page` sont `ok` ; `modelling.direct_shape_dry_run` est `ok` (volume 1,0 m³, rien ne reste dans le modèle).
-2. Les 22 outils répondent (`list_stairs {limit: 1}` rend une page, pas « tool … is not available in this build »).
+### 0. Prerequisite
+1. `rift-mcp selftest --write` on the SANDBOX copy: `modelling.list_stairs_page` and `modelling.list_openings_page` are `ok`; `modelling.direct_shape_dry_run` is `ok` (volume 1.0 m³, nothing remains in the model).
+2. The 22 tools answer (`list_stairs {limit: 1}` returns a page, not "tool … is not available in this build").
 
-### 1. Escaliers (`StairsEditScope`, point d'architecture)
-1. `create_stairs {kind: straight, base_level: "Niveau 1", top_level: "Niveau 2", start_mm: [0, 0], riser_count: 18, width_mm: 1000}` **à blanc** : la réponse donne 18 contremarches, hauteur 166,7 mm, une volée ; **après** l'appel, aucun escalier dans le modèle (`list_stairs` total inchangé), aucune transaction restée ouverte (une seconde écriture passe). Cela prouve que la portée d'édition s'emboîte dans le groupe de transactions du run et qu'elle est annulée avec lui.
-2. La même, **gardée** : une seule entrée d'annulation « Agent: … » ; Ctrl+Z la retire entière.
-3. `kind: l_shape`, puis `u_shape` (`gap_mm: 200`) : deux volées et un palier ; `landing: automatic` attendu. Mesurer que la seconde volée part du côté `turn` et que le palier fait `landing_depth_mm` (défaut : la largeur).
-4. Hauteur relative : refaire 1. avec un niveau de base à +3000 mm (Niveau 2 → Niveau 3) ; l'escalier ne doit **pas** être décalé de 3000 mm (le z de la ligne de volée est relatif à la base de l'escalier, comme les paramètres « Hauteur de base relative »).
-5. `kind: sketched` : une volée (limites gauche/droite, 18 lignes de contremarche, chemin) et un palier à `base_offset_mm: 1500` ; Revit accepte l'esquisse.
-6. `railings: true` : noter si les garde-corps sont créés **dans** la portée (champ `railings.count > 0`) ou si l'avertissement renvoie vers `create_railing` ; noter aussi si Revit ajoute de lui-même des garde-corps quand `railings: false`.
-7. Une erreur volontaire (`first_run_risers: 17` pour 18 contremarches) : refus lisible, et la portée est annulée (une écriture suivante passe, pas d'escalier fantôme).
+### 1. Stairs (`StairsEditScope`, architecture point)
+1. `create_stairs {kind: straight, base_level: "Niveau 1", top_level: "Niveau 2", start_mm: [0, 0], riser_count: 18, width_mm: 1000}` **as a dry run**: the answer gives 18 risers, height 166.7 mm, one run; **after** the call, no stairs in the model (`list_stairs` total unchanged), no transaction left open (a second write goes through). This proves that the edit scope nests inside the run's transaction group and is rolled back with it.
+2. The same, **kept**: a single undo entry "Agent: …"; Ctrl+Z removes it whole.
+3. `kind: l_shape`, then `u_shape` (`gap_mm: 200`): two runs and a landing; `landing: automatic` expected. Measure that the second run starts on the `turn` side and that the landing is `landing_depth_mm` deep (default: the width).
+4. Relative height: redo 1. with a base level at +3000 mm (Niveau 2 → Niveau 3); the stairs must **not** be offset by 3000 mm (the z of the run line is relative to the stairs' base, like the « Hauteur de base relative » parameters).
+5. `kind: sketched`: one run (left/right boundaries, 18 riser lines, path) and a landing at `base_offset_mm: 1500`; Revit accepts the sketch.
+6. `railings: true`: note whether the railings are created **inside** the scope (field `railings.count > 0`) or whether the warning points to `create_railing`; also note whether Revit adds railings by itself when `railings: false`.
+7. A deliberate error (`first_run_risers: 17` for 18 risers): readable refusal, and the scope is rolled back (a following write goes through, no ghost stairs).
 
-### 2. Garde-corps
-1. `create_railing {path_mm: [[0,0],[3000,0],[3000,2000]], level: "Niveau 1"}` : un garde-corps au niveau, longueur 5000 mm.
-2. `create_railing {host: <id de l'escalier>, position: stringer}` : posé sur le limon.
+### 2. Railings
+1. `create_railing {path_mm: [[0,0],[3000,0],[3000,2000]], level: "Niveau 1"}`: a railing on the level, length 5000 mm.
+2. `create_railing {host: <id of the stairs>, position: stringer}`: placed on the stringer.
 
-### 3. Ouvertures
-1. `create_opening {kind: shaft, base_level, top_level, boundary_mm: carré 1000}` : la trémie coupe les planchers entre les deux niveaux.
-2. `kind: host` sur le plancher, puis sur le toit en pente avec `perpendicular: true` et `false` : découpe verticale ou perpendiculaire.
-3. `kind: wall, along_mm: 1000, width_mm: 900, height_mm: 2100` sur le mur droit : ouverture mesurée 900 × 2100 à 1000 mm de l'origine du mur.
-4. `kind: structural, face: y` sur la poutre avec un profil dans son plan.
-5. `list_openings` : les quatre, avec hôte, niveaux (trémie) et emprise.
+### 3. Openings
+1. `create_opening {kind: shaft, base_level, top_level, boundary_mm: square 1000}`: the shaft cuts the floors between the two levels.
+2. `kind: host` on the floor, then on the sloped roof with `perpendicular: true` and `false`: vertical or perpendicular cut.
+3. `kind: wall, along_mm: 1000, width_mm: 900, height_mm: 2100` on the straight wall: opening measured 900 × 2100 at 1000 mm from the wall's origin.
+4. `kind: structural, face: y` on the beam with a profile in its plane.
+5. `list_openings`: all four, with host, levels (shaft) and footprint.
 
-### 4. Murs-rideaux
-1. `edit_curtain_grid {operation: add_grid_lines, direction: horizontal, positions_mm: [1200]}` puis `vertical, [1500]` sur le mur-rideau **sans** réseau : vérifier que la ligne est bien horizontale puis verticale (le script lit l'orientation et inverse U/V une fois si besoin) ; `get_curtain_grid` rend `position_mm` 1200 et 1500.
-2. `add_mullions` (toutes les lignes) : meneaux sur chaque ligne.
-3. `remove_segments {grid_lines: [id], near_mm: [...]}` : un seul segment disparaît ; `add_segments` sans point le restaure.
-4. `set_panel_types` vers une famille de porte de mur-rideau : panneau remplacé ; un panneau épinglé est désépinglé (avertissement).
-5. `get_curtain_grid {part: panels}` : `u_line` et `v_line` renseignés (paramètres `ref` de `Panel.GetRefGridLines` rendus en tuple par IronPython) ; s'ils restent `null`, le noter.
+### 4. Curtain walls
+1. `edit_curtain_grid {operation: add_grid_lines, direction: horizontal, positions_mm: [1200]}` then `vertical, [1500]` on the curtain wall **without** a grid: check that the line is indeed horizontal then vertical (the script reads the orientation and swaps U/V once if needed); `get_curtain_grid` returns `position_mm` 1200 and 1500.
+2. `add_mullions` (all lines): mullions on each line.
+3. `remove_segments {grid_lines: [id], near_mm: [...]}`: a single segment disappears; `add_segments` without a point restores it.
+4. `set_panel_types` to a curtain wall door family: panel replaced; a pinned panel is unpinned (warning).
+5. `get_curtain_grid {part: panels}`: `u_line` and `v_line` filled in (`ref` parameters of `Panel.GetRefGridLines` returned as a tuple by IronPython); if they stay `null`, note it.
 
-### 5. Toposolide et formes
-1. `create_toposolid {level, boundary_mm: carré 20 m, points_mm: 5 points dont [10000, 10000, 1500]}` : le point culmine à cote du niveau + 1500 mm.
-2. `edit_toposolid subdivide` (sous-région) puis `excavate` par un plancher : le terrain est creusé ; `remove_excavation` le rebouche.
-3. `edit_slab_shape add_points [[x, y, 300]]` sur un plancher : le point est 300 mm **au-dessus** du dessus non modifié (sémantique de `ModifySubElement`) ; `set_offsets` déplace le sommet le plus proche ; `add_split_lines` entre deux coins ; `reset` ; `get_slab_shape` les liste.
+### 5. Toposolid and shapes
+1. `create_toposolid {level, boundary_mm: 20 m square, points_mm: 5 points including [10000, 10000, 1500]}`: the point peaks at the level's elevation + 1500 mm.
+2. `edit_toposolid subdivide` (sub-region) then `excavate` by a floor: the terrain is dug out; `remove_excavation` fills it back.
+3. `edit_slab_shape add_points [[x, y, 300]]` on a floor: the point is 300 mm **above** the unmodified top (semantics of `ModifySubElement`); `set_offsets` moves the nearest vertex; `add_split_lines` between two corners; `reset`; `get_slab_shape` lists them.
 
-### 6. Toit par extrusion, lignes, plans de référence
-1. `create_extrusion_roof {level, from_mm: [0,0], to_mm: [8000,0], profile_mm: [[0,3000],[4000,5000],[8000,3000]], end_mm: 10000, name: "RP pignon"}` : plan de référence nommé créé dans le plan du niveau, toit à deux pentes sur 10 m.
-2. `create_model_lines` sur un niveau, sur « RP pignon », et sur trois points 3D ; `create_reference_plane` vertical puis par un troisième point ; un nom déjà pris est refusé.
+### 6. Extrusion roof, lines, reference planes
+1. `create_extrusion_roof {level, from_mm: [0,0], to_mm: [8000,0], profile_mm: [[0,3000],[4000,5000],[8000,3000]], end_mm: 10000, name: "RP gable"}`: named reference plane created in the level's plan, two-slope roof over 10 m.
+2. `create_model_lines` on a level, on "RP gable", and through three 3D points; `create_reference_plane` vertical then through a third point; a name already taken is refused.
 
 ### 7. DirectShape
-1. Une boîte, une extrusion et un tétraèdre fermé (`solid: true`) en Modèles génériques, nommés : sélectionnables, nomenclaturables, volume rendu.
+1. A box, an extrusion and a closed tetrahedron (`solid: true`) in Generic Models, named: selectable, schedulable, volume returned.
 
-### 8. Murs
-1. `attach_walls {walls: [mur], target: toit, location: top}` puis `detach` : hauteur rendue avant/après.
-2. `edit_wall_profile set` sur le mur droit **sans** profil (`SketchEditScope.StartWithNewSketch` dans le groupe du run) avec un pignon et une ouverture ; à blanc d'abord (mur inchangé après), puis gardé, puis `reset`. Si Revit refuse `StartWithNewSketch`, le message demande un « Modifier le profil » manuel : le noter.
-3. `create_wall_sweep` horizontal à 900 mm côté extérieur ; un `reveal` vertical à 1200 mm.
-4. `list_stacked_walls` : le type empilé, ses membres de bas en haut lus sur l'occurrence ; `{wall: id}` rend les murs membres.
+### 8. Walls
+1. `attach_walls {walls: [wall], target: roof, location: top}` then `detach`: height returned before/after.
+2. `edit_wall_profile set` on the straight wall **without** a profile (`SketchEditScope.StartWithNewSketch` in the run's group) with a gable and an opening; as a dry run first (wall unchanged afterwards), then kept, then `reset`. If Revit refuses `StartWithNewSketch`, the message asks for a manual « Modifier le profil »: note it.
+3. `create_wall_sweep` horizontal at 900 mm on the exterior side; a vertical `reveal` at 1200 mm.
+4. `list_stacked_walls`: the stacked type, its members from bottom to top read on the instance; `{wall: id}` returns the member walls.
 
-### 9. Pièces et assemblages
-1. `create_parts {elements: [mur]}` puis `divide` par un niveau et une ligne esquissée : pièces listées.
-2. `create_assembly {elements: [...], name: "ASM-01"}` : noter si le nom s'applique avant validation ou si l'avertissement renvoie vers `rename_family_type` ; garder.
-3. `create_assembly_views {assembly, views: [3d, elevation_front, part_list], sheet: true}` : vues et feuille créées ; sur un assemblage non gardé, refus lisible.
+### 9. Parts and assemblies
+1. `create_parts {elements: [wall]}` then `divide` by a level and a sketched line: parts listed.
+2. `create_assembly {elements: [...], name: "ASM-01"}`: note whether the name applies before commit or whether the warning points to `rename_family_type`; keep.
+3. `create_assembly_views {assembly, views: [3d, elevation_front, part_list], sheet: true}`: views and sheet created; on an assembly that was not kept, readable refusal.
 
-### 10. Transaction annulée par Revit (audit field-delivery R12, 2026-12-11 ; rien de joué dans Revit)
-1. Un outil `with tx(...)` dont la validation provoque une erreur Revit (ex. `create_wall` dont la courbe chevauche exactement un mur existant de même type, ou une jointure impossible) : la réponse est une erreur « Revit rolled back the transaction 'rift: …' (status RolledBack) … » avec `failure_messages` dans le reçu, `outcome` non gardé, `reason: revit_failure` ; plus aucun reçu qui annonce l'élément.
-2. `create_stairs` avec une volée trop courte pour la hauteur (ou un palier impossible) : erreur « Revit rolled back the transaction 'create_stairs' » qui cite le message Revit relevé par `WarningsRemover.errors` ; plus d'`AttributeError` sur `stairs.GetStairsRuns()`.
-3. `edit_wall_profile set` avec un contour ouvert ou qui se recoupe : même forme d'erreur (« 'edit_wall_profile' ») avec le message de Revit.
-4. Vérifier que `EditScope.Commit(pre)` rend bien `TransactionStatus` (et non `None`) dans les trois années : sinon le test de statut lève à tort ; le noter.
+### 10. Transaction rolled back by Revit (field-delivery audit R12, 2026-12-11; nothing run in Revit)
+1. A `with tx(...)` tool whose commit causes a Revit error (e.g. `create_wall` whose curve exactly overlaps an existing wall of the same type, or an impossible join): the answer is an error "Revit rolled back the transaction 'rift: …' (status RolledBack) …" with `failure_messages` in the receipt, `outcome` not kept, `reason: revit_failure`; no receipt that announces the element anymore.
+2. `create_stairs` with a run too short for the height (or an impossible landing): error "Revit rolled back the transaction 'create_stairs'" quoting the Revit message collected by `WarningsRemover.errors`; no more `AttributeError` on `stairs.GetStairsRuns()`.
+3. `edit_wall_profile set` with an open or self-intersecting outline: same form of error ("'edit_wall_profile'") with Revit's message.
+4. Check that `EditScope.Commit(pre)` does return `TransactionStatus` (and not `None`) in all three years: otherwise the status test raises wrongly; note it.
 
-### 11. Altitudes de niveau et gabarit de plan de plafond (audit field-delivery R9, R10, 2026-12-11 ; rien de joué dans Revit)
-1. Projet dont le type de niveau est en « Survey Point » (ou dont le point de base du projet est déplacé en Z) : `list_levels` rend `elevation_mm` (valeur affichée par Revit) et `internal_elevation_mm` (coordonnées internes : origine interne, celle du Z des points [x, y, z]) ; les deux diffèrent du décalage. `create_level {elevation_mm: <cote interne d'un niveau existant>}` avertit « already at » et le reçu rend les deux valeurs de la même façon.
-2. Même projet : `create_level {elevation_mm: 5000}` crée un niveau dont le Z d'un point posé dessus (`place_family_instance` avec `level`, `create_wall` sur ce niveau) est bien 5000 ; `create_room {all_enclosed: true}` et `create_room_separator` trouvent les pièces et tracent au bon Z ; `place_family_instance` sans niveau choisit le niveau situé juste sous la cote demandée.
-3. `create_level {view_plans: true, plan_template: <gabarit de plan d'étage>}` : plan d'étage avec le gabarit, plan de plafond sans gabarit et un avertissement qui cite `ceiling_template`, sans erreur. Avec `ceiling_template: <gabarit de plan de plafond>` : le plafond le reçoit. Un gabarit d'un autre type de vue : avertissement « not valid for the … », niveau et plans créés.
+### 11. Level elevations and ceiling plan template (field-delivery audit R9, R10, 2026-12-11; nothing run in Revit)
+1. Project whose level type is in "Survey Point" (or whose project base point is moved in Z): `list_levels` returns `elevation_mm` (value displayed by Revit) and `internal_elevation_mm` (internal coordinates: internal origin, the one of the Z of the points [x, y, z]); the two differ by the offset. `create_level {elevation_mm: <internal elevation of an existing level>}` warns "already at" and the receipt returns both values the same way.
+2. Same project: `create_level {elevation_mm: 5000}` creates a level on which the Z of a point placed on it (`place_family_instance` with `level`, `create_wall` on that level) is indeed 5000; `create_room {all_enclosed: true}` and `create_room_separator` find the rooms and draw at the right Z; `place_family_instance` without a level picks the level just below the requested elevation.
+3. `create_level {view_plans: true, plan_template: <floor plan template>}`: floor plan with the template, ceiling plan without a template and a warning that quotes `ceiling_template`, without error. With `ceiling_template: <ceiling plan template>`: the ceiling plan gets it. A template of another view type: warning "not valid for the …", level and plans created.

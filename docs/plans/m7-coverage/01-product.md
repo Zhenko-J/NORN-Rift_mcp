@@ -1,46 +1,46 @@
-# Porte 1 — Produit : tout ce qu'un humain fait dans Revit, par l'assistant, avec les garde-fous de RIFT
+# Gate 1 — Product: everything a human does in Revit, through the assistant, with RIFT's guard rails
 
-Date : 2026-11-05. Rédigé après les notes des quatre experts (`experts/`).
+Date: 2026-11-05. Written after the notes of the four experts (`experts/`).
 
-## Le problème, dans les mots de l'utilisateur
+## The problem, in the user's words
 
-Un modeleur BIM qui travaille avec un assistant dans Revit lui demande des choses simples : « crée les niveaux R+1 à R+3 tous les 3 m », « trace les quatre murs de la cage d'escalier », « mets une pièce dans chaque local du rez-de-chaussée et étiquette-les », « cote les façades », « fais la coupe AA et pose-la sur la feuille A101 », « est-ce que ce poteau traverse une gaine ? », « quels murs sont sur le mauvais sous-projet ? », « sors-moi les quantités de béton par niveau ». Aujourd'hui, RIFT sait gérer le gabarit, les familles et les types, mais pour tout ce qui est *modéliser et documenter un projet*, l'assistant doit écrire un script à chaque fois : plus lent, plus fragile, sans garantie de résultat identique d'une fois sur l'autre, et avec un reçu moins lisible. Les autres assistants de Revit (celui de BIMWright surtout) ont déjà un outil tout prêt pour chacun de ces gestes, mais sans essai à blanc, sans accord avant de supprimer ou d'écraser, et sans journal.
+A BIM modeller working with an assistant in Revit asks it for simple things: "create levels R+1 to R+3 every 3 m", "draw the four walls of the stair core", "put a room in every space on the ground floor and tag them", "dimension the facades", "make section AA and place it on sheet A101", "does this column go through a shaft?", "which walls are on the wrong workset?", "give me the concrete quantities per level". Today RIFT can manage the template, the families and the types, but for everything that is *modelling and documenting a project*, the assistant has to write a script every time: slower, more fragile, with no guarantee of the same result from one run to the next, and with a less readable receipt. The other Revit assistants (BIMWright's in particular) already have a ready-made tool for each of these actions, but without a dry run, without approval before deleting or overwriting, and without a log.
 
-L'utilisateur veut que RIFT fasse **tout ce que ces assistants font, et tout ce qu'un humain fait dans Revit**, mieux : chaque geste est un outil nommé, avec des arguments clairs en millimètres, un essai à blanc qui dit ce qui va changer, un reçu, une seule entrée « Annuler », et jamais un geste irréversible sans son accord.
+The user wants RIFT to do **everything these assistants do, and everything a human does in Revit**, better: each action is a named tool, with clear arguments in millimetres, a dry run that says what will change, a receipt, a single "Undo" entry, and never an irreversible action without their approval.
 
-## Ce qui sera possible, geste par geste
+## What will be possible, action by action
 
-1. **Modéliser** : niveaux, axes, murs (droits ou courbes, porteurs ou non), sols, plafonds, toits, portes, fenêtres, mobilier et tout composant posé sur un point, un hôte ou dans une vue ; déplacer, tourner, copier, symétriser, épingler ; joindre ; changer le type ; grouper ; affecter une phase ou un sous-projet ; cacher ou isoler dans une vue.
-2. **Pièces et surfaces** : lister, créer (à un point ou automatiquement dans chaque local fermé d'un niveau), tracer des séparateurs, lire les limites, les portes et fenêtres, les finitions ; surfaces.
-3. **Annoter** : étiqueter un élément ou toute une catégorie dans une vue, poser des textes, créer des cotes (alignées, linéaires, angulaires, radiales), tracer des lignes de détail et des régions, gérer les notes clés, trouver les étiquettes vides et les éléments non cotés.
-4. **Mesurer** : boîte englobante, centre, surfaces, volumes, distance entre deux éléments, ce qui se trouve dans un volume, les chevauchements et les collisions entre deux catégories, un lancer de rayon.
-5. **Organiser** : sous-projets, phases, groupes, assemblages, sélections enregistrées, sélection courante, révisions, informations du projet, point de base et de topographie, statistiques du modèle.
-6. **Documenter** : créer des vues (plan, plafond, coupe, élévation, dessin, 3D) et des cartels, régler échelle, cadrage, phase, niveau de détail ; dupliquer une feuille, lire et arranger la mise en page, jeux de feuilles, configurations d'impression et d'export, analyse des noms de vues.
-7. **Matériaux** : identité, couleur, motifs, actifs thermique et structurel, quantités par matériau.
-8. **Lire un élément** : ses relations (hôte, groupe, vue, jonctions, étiquettes, cotes, nomenclatures), un audit des familles, les formules et les éléments d'une nomenclature.
-9. **Échanger** : exports DWF, DGN, FBX, CSV/JSON des paramètres, fichier de paramètres partagés ; import ou lien d'un DWG ; lier, recharger, décharger un modèle Revit ; acquérir les coordonnées d'un lien ; fichiers récents.
-10. **Structure** : poteaux, poutres, fondations, armatures, charges, jonctions d'ossature.
-11. **Fluides et électricité** : systèmes, connecteurs, déconnexions, gaines, tuyaux, chemins de câbles, conduits, raccords, connexions, classification, tableaux électriques.
-12. **Analyses et procédures guidées** : les sept procédures composées de BIMWright (revue de collisions, aller-retour de données, normalisation des noms, documentation des pièces, jeu de feuilles, métré, nettoyage des vues) deviennent des procédures guidées où chaque étape reste visible et annulable.
-13. **Et dans tous les outils** : les longues listes se lisent page par page ; les relevés coûteux ont un budget de temps et disent ce qu'ils n'ont pas vérifié ; les outils qui écrasent quelque chose le déclarent ; une création par centaines demande l'accord.
+1. **Model**: levels, grids, walls (straight or curved, structural or not), floors, ceilings, roofs, doors, windows, furniture and any component placed on a point, a host or in a view; move, rotate, copy, mirror, pin; join; change the type; group; assign a phase or a workset; hide or isolate in a view.
+2. **Rooms and areas**: list, create (at a point or automatically in every closed space of a level), draw separators, read boundaries, doors and windows, finishes; areas.
+3. **Annotate**: tag an element or a whole category in a view, place text, create dimensions (aligned, linear, angular, radial), draw detail lines and regions, manage keynotes, find empty tags and undimensioned elements.
+4. **Measure**: bounding box, centre, areas, volumes, distance between two elements, what lies within a volume, overlaps and clashes between two categories, a ray cast.
+5. **Organise**: worksets, phases, groups, assemblies, saved selections, current selection, revisions, project information, project base point and survey point, model statistics.
+6. **Document**: create views (plan, ceiling, section, elevation, drafting, 3D) and legends, set scale, crop, phase, detail level; duplicate a sheet, read and arrange the layout, sheet sets, print and export setups, view name analysis.
+7. **Materials**: identity, colour, patterns, thermal and structural assets, quantities per material.
+8. **Read an element**: its relationships (host, group, view, joins, tags, dimensions, schedules), a family audit, the formulas and elements of a schedule.
+9. **Exchange**: DWF, DGN, FBX exports, CSV/JSON of parameters, shared parameter file; import or link a DWG; link, reload, unload a Revit model; acquire the coordinates of a link; recent files.
+10. **Structure**: columns, beams, foundations, rebar, loads, framing joins.
+11. **MEP and electrical**: systems, connectors, disconnections, ducts, pipes, cable trays, conduits, fittings, connections, classification, electrical panels.
+12. **Analyses and guided procedures**: BIMWright's seven composite procedures (clash review, data round trip, name normalisation, room documentation, sheet set, quantity take-off, view cleanup) become guided procedures in which each step stays visible and undoable.
+13. **And across all tools**: long lists are read page by page; costly surveys have a time budget and say what they did not check; tools that overwrite something declare it; a creation by the hundreds asks for approval.
 
-Ce que RIFT refusera clairement, avec l'équivalent : escaliers paramétriques, options de conception, familles en place, masses, légende vide (l'API de Revit ne les crée pas), publier des coordonnées dans un fichier lié (écrit un fichier de l'utilisateur hors de toute annulation), un dialogue dans Revit, les profils d'agence et la télémétrie d'usage propres à BIMWright.
+What RIFT will clearly refuse, with the equivalent: parametric stairs, design options, in-place families, masses, empty legend (the Revit API does not create them), publishing coordinates to a linked file (writes a user file outside any undo), a dialog in Revit, BIMWright's own office profiles and usage telemetry.
 
-> Corrigé le 2026-11-12 par ADR-043 : les escaliers paramétriques **se créent** par l'API (`StairsEditScope`) ; les laisser hors de M7 était un choix, levé en M8 (`docs/plans/m8-everything/`).
+> Corrected on 2026-11-12 by ADR-043: parametric stairs **can be created** through the API (`StairsEditScope`); leaving them out of M7 was a choice, lifted in M8 (`docs/plans/m8-everything/`).
 
-## Critères de réussite (mesurables, sur une copie jetable d'un gabarit)
+## Success criteria (measurable, on a disposable copy of a template)
 
-| # | Critère | Mesure |
+| # | Criterion | Measure |
 |---|---|---|
-| 1 | **Couverture** : chacun des 154 outils BIMWright non couverts a un sort écrit : un outil RIFT (nouveau ou étendu), une procédure guidée, ou une exclusion motivée. | Le registre généré le prouve : tout outil BIMWright est cité par un outil, un prompt ou la liste des exclus ; une vérification mécanique le contrôle en intégration continue. |
-| 2 | **Modéliser un projet mieux qu'à la main** : un projet témoin (2 niveaux, 4 axes, 4 murs, 1 sol, 1 plafond, 2 portes, 1 fenêtre, 3 pièces étiquetées, cotes des façades, 1 coupe, 1 feuille avec 2 vues et une nomenclature, 1 révision, 1 groupe, 1 sélection enregistrée) est produit en une passe. | Chaque dimension relue à ±0,5 mm, chaque surface à ±0,01 m² ; aucun avertissement Revit ajouté ; une entrée « Annuler » par geste ; la passe à blanc ne laisse rien ; la passe réelle tient en moins de 5 minutes. |
-| 3 | **Mesurer juste** : distance, boîte, centre, surfaces et volumes des éléments du projet témoin ; une collision entre deux murs qui se croisent est trouvée, et son absence après déplacement aussi. | Valeurs égales aux formules attendues (mm, m², m³) ; la collision est signalée avec les deux ids et le volume commun. |
-| 4 | **Rien d'irréversible sans accord** : décharger un lien, créer plus de 1 000 éléments d'un coup, écraser un fichier, supprimer quoi que ce soit. | En mode Heimdall, chacun de ces cas répond par une question dans le chat ; en Loki, aucun. |
-| 5 | **Lisible page par page** : toute liste longue renvoie son total, sa page et la page suivante ; un relevé de collisions à budget court dit « partiel » et ce qui reste. | Deux pages consécutives ne se recouvrent pas et couvrent tout ; `coverage: partial` apparaît avec un budget d'une seconde sur un grand modèle. |
-| 6 | **Même qualité que les outils existants** : chaque nouvel outil a ses arguments décrits, est annoté lecture/écriture/écrase, compile et est relu par les mêmes tests que les 106 outils actuels. | Build, tests unitaires et listings générés verts ; aucun nom privé dans le dépôt. |
+| 1 | **Coverage**: each of the 154 uncovered BIMWright tools has a written outcome: a RIFT tool (new or extended), a guided procedure, or a justified exclusion. | The generated registry proves it: every BIMWright tool is cited by a tool, a prompt or the exclusion list; a mechanical check verifies it in continuous integration. |
+| 2 | **Model a project better than by hand**: a test project (2 levels, 4 grids, 4 walls, 1 floor, 1 ceiling, 2 doors, 1 window, 3 tagged rooms, facade dimensions, 1 section, 1 sheet with 2 views and a schedule, 1 revision, 1 group, 1 saved selection) is produced in one pass. | Each dimension read back within ±0.5 mm, each area within ±0.01 m²; no Revit warning added; one "Undo" entry per action; the dry pass leaves nothing; the real pass takes less than 5 minutes. |
+| 3 | **Measure correctly**: distance, box, centre, areas and volumes of the test project's elements; a clash between two crossing walls is found, and so is its absence after a move. | Values equal to the expected formulas (mm, m², m³); the clash is reported with both ids and the shared volume. |
+| 4 | **Nothing irreversible without approval**: unloading a link, creating more than 1,000 elements at once, overwriting a file, deleting anything. | In Heimdall mode, each of these cases answers with a question in the chat; in Loki, none. |
+| 5 | **Readable page by page**: every long list returns its total, its page and the next page; a clash survey with a short budget says "partial" and what remains. | Two consecutive pages do not overlap and cover everything; `coverage: partial` appears with a one-second budget on a large model. |
+| 6 | **Same quality as the existing tools**: each new tool has its arguments described, is annotated read/write/overwrite, compiles and is checked by the same tests as the current 106 tools. | Build, unit tests and generated listings green; no private name in the repository. |
 
-Les critères 2 à 5 se jouent dans Revit quand il sera rouvert (`prototypes/model_recette.py`, `rift-mcp selftest`) ; le critère 1 et le critère 6 se jouent sans Revit.
+Criteria 2 to 5 are run in Revit when it is reopened (`prototypes/model_recette.py`, `rift-mcp selftest`); criterion 1 and criterion 6 are run without Revit.
 
-## L'annonce avant la fonctionnalité
+## The announcement before the feature
 
-RIFT fait maintenant dans Revit tout ce qu'un modeleur fait à la main : niveaux, axes, murs, sols, plafonds, toits, composants, pièces, étiquettes, cotes, textes, vues, coupes, feuilles, révisions, groupes, sous-projets, matériaux, liens, exports, structure et fluides — 90 outils de plus, soit 196 au total, plus 7 procédures guidées. Chaque geste s'essaie à blanc, rend un reçu, tient dans une seule entrée « Annuler », et rien d'irréversible ne se fait sans votre accord. Les relevés longs se lisent page par page et disent ce qu'ils n'ont pas eu le temps de vérifier. Ce que l'API de Revit ne permet pas (escaliers paramétriques, options de conception, familles en place) est refusé clairement, avec l'équivalent à faire.
+RIFT now does in Revit everything a modeller does by hand: levels, grids, walls, floors, ceilings, roofs, components, rooms, tags, dimensions, text, views, sections, sheets, revisions, groups, worksets, materials, links, exports, structure and MEP — 90 more tools, 196 in total, plus 7 guided procedures. Each action can be dry-run, returns a receipt, fits in a single "Undo" entry, and nothing irreversible happens without your approval. Long surveys are read page by page and say what they did not have time to check. What the Revit API does not allow (parametric stairs, design options, in-place families) is clearly refused, with the equivalent to do instead.

@@ -1,60 +1,60 @@
-# Tranches : M1 — lecture seule de bout en bout
+# Slices: M1 — read-only end to end
 
-Porte 4, rédigée le 2026-10-09 et amendée le même jour pour ADR-026 §7 (obligations à fermer avant tout écouteur, tranche 3 au plus tard). Chaque tranche est verticale (serveur → tube → add-in → Revit → retour), exécutable, et se termine par un commit avec ses tests. Les numéros de tests renvoient au plan de la porte 3. Chaque tranche qui touche Revit se recette sur une copie `SANDBOX` ; la session Revit est celle de l'utilisateur.
+Gate 4, written on 2026-10-09 and amended the same day for ADR-026 §7 (obligations to close before any listener, slice 3 at the latest). Each slice is vertical (server → pipe → add-in → Revit → back), executable, and ends with a commit with its tests. Test numbers refer to the gate 3 plan. Each slice that touches Revit goes through acceptance on a `SANDBOX` copy; the Revit session is the user's.
 
-## Tranche 1 — balle traçante : `get_context` traverse tout, la carte s'allume
+## Slice 1 — tracer bullet: `get_context` goes through everything, the card lights up
 
-**Ce qui devient vrai.** Depuis Claude Code, `get_context` renvoie le titre du document actif et la version de Revit, en passant par le vrai tube signé, le vrai dispatcher dans le contexte isolé, et la carte d'activité affiche « Assistant connecté » puis `get_context · réussi`.
+**What becomes true.** From Claude Code, `get_context` returns the title of the active document and the Revit version, going through the real signed pipe, the real dispatcher in the isolated context, and the activity card shows "Assistant connected" then `get_context · succeeded`.
 
-**Contenu.** `PipeListener` + `PipeAcl` (nom simple seulement), `RequestAuthenticator` réduit au mac (fenêtre de temps et nonces acceptés tels quels), `SecretStore` sans rotation, `DiscoveryFile.Write` sans purge, `RequestRouter` avec `health`, `lease`, `context` ; `JobTable` minimale (attente bornée, pas de `job`) ; `RevitDispatcher.Create/Enqueue/Execute` ; `ContextOp` réduit (titre, chemin, version, build) ; `ActivityCard` en code avec `ShowConnected`/`ShowResult`/`Hide` ; serveur : `discovery.list_instances` + `read_secret`, `RevitClient.call` sans renouvellement, `server.py` avec le seul outil `get_context`, enregistrement manuel dans Claude Code.
+**Content.** `PipeListener` + `PipeAcl` (simple name only), `RequestAuthenticator` reduced to the mac (time window and nonces accepted as they are), `SecretStore` without rotation, `DiscoveryFile.Write` without purge, `RequestRouter` with `health`, `lease`, `context`; minimal `JobTable` (bounded wait, no `job`); `RevitDispatcher.Create/Enqueue/Execute`; reduced `ContextOp` (title, path, version, build); `ActivityCard` in code with `ShowConnected`/`ShowResult`/`Hide`; server: `discovery.list_instances` + `read_secret`, `RevitClient.call` without renewal, `server.py` with the single tool `get_context`, manual registration in Claude Code.
 
-**Bouchonné.** `LeaseOp` accorde toujours ; pas de `psutil` ; `BusyProbe` renvoie `null` ; `Status` inchangé ; `config.json` ignoré (carte toujours active).
+**Stubbed.** `LeaseOp` always grants; no `psutil`; `BusyProbe` returns `null`; `Status` unchanged; `config.json` ignored (card always on).
 
-**Preuve.** Tests 1, 2 (partie `health`), 8 (partie `op` inconnu et `PROTOCOL_MISMATCH`), 15. Dans Revit : capture de la carte et ligne du log `alc=rift` dans `Execute` — ce qui lève les incertitudes 1 et 2 de la porte 3. Si l'une des deux tombe, on applique le repli indiqué **avant** la tranche 2.
+**Evidence.** Tests 1, 2 (`health` part), 8 (unknown `op` and `PROTOCOL_MISMATCH` part), 15. In Revit: screenshot of the card and log line `alc=rift` in `Execute` — which removes uncertainties 1 and 2 of gate 3. If either one fails, the indicated fallback is applied **before** slice 2.
 
-## Tranche 2 — un seul client, et c'est le bon
+## Slice 2 — a single client, and it is the right one
 
-**Ce qui devient vrai.** Critère 2 du produit : requête non signée → `UNAUTHORIZED` sans exécution ; nonce rejoué, horodatage hors fenêtre, dix échecs → rotation ; second assistant → `LEASE_HELD {holder}` affiché par la carte et par Status ; le serveur vérifie pid et date de création avant le premier appel et renouvelle le bail à chaque requête.
+**What becomes true.** Product criterion 2: unsigned request → `UNAUTHORIZED` without execution; replayed nonce, timestamp outside the window, ten failures → rotation; second assistant → `LEASE_HELD {holder}` shown by the card and by Status; the server checks pid and creation date before the first call and renews the lease on each request.
 
-**Contenu.** `NonceCache`, `RequestAuthenticator` complet, `SecretStore.Rotate` + `generation`, `DiscoveryFile` avec ACL et purge, `LeaseManager` complet avec `Granted`, `EnqueueUi`, `StatusReport` (détenteur, depuis), `Host.Stop` qui supprime `.json`/`.key` ; serveur : `verify_alive`, `choose_target`, `ensure_lease`, codes `NO_TARGET`/`AMBIGUOUS_TARGET`/`TARGET_CHANGED`/`TARGET_BUSY` ; `PipeHost` héberge le vrai écouteur avec `FakeHandler`.
+**Content.** `NonceCache`, full `RequestAuthenticator`, `SecretStore.Rotate` + `generation`, `DiscoveryFile` with ACL and purge, full `LeaseManager` with `Granted`, `EnqueueUi`, `StatusReport` (holder, since), `Host.Stop` which deletes `.json`/`.key`; server: `verify_alive`, `choose_target`, `ensure_lease`, codes `NO_TARGET`/`AMBIGUOUS_TARGET`/`TARGET_CHANGED`/`TARGET_BUSY`; `PipeHost` hosts the real listener with `FakeHandler`.
 
-**Preuve.** Tests 3, 4, 5, 7, 16, 18 (partie bail et erreurs transport), 21 (intégration CI complète). Dans Revit : scénarios 10 et 12 du benchmark rejoués et consignés ; carte sur `LEASE_HELD`.
+**Evidence.** Tests 3, 4, 5, 7, 16, 18 (lease and transport errors part), 21 (full CI integration). In Revit: benchmark scenarios 10 and 12 replayed and recorded; card on `LEASE_HELD`.
 
-## Tranche 3 — `run_query` qui ne peut pas abîmer la maquette
+## Slice 3 — `run_query` that cannot damage the model
 
-**Ce qui devient vrai.** Critère 3 : un script libre en mode lecture s'exécute avec la deadline coopérative ; toute écriture déguisée est annulée et signalée `rolled_back / WRITE_IN_QUERY` ; sauvegarde, export, fermeture pendant le run sont bloqués et nommés ; la pile Annuler reste vide ; une erreur de syntaxe revient avec sa ligne sans rien exécuter ; `import clr` est refusé ; un script trop long bascule en `accepted {job_id}` et se termine par `job`.
+**What becomes true.** Criterion 3: a free script in read mode runs with the cooperative deadline; any disguised write is rolled back and reported `rolled_back / WRITE_IN_QUERY`; save, export, close during the run are blocked and named; the Undo stack stays empty; a syntax error comes back with its line without executing anything; `import clr` is refused; a script that is too long switches to `accepted {job_id}` and ends with `job`.
 
-**Contenu.** `CompileOp`, `RunQueryOp`, `ReadGuard` + `DocumentClassifier`, `ImportGuard` et sous-ensemble fermé de la bibliothèque standard, `Extras` (`DB`, `UI`, `System`, `eid`), `RevitJson` + assainisseur, `RunJournal` + `Redactor`, `JobOp` + rétention, `BusyProbe` réel (`REVIT_BUSY` nommant la modale) ; **ADR-026 §7** : invariant de timeout dans `Rift.Scripting` (`Run` refusé sans hook vivant → `TIMEOUT_UNAVAILABLE`), `ExceptNarrower` par l'AST (`KeyboardInterrupt`, tuples), `BoundedWriter` 1 MiB et `result_ref` au-delà de 700 KiB ; `RiftConfig` (marqueurs sandbox, `start_timeout_s`) ; serveur : outil `run_query` (`compile` puis `run`), `wait_job`, `READ_ONLY_MODE` pour tout `mode ≠ query`.
+**Content.** `CompileOp`, `RunQueryOp`, `ReadGuard` + `DocumentClassifier`, `ImportGuard` and closed subset of the standard library, `Extras` (`DB`, `UI`, `System`, `eid`), `RevitJson` + sanitiser, `RunJournal` + `Redactor`, `JobOp` + retention, real `BusyProbe` (`REVIT_BUSY` naming the modal); **ADR-026 §7**: timeout invariant in `Rift.Scripting` (`Run` refused without a live hook → `TIMEOUT_UNAVAILABLE`), `ExceptNarrower` through the AST (`KeyboardInterrupt`, tuples), `BoundedWriter` 1 MiB and `result_ref` beyond 700 KiB; `RiftConfig` (sandbox markers, `start_timeout_s`); server: `run_query` tool (`compile` then `run`), `wait_job`, `READ_ONLY_MODE` for any `mode ≠ query`.
 
-**Preuve.** Tests 6, 8 (complet), 9, 12, 13, 14, 15a, 15b, 15c, 18 (complet), 19 (partie `run_query`). Dans Revit : test 23 (Annuler vide, `IsModified`, taille et date du fichier), scénarios 3, 8, 9, 11 du benchmark, carte sur `WRITE_IN_QUERY` et `REVIT_BUSY`.
+**Evidence.** Tests 6, 8 (full), 9, 12, 13, 14, 15a, 15b, 15c, 18 (full), 19 (`run_query` part). In Revit: test 23 (empty Undo, `IsModified`, file size and date), benchmark scenarios 3, 8, 9, 11, card on `WRITE_IN_QUERY` and `REVIT_BUSY`.
 
-## Tranche 4 — trois premiers inventaires à parité
+## Slice 4 — first three inventories at parity
 
-**Ce qui devient vrai.** `audit_template p1|p2|p3` renvoie les documents `01_vues_lignes_cartouches`, `02_notes_cotations`, `03_pochages` avec les mêmes clés et valeurs que les scripts actuels ; `write_to` les écrit à l'endroit attendu par la chaîne de comparaison.
+**What becomes true.** `audit_template p1|p2|p3` returns the documents `01_vues_lignes_cartouches`, `02_notes_cotations`, `03_pochages` with the same keys and values as the current scripts; `write_to` writes them where the comparison chain expects them.
 
-**Contenu.** `IResultCollector` + `MemoryResultCollector`, `dump` exposé au script, `PresetCatalog`, portage de p1-p3 (clé de tri `str(...)`, `_document`, `_langue`, `_generated` conservés), `AuditOp` par préset, outil `audit_template` avec `write_to` (risque `ask`), `FIXED_READ_OPS` et registre avec `risk`.
+**Content.** `IResultCollector` + `MemoryResultCollector`, `dump` exposed to the script, `PresetCatalog`, port of p1-p3 (sort key `str(...)`, `_document`, `_langue`, `_generated` kept), `AuditOp` per preset, `audit_template` tool with `write_to` (risk `ask`), `FIXED_READ_OPS` and registry with `risk`.
 
-**Preuve.** Tests 10, 11 (p1-p3), 17, 19 (partie `write_to`). Dans Revit : premier passage de `p8` puis `p9` sur les domaines 01 à 07 et 11 à 12 → comparatif vide ; **tant qu'il ne l'est pas, la tranche 5 n'ouvre pas** (incertitude 4).
+**Evidence.** Tests 10, 11 (p1-p3), 17, 19 (`write_to` part). In Revit: first pass of `p8` then `p9` on domains 01 to 07 and 11 to 12 → empty comparison; **as long as it is not empty, slice 5 does not open** (uncertainty 4).
 
-## Tranche 5 — audit complet en une demande
+## Slice 5 — full audit in one request
 
-**Ce qui devient vrai.** Critères 1 et 5 : `audit_template all` produit les six documents dont `00_TOUT.json` (fusion, résumé, légendes sur feuilles) dans un seul job avec progression, le comparatif `p9` est vide sur les douze domaines, et la durée ne dépasse pas celle de l'ancienne chaîne.
+**What becomes true.** Criteria 1 and 5: `audit_template all` produces the six documents including `00_TOUT.json` (merge, summary, legends on sheets) in a single job with progress, the `p9` comparison is empty on the twelve domains, and the duration does not exceed that of the old chain.
 
-**Contenu.** Portage de p4, p5 et de la fusion p6 lisant le collecteur, `audit.all` enchaîné avec `report_progress`, mesure de durée consignée.
+**Content.** Port of p4, p5 and of the p6 merge reading the collector, `audit.all` chained with `report_progress`, duration measurement recorded.
 
-**Preuve.** Tests 11 (complet), 19 (complet). Dans Revit : tests 24 et 25, résultats datés dans `00-status.md`.
+**Evidence.** Tests 11 (full), 19 (full). In Revit: tests 24 and 25, results dated in `00-status.md`.
 
-## Tranche 6 — installé en une commande, recette M1
+## Slice 6 — installed with one command, M1 acceptance
 
-**Ce qui devient vrai.** Critère 4 : `rift-mcp install claude` enregistre le serveur via la CLI `claude` ou affiche la commande et le bloc à coller ; `permissions --format claude` et `schemas` sont générés depuis le registre et vérifiés en CI ; le bouton Status permet de couper la carte et `config.json` la mémorise ; `doctor` dit quelle instance est vue et pourquoi pas.
+**What becomes true.** Criterion 4: `rift-mcp install claude` registers the server through the `claude` CLI or shows the command and the block to paste; `permissions --format claude` and `schemas` are generated from the registry and checked in CI; the Status button can turn off the card and `config.json` remembers it; `doctor` says which instance is seen and why not.
 
-**Contenu.** `install.py`, `cli.py` réel, `schemas --check`/`permissions --check` effectifs, table des outils du README générée, `SetActivityCard` + `StatusCommand` avec lien de commande, `shared/schemas/transport-pipe.md`, CHANGELOG, `addin/README.md`, `docs/PROTOCOL.md` final ; **ADR-026 §7** : `SHA256SUMS.txt` produit par `Stage` et vérifié en CI, ADR-002/004/008 réécrits pour le transport par tube, README et SECURITY.md disant ce qui est implémenté et ce qui est conçu.
+**Content.** `install.py`, real `cli.py`, effective `schemas --check`/`permissions --check`, README tool table generated, `SetActivityCard` + `StatusCommand` with a command link, `shared/schemas/transport-pipe.md`, CHANGELOG, `addin/README.md`, final `docs/PROTOCOL.md`; **ADR-026 §7**: `SHA256SUMS.txt` produced by `Stage` and checked in CI, ADR-002/004/008 rewritten for the pipe transport, README and SECURITY.md saying what is implemented and what is designed.
 
-**Preuve.** Tests 15d, 17 (génération), 20. Dans Revit : test 22 complet (carte sur chaque scénario), installation depuis un poste « vide » simulée par `install.ps1 -Uninstall` puis réinstallation et `install claude` ; les cinq critères de la porte 1 cochés avec leurs mesures dans `00-status.md`. Clôture de M1 et relecture de la règle d'arrêt (2 × 24 j-p).
+**Evidence.** Tests 15d, 17 (generation), 20. In Revit: full test 22 (card on each scenario), installation from an "empty" machine simulated by `install.ps1 -Uninstall` then reinstallation and `install claude`; the five criteria of gate 1 ticked with their measurements in `00-status.md`. Close of M1 and review of the stop rule (2 × 24 person-days).
 
-## Hors périmètre
+## Out of scope
 
-- `run_modify`, dry-run, Garder/Annuler, politique `auto`/`ask`, lint `parso`, `cancel` de job : M2.
-- Repli HTTP (`HttpListener`), transport asynchrone côté serveur, signature de code, MSI : v1.1 ou plus.
-- Autres versions de Revit que 2026, autres assistants que Claude Code (Claude Desktop reste une ligne de documentation), export vers Notion ou tableur, rapport fusionné : hors M1.
-- Toute copie des scripts d'extraction dans le dépôt : ils sont l'oracle, les presets en sont le portage.
+- `run_modify`, dry run, Keep/Discard, `auto`/`ask` policy, `parso` lint, job `cancel`: M2.
+- HTTP fallback (`HttpListener`), asynchronous transport on the server side, code signing, MSI: v1.1 or later.
+- Revit versions other than 2026, assistants other than Claude Code (Claude Desktop remains a documentation line), export to Notion or a spreadsheet, merged report: outside M1.
+- Any copy of the extraction scripts into the repository: they are the oracle, the presets are their port.

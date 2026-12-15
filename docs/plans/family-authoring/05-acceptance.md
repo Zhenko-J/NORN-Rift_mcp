@@ -1,88 +1,88 @@
-# Recette dans Revit — création de familles (2026-11-05)
+# Acceptance in Revit — family creation (2026-11-05)
 
-Revit 2026.3 (build 26.3.0.37), add-in `1.0.0+dcde3e9` puis correctifs serveur du même jour, mode Heimdall, document : une copie jetable du gabarit français par défaut (`RIFT_SANDBOX_family.rte`, jamais enregistrée). Scripts : `rift-mcp selftest --write --keep --pid <pid>` et `prototypes/family_recette.py` (à blanc, puis `--keep`), épinglés sur le Revit de la recette (`RIFT_PID`). Rien n'a été fait dans un document de l'utilisateur.
+Revit 2026.3 (build 26.3.0.37), add-in `1.0.0+dcde3e9` then server fixes of the same day, Heimdall mode, document: a disposable copy of the default French template (`RIFT_SANDBOX_family.rte`, never saved). Scripts: `rift-mcp selftest --write --keep --pid <pid>` and `prototypes/family_recette.py` (dry, then `--keep`), pinned to the acceptance Revit (`RIFT_PID`). Nothing was done in a user document.
 
-## Résultat par critère de la porte 1
+## Result per gate 1 criterion
 
-| # | Critère | Résultat | Preuve |
+| # | Criterion | Result | Evidence |
 |---|---|---|---|
-| 1 | Une famille paramétrique en une demande | **OK** | `create_family` « Metric Furniture » + corps `rift_family` (18 plans de référence, 7 paramètres, 10 cotes étiquetées dont 2 EQ, 2 sous-catégories, plateau + 4 pieds en boîtes verrouillées), 3 types (1600x800, 1200x600, 2000x900) tous flexés `ok` ; instance posée mesurée **1600 × 800 × 750 mm** exactement ; après `--keep` : `.rfa` écrit au chemin déclaré, famille dans le projet, 1 instance ; 1200x600 posée mesure 1200 × 600 × 720. Un seul meuble sur les trois prévus (les deux autres suivent la même voie). |
-| 2 | Familles d'annotation | **OK, avec une limite** | Symbole d'annotation générique (lignes de détail + texte) créé et posé ; étiquette de porte créée depuis « Metric Door Tag » avec un **label copié** depuis « Etiquette de porte » de la bibliothèque, posée ; cartouche A3 créé (cadre, cartouche, texte). Limite confirmée (décision incertaine 1) : l'API ne crée pas de label et ne lit ni ne change le paramètre qu'il affiche ; `F.label()` le copie depuis une famille **de même catégorie** (porte → porte, cartouche → cartouche : testé) et refuse clairement sans source ou entre catégories. Les valeurs affichées n'ont pas été vérifiées à l'écran. |
-| 3 | Types système | **OK** | Mur « Ext. Voile BA 20 » dupliqué en 5 couches (finition 15, substrat 20, **structure 200 noyau**, isolant 100, finition 15 : 350 mm, enveloppement ouvertures ExteriorAndInterior, extrémités Exterior), validé par `CompoundStructure.IsValid`, gardé et relu : épaisseurs exactes. Sol dupliqué en 2 couches (270 mm). Types de texte et de cote non rejoués (outils existants). |
-| 4 | Modifier puis recharger | **OK** | Table gardée, posée 20 fois de plus (21 instances), `edit_family` ajoute « Shelf » (oui/non), « Shelf height », deux plans, une cote, une étagère associée à « Visible », change « Top thickness » à 40 ; flexion `ok`, rechargement : **21 instances avant et après**, 3 types conservés, une entrée « Agent: edit_family ». La conservation des valeurs d'instance n'a pas été vérifiée (pas de paramètre d'instance dans le scénario). |
-| 5 | Les 30 gestes | **OK** | Rejoués par `family_recette.py` : 1, 4, 5, 6, 9, 10, 14, 15 ; par `family_gestures.py` (18/18, essais à blanc sauf 26-27) : 2, 3, 7, 8, 11, 12, 16–23, 25, 26, 27 ; existants et déjà en recette M3 : 13, 24 ; 28, 29, 30 : refus avec équivalent, rédigés dans les instructions MCP et `first-session.md`. Détail ci-dessous. |
-| 6 | Rien n'est perdu ni écrasé | **OK** | Essai à blanc de `create_family` avec `save_to` : nombre de familles et de documents identique avant/après, dossier vide, reçu `file.written: false`, document de famille `closed: true`. Après `--keep` : un seul fichier, celui annoncé. Pile d'annulation non lue (pas d'API) : le selftest `family_keep_undo` confirme une entrée « Agent: create_family ». |
+| 1 | A parametric family in one request | **OK** | `create_family` "Metric Furniture" + `rift_family` body (18 reference planes, 7 parameters, 10 labelled dimensions including 2 EQ, 2 subcategories, top + 4 legs as locked boxes), 3 types (1600x800, 1200x600, 2000x900) all flexed `ok`; placed instance measured at exactly **1600 × 800 × 750 mm**; after `--keep`: `.rfa` written to the declared path, family in the project, 1 instance; 1200x600 placed measures 1200 × 600 × 720. Only one piece of furniture out of the three planned (the other two follow the same route). |
+| 2 | Annotation families | **OK, with a limitation** | Generic annotation symbol (detail lines + text) created and placed; door tag created from "Metric Door Tag" with a **label copied** from the library's "Etiquette de porte" (French install), placed; A3 title block created (frame, title block, text). Limitation confirmed (uncertain decision 1): the API does not create a label and neither reads nor changes the parameter it shows; `F.label()` copies it from a family **of the same category** (door → door, title block → title block: tested) and refuses clearly without a source or across categories. The values shown were not checked on screen. |
+| 3 | System types | **OK** | Wall "Ext. Voile BA 20" (French install) duplicated into 5 layers (finish 15, substrate 20, **structure 200 core**, insulation 100, finish 15: 350 mm, opening wrapping ExteriorAndInterior, ends Exterior), validated by `CompoundStructure.IsValid`, kept and read back: exact thicknesses. Floor duplicated into 2 layers (270 mm). Text and dimension types not replayed (existing tools). |
+| 4 | Edit then reload | **OK** | Table kept, placed 20 more times (21 instances), `edit_family` adds "Shelf" (yes/no), "Shelf height", two planes, a dimension, a shelf associated with "Visible", changes "Top thickness" to 40; flex `ok`, reload: **21 instances before and after**, 3 types kept, one "Agent: edit_family" entry. Keeping of instance values was not checked (no instance parameter in the scenario). |
+| 5 | The 30 actions | **OK** | Replayed by `family_recette.py`: 1, 4, 5, 6, 9, 10, 14, 15; by `family_gestures.py` (18/18, dry runs except 26-27): 2, 3, 7, 8, 11, 12, 16–23, 25, 26, 27; existing and already in M3 acceptance: 13, 24; 28, 29, 30: refusal with equivalent, written in the MCP instructions and `first-session.md`. Details below. |
+| 6 | Nothing is lost or overwritten | **OK** | Dry run of `create_family` with `save_to`: number of families and documents identical before/after, folder empty, receipt `file.written: false`, family document `closed: true`. After `--keep`: a single file, the one announced. Undo stack not read (no API): the selftest `family_keep_undo` confirms one "Agent: create_family" entry. |
 
-## Les gestes 2, 3, 7, 8, 11, 12, 16–23, 25–27 (`prototypes/family_gestures.py`, 2026-11-05)
+## Actions 2, 3, 7, 8, 11, 12, 16–23, 25–27 (`prototypes/family_gestures.py`, 2026-11-05)
 
-| # | Geste | Résultat |
+| # | Action | Result |
 |---|---|---|
-| 2 | Modèle générique basé sur une face | créé depuis « Metric Generic Model face based », boîte verrouillée, flexé ok |
-| 3 | Luminaire avec source lumineuse | créé depuis « Metric Lighting Fixture », flexé, posé (boîte englobante élargie par la source lumineuse du gabarit) |
-| 7 | Composant de détail paramétrique | « Metric Detail Item » : paramètre, plan de référence, cote étiquetée, lignes de détail, région ; posé dans la vue |
-| 8 | Profil | « Metric Profile » : boucle fermée de lignes de détail, flexé |
-| 11 | Imbriquer une famille | `F.nest` charge la table `.rfa` de la recette dans une famille neuve et la pose ; posée dans le projet : 1600 × 800 × 750 |
-| 12 | Enregistrer une famille chargée dans la bibliothèque | `edit_family` sans corps, `save_to` dossier, `reload: false` : fichier annoncé `<dossier>\<famille>.rfa` |
-| 16 | Type de texte | `duplicate_family_type` sur « Note textuelle 1 » |
-| 17 | Type de cote | `duplicate_family_type` par id (trois types partagent le nom « Linear Dimension Style » : RIFT demande l'id ; le premier id est un style interne de Revit, copié tel quel) |
-| 18 | Style de ligne | `run_modify` : sous-catégorie de Lignes, épaisseur 5, couleur, motif |
-| 19 | Type de mur-rideau | `duplicate_family_type` sur « 1m x 2m » |
-| 20 | Type de garde-corps | `duplicate_family_type` sur « Type Bateau » |
-| 21 | Murs, sol, porte | `run_modify` : 4 murs, 1 sol, 1 porte dans un mur |
-| 22 | Cotes et étiquettes | `run_modify` : cote entre les faces d'un mur (5000 mm lue), porte étiquetée avec `F.tag` (texte « 1 ») |
-| 23 | Plan, coupe, élévation | `run_modify` : `ViewPlan.Create`, `ViewSection.CreateSection`, `ElevationMarker` |
-| 25 | Vue de légende | refus rédigé : l'API ne crée pas de légende vide et le document n'en a aucune à dupliquer |
-| 26 | Autre projet en arrière-plan | `open_document background` sur une seconde copie SANDBOX, puis `duplicate_family_type` avec `expected_document` = ce document non affiché |
-| 27 | Enregistrer sous | `save_document save_as` sur ce document (fichier écrit), puis `close_document` après l'accord Heimdall |
+| 2 | Face-based generic model | created from "Metric Generic Model face based", locked box, flexed ok |
+| 3 | Lighting fixture with light source | created from "Metric Lighting Fixture", flexed, placed (bounding box enlarged by the template's light source) |
+| 7 | Parametric detail component | "Metric Detail Item": parameter, reference plane, labelled dimension, detail lines, region; placed in the view |
+| 8 | Profile | "Metric Profile": closed loop of detail lines, flexed |
+| 11 | Nest a family | `F.nest` loads the acceptance run's table `.rfa` into a new family and places it; placed in the project: 1600 × 800 × 750 |
+| 12 | Save a loaded family to the library | `edit_family` without a body, `save_to` folder, `reload: false`: file announced `<folder>\<family>.rfa` |
+| 16 | Text type | `duplicate_family_type` on "Note textuelle 1" (French install) |
+| 17 | Dimension type | `duplicate_family_type` by id (three types share the name "Linear Dimension Style": RIFT asks for the id; the first id is an internal Revit style, copied as is) |
+| 18 | Line style | `run_modify`: subcategory of Lines, weight 5, colour, pattern |
+| 19 | Curtain wall type | `duplicate_family_type` on "1m x 2m" |
+| 20 | Railing type | `duplicate_family_type` on "Type Bateau" (French install) |
+| 21 | Walls, floor, door | `run_modify`: 4 walls, 1 floor, 1 door in a wall |
+| 22 | Dimensions and tags | `run_modify`: dimension between the faces of a wall (5000 mm read), door tagged with `F.tag` (text "1") |
+| 23 | Plan, section, elevation | `run_modify`: `ViewPlan.Create`, `ViewSection.CreateSection`, `ElevationMarker` |
+| 25 | Legend view | written refusal: the API does not create an empty legend and the document has none to duplicate |
+| 26 | Other project in the background | `open_document background` on a second SANDBOX copy, then `duplicate_family_type` with `expected_document` = this non-shown document |
+| 27 | Save as | `save_document save_as` on this document (file written), then `close_document` after the Heimdall agreement |
 
-## Contrôles du selftest
+## Selftest checks
 
-`family_lifecycle` ok (« family created, loaded and rolled back; 1 family document(s) closed »), `family_keep_undo` ok, `kept_change` ok, `dry_run_*` ok. Les lectures ont répondu `MODE_CHANGED` tant que le selftest ne déclarait aucun mode alors que l'add-in en tenait un (choisi par la session MCP en cours) : corrigé le même jour, le selftest suit le mode tenu.
+`family_lifecycle` ok ("family created, loaded and rolled back; 1 family document(s) closed"), `family_keep_undo` ok, `kept_change` ok, `dry_run_*` ok. Reads answered `MODE_CHANGED` as long as the selftest declared no mode while the add-in held one (chosen by the current MCP session): fixed the same day, the selftest follows the mode held.
 
-## Décisions incertaines de la porte 3, tranchées
+## Uncertain decisions of gate 3, decided
 
-1. **Labels** : copie depuis une famille source de même catégorie ; pas de création, pas de lecture du paramètre affiché. Critère 2 tenu, pas de retour en porte 1.
-2. **`LoadFamily` sous le groupe ouvert** : fonctionne (R1), pas de repli en deux temps.
-3. **Corps en script** : une table paramétrique complète tient en 32 lignes d'appels `rift_family` ; pas de description JSON nécessaire.
-4. **`SaveAs` brut en essai à blanc** : non exercé (les outils passent par `rift_family.save_as`).
-5. **Repérage des documents possédés** : `DocumentCreated` est bien levé ; `EditFamily` donne un document au titre vide, suivi et refermé quand même.
-6. **Cible non affichée** : non exercée dans Revit.
-7. **Préprocesseur** : le garde (`FailuresProcessing`) a suffi ; aucune flexion n'a levé d'avertissement.
+1. **Labels**: copy from a source family of the same category; no creation, no reading of the parameter shown. Criterion 2 met, no return to gate 1.
+2. **`LoadFamily` under the open group**: works (R1), no two-stage fallback.
+3. **Body as a script**: a complete parametric table fits in 32 lines of `rift_family` calls; no JSON description needed.
+4. **Raw `SaveAs` in a dry run**: not exercised (the tools go through `rift_family.save_as`).
+5. **Tracking of owned documents**: `DocumentCreated` is indeed raised; `EditFamily` gives a document with an empty title, tracked and closed again all the same.
+6. **Non-shown target**: not exercised in Revit.
+7. **Preprocessor**: the guard (`FailuresProcessing`) was enough; no flexing raised a warning.
 
-## Défauts trouvés dans Revit et corrigés le jour même
+## Defects found in Revit and fixed the same day
 
-- Comparer un document fermé lève une exception (`Document.Equals`) : le garde marque un document possédé fermé avant de le fermer et compare sans erreur.
-- `op: compile` compilait en usage « query » et refusait `NewFamilyDocument` à `run_modify` : il suit maintenant `args.mode`.
-- Les familles 2D dessinent dans une vue `DrawingSheet` ; un plan de référence créé dans la transaction n'a pas de référence géométrique avant régénération ; `OpeningWrappingCondition.ExteriorAndInterior` ; `CompoundStructure.IsValid` renvoie un triplet en IronPython ; un cartouche se pose en créant une feuille.
-- `call_typed` perdait `outcome` quand `save_to` manquait (variable masquée) ; le selftest lisait `documents` au mauvais niveau ; le rechargement d'une famille du modèle par `edit_family` demandait un accord d'écrasement.
+- Comparing a closed document raises an exception (`Document.Equals`): the guard marks an owned document as closed before closing it and compares without error.
+- `op: compile` compiled with the "query" purpose and refused `NewFamilyDocument` for `run_modify`: it now follows `args.mode`.
+- 2D families draw in a `DrawingSheet` view; a reference plane created in the transaction has no geometric reference before regeneration; `OpeningWrappingCondition.ExteriorAndInterior`; `CompoundStructure.IsValid` returns a triple in IronPython; a title block is placed by creating a sheet.
+- `call_typed` lost `outcome` when `save_to` was missing (shadowed variable); the selftest read `documents` at the wrong level; reloading a model family through `edit_family` asked for an overwrite agreement.
 
-## Non vérifié
+## Not verified
 
-Le corps en C#, les valeurs d'instance conservées au rechargement, et l'aspect des familles à l'écran (vérifications par mesures et reçus seulement).
+The C# body, instance values kept on reload, and the on-screen appearance of the families (checks by measurements and receipts only).
 
-## À rejouer après ADR-050 (audit field-delivery R2, R3, R19, R48, R54 ; recette T6)
+## To replay after ADR-050 (field-delivery audit R2, R3, R19, R48, R54; acceptance T6)
 
-Code et tests hors Revit le 2026-12-11 ; rien de ceci n'a été joué dans Revit.
+Code and tests outside Revit on 2026-12-11; none of this has been run in Revit.
 
-1. `create_family` avec `save_to` vers un dossier temporaire, gardé : le `.rfa` apparaît à `save_to` seulement après le choix de garder ; `files[0].written` vrai ; le dossier `%TEMP%\RIFT\stage\<run>` a disparu.
-2. Même appel avec un `body` qui lève après `save_as`, puis avec un Discard (politique `ask`) : `save_to` absent (ou, avec `overwrite` sur un fichier existant, inchangé octet pour octet) ; `files[0].written` faux ; dossier de transit supprimé.
-3. `SaveAs` d'un document possédé vers un chemin de transit pendant que le groupe de la cible est ouvert : accepté par Revit ; titre du document après coup = nom du fichier de transit (avec ou sans `.rfa` selon l'Explorateur).
-4. `create_family` sans `save_to` dans un projet qui contient déjà une famille « Family1 » : la nouvelle famille est chargée sous `name`, « Family1 » est intacte ; même nom en essai à blanc et en run.
-5. `run_modify` qui appelle `rift_family.save_as` vers un fichier existant de `writes` en essai à blanc : le reçu porte `files[].existed: true` et Heimdall demande l'accord au moment de garder.
-6. `run_modify` qui appelle `fdoc.SaveAs(chemin_de_writes)` directement, run gardé : annulé (`blocked: save_as`, note `save_as_not_staged`), rien d'écrit.
-7. `edit_family` sur un `.rfa` (`path`, `overwrite`, `body`) : le fichier source est remplacé seulement si le run est gardé (déplacement après fermeture du document).
-8. `edit_family` d'une famille du modèle **sans aucun changement** (pas de `body`) : si Revit renvoie `null` à `LoadFamily` pour une famille identique, `rift_family.load` lève désormais (« did not reload ») au lieu de renvoyer l'ancienne famille. Noter ce que Revit renvoie ; si c'est `null`, décider entre accepter ce refus ou reconnaître le cas « rien à recharger ».
-9. `DocumentSavingAs` : `e.PathName` égal, après `Path.GetFullPath`, au chemin de transit passé à `SaveAs` (sinon le garde bloque : `blocked: save_as` sans la note `save_as_not_staged`). Essayer aussi un `%TEMP%` en chemin court 8.3 si le poste en a un.
-10. Run gardé dont le déplacement échoue (cible en lecture seule, ou ouverte dans une autre application) : le client voit `outcome: committed`, `files[].written: false` et `guard_notes: [file_move_failed]` ; vérifier que l'assistant et la carte d'activité ne disent pas « enregistré » et que la famille est bien chargée dans le modèle.
-11. Deux `rift_family.save_as` vers la même cible dans un même run : le second remplace le fichier de transit, un seul fichier arrive à la cible.
+1. `create_family` with `save_to` to a temporary folder, kept: the `.rfa` appears at `save_to` only after the choice to keep; `files[0].written` true; the `%TEMP%\RIFT\stage\<run>` folder has disappeared.
+2. Same call with a `body` that raises after `save_as`, then with a Discard (`ask` policy): `save_to` absent (or, with `overwrite` on an existing file, unchanged byte for byte); `files[0].written` false; staging folder deleted.
+3. `SaveAs` of an owned document to a staging path while the target's group is open: accepted by Revit; document title afterwards = staging file name (with or without `.rfa` depending on Explorer).
+4. `create_family` without `save_to` in a project that already contains a "Family1" family: the new family is loaded under `name`, "Family1" is intact; same name in the dry run and in the run.
+5. `run_modify` that calls `rift_family.save_as` to an existing file in `writes` in a dry run: the receipt carries `files[].existed: true` and Heimdall asks for agreement when keeping.
+6. `run_modify` that calls `fdoc.SaveAs(path_from_writes)` directly, run kept: cancelled (`blocked: save_as`, note `save_as_not_staged`), nothing written.
+7. `edit_family` on an `.rfa` (`path`, `overwrite`, `body`): the source file is replaced only if the run is kept (move after the document is closed).
+8. `edit_family` of a model family **without any change** (no `body`): if Revit returns `null` from `LoadFamily` for an identical family, `rift_family.load` now raises ("did not reload") instead of returning the old family. Note what Revit returns; if it is `null`, decide between accepting this refusal or recognising the "nothing to reload" case.
+9. `DocumentSavingAs`: `e.PathName` equal, after `Path.GetFullPath`, to the staging path passed to `SaveAs` (otherwise the guard blocks: `blocked: save_as` without the `save_as_not_staged` note). Also try a `%TEMP%` as an 8.3 short path if the machine has one.
+10. Kept run whose move fails (read-only target, or open in another application): the client sees `outcome: committed`, `files[].written: false` and `guard_notes: [file_move_failed]`; check that the assistant and the activity card do not say "saved" and that the family is indeed loaded in the model.
+11. Two `rift_family.save_as` to the same target in the same run: the second replaces the staging file, a single file arrives at the target.
 
-## À rejouer après les correctifs R12, R18, R20 (audit field-delivery, 2026-12-11 ; recette T6)
+## To replay after fixes R12, R18, R20 (field-delivery audit, 2026-12-11; acceptance T6)
 
-Code et tests hors Revit (`ScriptTransactionTests`) ; rien de ceci n'a été joué dans Revit.
+Code and tests outside Revit (`ScriptTransactionTests`); none of this has been run in Revit.
 
-1. **R12** `create_family` avec un `body` qui pose une contrainte impossible dans la transaction de construction (deux cotes verrouillées contradictoires) : erreur « Revit rolled back the transaction 'rift: create_family: build' in the family » ; aucun fichier transité, rien chargé.
-2. **R18** famille à deux types dont l'un viole une contrainte (ex. « Width » = 100 alors que deux plans verrouillés imposent 300) : `flex` rend `ok` pour le type sain et le message de Revit pour l'autre ; `create_family` échoue avec « the family does not flex: … ». Vérifier dans le reçu que le garde **n'a pas** marqué `failure_rolled_back` ni `failures: true` à cause de la flexion (hypothèse : un préprocesseur qui rend `ProceedWithRollBack` avec `SetClearAfterRollback(true)` arrête le traitement avant l'événement `FailuresProcessing`) ; sinon le noter (sans conséquence pour les outils de famille, qui échouent de toute façon, mais un script `run_modify` qui appelle `F.flex` puis continue finirait en `revit_failure`).
-3. **R18** après la flexion, le type courant de la famille est celui d'avant (groupe annulé), aucune entrée ne reste dans le document de famille, aucune boîte de dialogue d'erreur n'est apparue (`dialogs` vide).
-4. **R18** un `body` qui appelle `F.flex(fdoc)` (dans la transaction de construction) : refus « call it outside a transaction » — vérifier que `Document.IsModifiable` est vrai à ce moment.
-5. **R20** `F.visibility(fdoc, solide, plan=False, coarse=False, when_cut=False)` sur une extrusion d'une famille de mobilier : boîte « Visibilité/Graphismes » de l'élément conforme (Plan/RCP décoché, Grossier décoché, « Lorsque coupé en plan/RCP » décoché). Sur une catégorie non coupable, noter si `IsShownInPlanRCPCut = False` est accepté ou lève.
-6. **R20** `F.visibility(fdoc, ligne_symbolique, fine=False)` : accepté avec le type `ViewSpecific` (sinon `ArgumentException` « not valid for symbolic curves » : essayer `Model` et corriger `_view_specific`) ; « Uniquement si l'occurrence est coupée » reste décoché par défaut ; `only_when_cut=True` le coche.
+1. **R12** `create_family` with a `body` that sets an impossible constraint in the build transaction (two contradictory locked dimensions): error "Revit rolled back the transaction 'rift: create_family: build' in the family"; no file staged, nothing loaded.
+2. **R18** family with two types, one of which violates a constraint (e.g. "Width" = 100 whereas two locked planes impose 300): `flex` returns `ok` for the sound type and Revit's message for the other; `create_family` fails with "the family does not flex: …". Check in the receipt that the guard **did not** mark `failure_rolled_back` or `failures: true` because of the flexing (hypothesis: a preprocessor that returns `ProceedWithRollBack` with `SetClearAfterRollback(true)` stops processing before the `FailuresProcessing` event); otherwise note it (no consequence for the family tools, which fail anyway, but a `run_modify` script that calls `F.flex` then continues would end in `revit_failure`).
+3. **R18** after flexing, the family's current type is the previous one (group rolled back), no entry remains in the family document, no error dialog appeared (`dialogs` empty).
+4. **R18** a `body` that calls `F.flex(fdoc)` (inside the build transaction): refusal "call it outside a transaction" — check that `Document.IsModifiable` is true at that moment.
+5. **R20** `F.visibility(fdoc, solid, plan=False, coarse=False, when_cut=False)` on an extrusion of a furniture family: the element's "Visibilité/Graphismes" dialog (French install; "Visibility/Graphics") matches (Plan/RCP unchecked, Coarse unchecked, "Lorsque coupé en plan/RCP" unchecked). On a non-cuttable category, note whether `IsShownInPlanRCPCut = False` is accepted or raises.
+6. **R20** `F.visibility(fdoc, symbolic_line, fine=False)`: accepted with the `ViewSpecific` type (otherwise `ArgumentException` "not valid for symbolic curves": try `Model` and fix `_view_specific`); "Uniquement si l'occurrence est coupée" (French install) stays unchecked by default; `only_when_cut=True` checks it.
