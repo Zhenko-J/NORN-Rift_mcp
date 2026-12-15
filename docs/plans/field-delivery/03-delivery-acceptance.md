@@ -10,7 +10,7 @@ Heimdall par défaut pour les points qui parlent d'accord ou d'essai à blanc. C
 1. `get_context` : document actif = la copie SANDBOX, sinon arrêt.
 2. `uv run --directory server rift-mcp selftest --tools` : chaque échec devient un `T-n`.
 
-## 1. Fichiers de recette M8 (`docs/plans/m8-everything/recette/`)
+## 1. Fichiers de recette M8 (`docs/plans/m8-everything/acceptance/`)
 
 Jouer dans cet ordre, tous les points de chaque fichier :
 
@@ -23,7 +23,7 @@ Jouer dans cet ordre, tous les points de chaque fichier :
 6. `editing_annotation_views.md` (cotes de murs et alignement, R14/R15/R16)
 7. `settings_schedules_worksharing_documents.md` : **nomenclatures et `save_document_as` seulement**
 
-## 2. Familles (`docs/plans/family-authoring/05-recette.md`)
+## 2. Familles (`docs/plans/family-authoring/05-acceptance.md`)
 
 1. Un aller-retour `create_family` → `edit_family` (table paramétrique, `save_to` vers un dossier temporaire).
 2. Section « À rejouer après ADR-050 » : les **11** points, dans l'ordre. Points à risque : 3 (`SaveAs` vers le transit

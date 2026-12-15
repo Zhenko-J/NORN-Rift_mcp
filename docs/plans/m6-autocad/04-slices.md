@@ -1,6 +1,6 @@
 # Plan de tranches : M6 — RIFT dans AutoCAD
 
-Rédigé le 2026-10-29 après approbation de la porte 3. Chaque tranche va de l'assistant au dessin et se termine par quelque chose qu'on peut lancer. Numéros de tests et de contrôles : ceux de `03-conception.md`.
+Rédigé le 2026-10-29 après approbation de la porte 3. Chaque tranche va de l'assistant au dessin et se termine par quelque chose qu'on peut lancer. Numéros de tests et de contrôles : ceux de `03-design.md`.
 
 **Avant la première ligne de code** : ADR-038 (RIFT multi-logiciel, profil d'hôte, outils `acad_*`, protocole 2.1) et ADR-039 (garde et annulation dans AutoCAD, limites) entrent dans `docs/DECISIONS.md`, avec les points tranchés en portes 2 et 3. Les incertitudes y sont écrites comme telles ; la tranche 1 les met à jour.
 

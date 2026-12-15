@@ -26,4 +26,4 @@ Un expert BIM doit pouvoir modéliser un projet (niveaux, axes, murs, sols, piè
 
 ## Livrables
 
-Un fichier Markdown en français par expert dans `docs/plans/m7-coverage/experts/` : `A-couverture-ergonomie.md`, `B-api-revit.md`, `C-securite-gardes.md`, `D-tests-recette.md`. Tableaux à colonnes homogènes ; chaque affirmation sur l'API notée *sûre* (connue, documentée) ou *à vérifier dans Revit* ; pas de code d'implémentation, mais des signatures, des appels d'API et des listes d'arguments exacts.
+Un fichier Markdown en français par expert dans `docs/plans/m7-coverage/experts/` : `A-coverage-ergonomics.md`, `B-revit-api.md`, `C-security-guards.md`, `D-tests-acceptance.md`. Tableaux à colonnes homogènes ; chaque affirmation sur l'API notée *sûre* (connue, documentée) ou *à vérifier dans Revit* ; pas de code d'implémentation, mais des signatures, des appels d'API et des listes d'arguments exacts.

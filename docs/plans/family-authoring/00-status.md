@@ -9,7 +9,7 @@ Ouvert le 2026-11-04 à la demande du mainteneur : « RIFT doit permettre de fai
 
 ## Tranches
 - [x] 1 — Balle traçante : famille vide créée, chargée, annulable (ADR-041 avant le code ; R1 tranche les incertitudes 2 et 5)
-  - 2026-11-04 : code et tests faits hors Revit (ADR-041 au journal ; `OwnedDocuments`, `WritePermits.None`, garde qui possède et referme, `RunModify`, `create_family.py`, registre, `ARGS`, selftest `family_lifecycle` / `family_keep_undo`). 2026-11-05 : R1 et R3 passés dans Revit (`05-recette.md`).
+  - 2026-11-04 : code et tests faits hors Revit (ADR-041 au journal ; `OwnedDocuments`, `WritePermits.None`, garde qui possède et referme, `RunModify`, `create_family.py`, registre, `ARGS`, selftest `family_lifecycle` / `family_keep_undo`). 2026-11-05 : R1 et R3 passés dans Revit (`05-acceptance.md`).
   - Écart à la porte 3 : le selftest travaille sur la copie SANDBOX affichée, pas sur « un projet neuf créé par le selftest » (la cible non affichée n'arrive qu'en tranche 7).
 - [x] 2 — Famille paramétrique par corps de script, flexion, pose — code et tests hors Revit faits le 2026-11-05 (`_family.py` = module `rift_family`, `body` en Python seulement, C# reporté ; politique par usage `RunPurpose`)
 - [x] 3 — Enregistrer le `.rfa`, essai à blanc sans fichier, accord sur écrasement — code et tests faits le 2026-11-05 (`WritePermits`, `args.writes`, `files` dans le reçu, W006, accord Heimdall sur `files[].existed` et `replaced`)
@@ -17,11 +17,11 @@ Ouvert le 2026-11-04 à la demande du mainteneur : « RIFT doit permettre de fai
 - [x] 5 — Familles d'annotation et cartouche — code fait le 2026-11-05 ; `label()` ne sait que copier un label d'une famille source (l'API n'en crée pas) : **à vérifier en premier dans Revit, retour porte 1 si la copie échoue**
 - [x] 6 — Types système — code fait le 2026-11-05 (`set_type_layers`)
 - [x] 7 — Travailler dans un autre document — code fait le 2026-11-05 (`TargetResolver`, `open_document background`, `save_document save_as/overwrite`, `.rft` refusé)
-- [x] 8 — Les 30 gestes rejoués et la documentation — documentation faite le 2026-11-05 (README, PROTOCOL, SECURITY, first-session, instructions MCP, CHANGELOG) ; les 30 gestes restent à rejouer dans Revit (`05-recette.md` à écrire)
+- [x] 8 — Les 30 gestes rejoués et la documentation — documentation faite le 2026-11-05 (README, PROTOCOL, SECURITY, first-session, instructions MCP, CHANGELOG) ; les 30 gestes restent à rejouer dans Revit (`05-acceptance.md` à écrire)
 
 Écarts à la conception (porte 3) notés le 2026-11-05 : le `body` n'accepte que l'IronPython (C# reporté) ; `label()` copie depuis une famille source au lieu d'un gabarit ; pas de classe `DocumentArgs` ni de test A11 côté add-in (validation testée côté serveur, S3) ; les outils de famille tournent avec la confiance de l'assistant (le préambule `_common.py` a dû éviter le nom `GetField`, confondu avec la réflexion par la politique).
 
-**Acceptation dans Revit faite le 2026-11-05** (`05-recette.md`) : selftest `family_lifecycle` / `family_keep_undo` ok ; recette `prototypes/family_recette.py` 13/13 à blanc, 18/18 en `--keep` ; critères 1, 3, 4, 6 tenus, 2 tenu avec la limite des labels (copie de même catégorie), 5 tenu (`family_gestures.py` 18/18 : les 27 gestes faisables rejoués, les 3 impossibles refusés avec équivalent). Six défauts trouvés dans Revit, corrigés et commités le jour même. Restent non vérifiés : corps C#, valeurs d'instance au rechargement.
+**Acceptation dans Revit faite le 2026-11-05** (`05-acceptance.md`) : selftest `family_lifecycle` / `family_keep_undo` ok ; recette `prototypes/family_recette.py` 13/13 à blanc, 18/18 en `--keep` ; critères 1, 3, 4, 6 tenus, 2 tenu avec la limite des labels (copie de même catégorie), 5 tenu (`family_gestures.py` 18/18 : les 27 gestes faisables rejoués, les 3 impossibles refusés avec équivalent). Six défauts trouvés dans Revit, corrigés et commités le jour même. Restent non vérifiés : corps C#, valeurs d'instance au rechargement.
 
 Tranches 1 à 8 : faites. La fonctionnalité est livrée ; le journal de décisions porte ADR-041.
 
@@ -36,4 +36,4 @@ Tranches 1 à 8 : faites. La fonctionnalité est livrée ; le journal de décisi
   4. Le lint serveur arrête `run_modify` sur `Save/SaveAs/Close` (E011) et sur `IFailuresPreprocessor` (E014) même en Loki (seules E012 et W005 sautent en Loki) — or un préprocesseur d'échecs est nécessaire pour certaines familles (luminaires).
   5. `save_document` refuse un document jamais enregistré ; pas d'enregistrer-sous. `open_document` sur un `.rft` ouvre le gabarit lui-même (un enregistrement l'écraserait).
   6. Les boîtes de dialogue levées par un script sont annulées (ADR-009), `PostCommand` est refusé : les commandes qui n'existent que dans l'interface restent hors de portée.
-- Recherche bimwright / pyRevit : `00-recherche.md` (2026-11-04). En bref : aucun des deux n'a d'outil de création de famille ni de couches ; les motifs à reprendre sont le cycle complet d'un document de famille dans un appel (créer ou éditer → transaction → charger → fermer dans un `finally`), les options de chargement paramétrées, l'essai à blanc en deux temps et le repérage des documents ouverts. In situ : impossible par l'API.
+- Recherche bimwright / pyRevit : `00-research.md` (2026-11-04). En bref : aucun des deux n'a d'outil de création de famille ni de couches ; les motifs à reprendre sont le cycle complet d'un document de famille dans un appel (créer ou éditer → transaction → charger → fermer dans un `finally`), les options de chargement paramétrées, l'essai à blanc en deux temps et le repérage des documents ouverts. In situ : impossible par l'API.

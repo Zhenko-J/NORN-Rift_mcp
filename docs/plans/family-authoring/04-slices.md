@@ -60,7 +60,7 @@ Règles communes à chaque tranche :
 
 **Ce qui devient vrai** : instructions MCP et `agents/first-session.md` (quand utiliser chaque outil, impossibilités et équivalents), `docs/PROTOCOL.md` (`args.writes`, `documents`, `files`), README régénéré, `SECURITY.md` (documents possédés, chemins d'écriture déclarés), `CHANGELOG.md`.
 
-**Tests** : dans Revit, la liste des 30 gestes rejouée par l'assistant (critère 5) : chacun fait sans geste manuel, ou refusé avec l'explication et l'équivalent ; critère 6 rejoué sur tous les scénarios des tranches 2 à 7. Résultat consigné dans `docs/plans/family-authoring/05-recette.md`.
+**Tests** : dans Revit, la liste des 30 gestes rejouée par l'assistant (critère 5) : chacun fait sans geste manuel, ou refusé avec l'explication et l'équivalent ; critère 6 rejoué sur tous les scénarios des tranches 2 à 7. Résultat consigné dans `docs/plans/family-authoring/05-acceptance.md`.
 
 ## Hors périmètre
 

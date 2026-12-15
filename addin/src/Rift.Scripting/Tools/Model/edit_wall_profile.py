@@ -2,7 +2,7 @@
 # Edit the elevation profile of a straight wall (M8 modelling): replace its profile by a closed outline drawn along the
 # wall (SketchEditScope), or reset it to a rectangle. inputs: wall, operation=set, profile_mm ([u, h]: u along the wall
 # from its start, h above its base), openings_mm (inner loops, same coordinates)
-# How it nests (to check in Revit, recette/modelling.md): a wall without an edited profile first gets one from
+# How it nests (to check in Revit, acceptance/modelling.md): a wall without an edited profile first gets one from
 # Wall.CreateProfileSketch() in a first pass of the tool's transaction; the sketch edit scope then starts on
 # wall.SketchId while no transaction is open, inside the run's transaction group; a second pass of the transaction
 # replaces the sketch lines; the scope is then committed, or cancelled in finally on any error. A dry run rolls back

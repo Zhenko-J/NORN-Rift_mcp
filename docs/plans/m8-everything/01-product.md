@@ -40,7 +40,7 @@ Correction de M7 : la porte 1 de M7 disait que l'API de Revit ne crée pas d'esc
 | 1 | **Ajouter un outil n'édite aucun fichier partagé.** | Le socle le prouve avec `list_scope_boxes` : un fragment, un script, un fichier de test, deux notes de plan, plus les listings régénérés. Les branches des domaines fusionnent sans conflit hors listings générés (régénérés après fusion). |
 | 2 | **Mêmes garanties qu'en M7.** | `registry.validate()` applique ADR-012 et les règles de fragment à chaque outil M8 ; `test_m8.py` vérifie arguments, script ou gestionnaire, annotations, notes de plan ; les conventions des scripts M7 s'appliquent aux scripts M8. |
 | 3 | **Chaque domaine livre ce que sa section promet**, ou écrit pourquoi pas (exclusion motivée, report). | `changelog/<domaine>.md` et `recette/<domaine>.md` de chaque domaine. |
-| 4 | **Joué dans Revit avant d'être dit accepté.** | `05-recette.md` assemblé, joué sur une copie SANDBOX, coché avec date et résultat. |
+| 4 | **Joué dans Revit avant d'être dit accepté.** | `05-acceptance.md` assemblé, joué sur une copie SANDBOX, coché avec date et résultat. |
 | 5 | **Rien de privé.** | `tools/check_private_terms.ps1` passe sur chaque branche. |
 
 ## L'annonce avant la fonctionnalité

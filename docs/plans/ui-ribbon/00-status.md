@@ -2,10 +2,10 @@
 
 Chantier séparé ouvert le 2026-10-12 en application d'ADR-026 §5. Il a ses propres portes et ne bloque jamais M1-M2 : **conception seulement** tant que M2 n'est pas livré. Seule la carte d'activité (ADR-023) est livrée avec M1.
 
-- Porte 1 — Produit : APPROUVÉE 2026-10-13 (`01-produit.md`) — noms (RIFT dans l'onglet NORN), Z_D01 partout, carte sans numéral, pastille rouge pour les échecs : questions ouvertes toutes tranchées
+- Porte 1 — Produit : APPROUVÉE 2026-10-13 (`01-product.md`) — noms (RIFT dans l'onglet NORN), Z_D01 partout, carte sans numéral, pastille rouge pour les échecs : questions ouvertes toutes tranchées
 - Porte 2 — Architecture : APPROUVÉE 2026-10-13 (`02-architecture.md`) — les 8 points retenus tels que proposés (option (a) pour le point 5) ; porte 1 retouchée en conséquence (`THIS SESSION`, `copy log path`) ; → ADR-029
-- Porte 3 — Conception : APPROUVÉE 2026-10-13 (`03-conception.md`) — projet `Rift.Ui` retenu, pastille vide pour `PAUSED` confirmée ; → amendement d'ADR-029 (§9-10)
-- Porte 4 — Plan de tranches : APPROUVÉE 2026-10-13 (`04-tranches.md`) — 6 tranches, balle traçante = pause de bout en bout ; aucune n'ouvre avant la livraison de M2 (prochaine étape du chantier : tranche 1, après M2)
+- Porte 3 — Conception : APPROUVÉE 2026-10-13 (`03-design.md`) — projet `Rift.Ui` retenu, pastille vide pour `PAUSED` confirmée ; → amendement d'ADR-029 (§9-10)
+- Porte 4 — Plan de tranches : APPROUVÉE 2026-10-13 (`04-slices.md`) — 6 tranches, balle traçante = pause de bout en bout ; aucune n'ouvre avant la livraison de M2 (prochaine étape du chantier : tranche 1, après M2)
 
 ## Tranches
 - [x] Tranche 1 — balle traçante : un clic met l'assistant en pause, la carte le dit (`Rift.Ui`, `PauseGate`, ruban dans `Rift.Revit`, `PAUSED` côté client)

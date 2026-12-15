@@ -4,15 +4,15 @@ Ouvert le 2026-11-05 à la demande du mainteneur, après le comparatif du même 
 
 Le mainteneur a demandé l'enchaînement des quatre portes et des tranches sans validation intermédiaire (« lance-toi et fais-moi ça ») : chaque porte est écrite, résumée dans `00-status.md`, puis la suivante commence ; il peut rouvrir n'importe quelle porte.
 
-- Porte 1 — Produit : écrite 2026-11-05 (`01-produit.md`), enchaînée sans validation sur demande du mainteneur
+- Porte 1 — Produit : écrite 2026-11-05 (`01-product.md`), enchaînée sans validation sur demande du mainteneur
 - Porte 2 — Architecture : écrite 2026-11-05 (`02-architecture.md`, arbitrages de l'expert A tranchés)
-- Porte 3 — Conception : écrite 2026-11-05 (`03-conception.md`)
-- Porte 4 — Plan de tranches : écrite 2026-11-05 (`04-tranches.md`, 8 tranches)
+- Porte 3 — Conception : écrite 2026-11-05 (`03-design.md`)
+- Porte 4 — Plan de tranches : écrite 2026-11-05 (`04-slices.md`, 8 tranches)
 
 Le mainteneur peut rouvrir chaque porte ; un retour arrière se note ici.
 
 ## Équipe d'experts (2026-11-05)
-Brief commun : `experts/00-brief.md`. Notes : `experts/A-couverture-ergonomie.md`, `experts/B-api-revit.md`, `experts/C-securite-gardes.md`, `experts/D-tests-recette.md`.
+Brief commun : `experts/00-brief.md`. Notes : `experts/A-coverage-ergonomics.md`, `experts/B-revit-api.md`, `experts/C-security-guards.md`, `experts/D-tests-acceptance.md`.
 
 ## Tranches
 Toutes codées et vérifiées hors Revit le 2026-11-05 ; **aucune jouée dans Revit** (Revit fermé). Vérifications : build `Release R26` sans erreur ; 1 833 tests xUnit (dont `TypedToolConventionTests` sur chaque script M7, politique `OutsideUndoMembers`, refus de coexistence) ; 337 tests serveur (dont `test_m7.py` : couverture des 233 outils rvt-mcp, arguments et script de chaque outil typé, bornes, chemins, seuil d'accord, liens, fichiers serveur, prompts, lint, `--toolsets`) ; `rift-mcp tools|schemas|permissions --check` et pamphlet à jour ; termes privés : aucun.
@@ -23,9 +23,9 @@ Toutes codées et vérifiées hors Revit le 2026-11-05 ; **aucune jouée dans Re
 - [x] 5 — Documenter, matériaux, lecture d'élément (14 outils), extensions de 10 outils existants
 - [x] 6 — Échanger : `export_views`, `LinkOp` (`link_model`, `reload_link`, `unload_link`), `import_cad`, `acquire_shared_coordinates`, `list_links`, `files.py` ; coexistence sur save/close/sync/liens ; `OutsideUndoMembers` ; lint E015–E018, W007–W010
 - [x] 7 — Structure et MEP (16 outils)
-- [x] 8 — 7 prompts, `--toolsets`, instructions MCP (4 565 caractères), CHANGELOG, PROTOCOL, SECURITY, first-session, selftest (`paginated_read`, `model_create_dry_run`), `05-recette.md` (43 points « to check in Revit » des scripts + 9 des portes)
+- [x] 8 — 7 prompts, `--toolsets`, instructions MCP (4 565 caractères), CHANGELOG, PROTOCOL, SECURITY, first-session, selftest (`paginated_read`, `model_create_dry_run`), `05-acceptance.md` (43 points « to check in Revit » des scripts + 9 des portes)
 
-Écarts : les scripts ont été écrits par huit agents en parallèle sur le brief commun, puis contrôlés par les tests de convention et de compilation (pas relus ligne à ligne) ; `prototypes/model_recette.py` n'est pas écrit (le scénario est dans `05-recette.md`) ; `acad_find_entities` et `get_change_records` n'ont pas reçu `offset`.
+Écarts : les scripts ont été écrits par huit agents en parallèle sur le brief commun, puis contrôlés par les tests de convention et de compilation (pas relus ligne à ligne) ; `prototypes/model_recette.py` n'est pas écrit (le scénario est dans `05-acceptance.md`) ; `acad_find_entities` et `get_change_records` n'ont pas reçu `offset`.
 
 Ruptures de forme : `survey` rend `{targets, coverage, …}` au lieu d'une liste ; `list_shared_parameters` rend `{parameters, …}` au lieu d'une liste (aucun lecteur dans le serveur).
 
