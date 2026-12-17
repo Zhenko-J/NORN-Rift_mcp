@@ -26,7 +26,7 @@ The wire protocol is documented in [docs/PROTOCOL.md](PROTOCOL.md), with a norma
 | Revit | Autodesk Revit 2025, 2026 or 2027 (see [supported Revit years](#supported-revit-years-in-detail)); only 2026 has been exercised inside Revit. |
 | AutoCAD (optional) | AutoCAD 2026, for the `acad_*` tools (milestones M6 and M8). |
 | Building the add-in | .NET SDK 8.0.400 or later for Revit 2025 and 2026; .NET SDK 10 for Revit 2027 (`addin/global.json` rolls forward to the newest SDK installed, which then builds every year). Revit does not need to be installed for the build. |
-| Installing the add-in | PowerShell 7 (`pwsh`). Revit must be closed. |
+| Installing the add-in | PowerShell 7 (`pwsh`). Revit must be closed. With `setup.ps1 -FromRelease` the add-in comes from a [release](#releases) and no .NET SDK is needed. |
 | Server | Python 3.13 and [uv](https://docs.astral.sh/uv/) |
 | MCP client | Any stdio MCP client. `rift-mcp install claude` automates the Claude Code setup; other clients get a config block to paste. |
 
@@ -42,6 +42,28 @@ One build per year, each installed in its own `%APPDATA%\Autodesk\Revit\Addins\<
 | 2024 and earlier | .NET Framework 4.8 | none | Not supported: the add-in isolates its dependencies in an `AssemblyLoadContext` (ADR-021), which .NET Framework does not have, and its code needs .NET 8. |
 
 The C# code compiles per year with constants `REVIT2025`, `REVIT2026`, `REVIT2027` and `REVIT2025_OR_GREATER`… The IronPython tool scripts are shared by every year: `ScriptApiYearsTests` checks them against the Revit API names that differ between the years (generated from the reference assemblies by `tools/revit_api_years`), and a script that uses one handles it at run time and declares it with a `# rift-years:` line. The server needs nothing per year: it reads the Revit version from the add-in's discovery record (`rift-mcp doctor`, `list_targets`, `get_context`).
+
+## Releases
+
+A tag `v<version>` runs `.github/workflows/release.yml`. It refuses a tag that is not the version of `addin/Directory.Build.props` and `server/pyproject.toml`, or a version without a section in `CHANGELOG.md` (`tools/release_check.py`); it then runs the jobs of `ci.yml`, packs what they staged (`tools/package_release.ps1`) and attaches to the GitHub release of the tag:
+
+| File | Content | Unpacks into |
+|---|---|---|
+| `rift-<version>-revit-<year>.zip` (2025, 2026, 2027) | `rift.addin` and the `rift` folder, with its own `SHA256SUMS.txt` | `%APPDATA%\Autodesk\Revit\Addins\<year>\` |
+| `rift-<version>-autocad-2026.zip` | `RIFT.bundle` | `%APPDATA%\Autodesk\ApplicationPlugins\` |
+| `SHA256SUMS.txt` | the SHA-256 of each zip, one `<hash>  <file>` line per zip | — |
+
+The release notes are the section of that version in `CHANGELOG.md`. When the repository variable `PUBLISH_PYPI` is `true`, the same run publishes the server (`rift-mcp`, sdist and wheel built by `uv build`) on PyPI by trusted publishing, without a stored token. Started by hand from the Actions tab, the workflow is a rehearsal: it builds and packs, keeps the files as run artifacts and publishes nothing.
+
+Installing from a release:
+
+| Command | What it does |
+|---|---|
+| `pwsh -File setup.ps1 -FromRelease [version]` | The whole installation, with the add-in of the latest release (or of `version`, `1.1.0` or `v1.1.0`) instead of a local build. Every zip is checked against `SHA256SUMS.txt` before any is unpacked; a mismatch stops the installation and nothing is installed. |
+| `pwsh -File setup.ps1 -ReleaseDir <folder>` | The same from a folder that already holds `SHA256SUMS.txt` and the zips: nothing is downloaded. With `-CheckOnly`, the hashes are verified and nothing is unpacked. |
+| `pwsh -File tools/get_release.ps1 -Years 2026 [-Acad] [-Version V] [-ReleaseDir DIR] -Destination DIR` | The download-and-verify step alone: unpacks into `DIR\<year>\` and `DIR\acad-2026\`, the layout `install.ps1 -Source DIR` and `tools\dev-deploy-acad.ps1 -Source DIR\acad-2026\RIFT.bundle` read. `-VerifyOnly` checks the hashes and unpacks nothing; `-BaseUrl` serves a fork or a mirror. |
+
+`SHA256SUMS.txt` and the zips come from the same release: the check tells an incomplete or altered download from the published file. It does not prove who published the release.
 
 ## Prompts and resources
 

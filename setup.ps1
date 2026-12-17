@@ -13,6 +13,18 @@
 
   Steps: 1 checks, 2 build the add-in, 3 install the add-in (Revit, and AutoCAD when present), 4 set up the server,
   5 register in Claude Code, 6 verify, 7 next steps.
+
+  With -FromRelease, step 2 does not build: it takes the built add-in of a release (one zip per Revit year, one for
+  AutoCAD), checks each zip against the release's SHA256SUMS.txt (tools\get_release.ps1) and step 3 installs it as it
+  installs a local build. The .NET SDK is then not needed.
+.PARAMETER FromRelease
+  Installs the add-in built by a release instead of building it: -FromRelease takes the latest release,
+  -FromRelease 1.1.0 that version. A zip whose SHA-256 differs from SHA256SUMS.txt stops the installation.
+.PARAMETER ReleaseVersion
+  The version that follows -FromRelease (1.1.0 or v1.1.0). Not meant to be named: write -FromRelease 1.1.0.
+.PARAMETER ReleaseDir
+  A folder that already holds the files of a release (the zips and SHA256SUMS.txt), for a machine without network
+  access: nothing is downloaded. Implies -FromRelease; with -CheckOnly the hashes are checked and nothing is unpacked.
 .PARAMETER Year
   Revit version(s) to install for: 2025, 2026, 2027 (the years of RiftRevitYears in addin\Directory.Build.props). Default:
   every one of them installed on this machine. Each year is built in its own configuration ("Release R25", "Release R26",
@@ -35,8 +47,8 @@
   writes asked first). A backup of the settings file is written first; other rules are kept.
 .PARAMETER PermissionProfile
   With -WithPermissions: 'ask' (default) asks in Claude Code before scripts and writes; 'session' asks nothing in Claude
-  Code and relies on the session window RIFT shows in Revit at the start of each assistant session (SANDBOX copies or the
-  active project, full auto or supervised with Keep/Discard in Revit).
+  Code and relies on the working mode of the session (Loki by default, Heimdall on request, ADR-054): nothing is asked
+  in Revit.
 .PARAMETER DefaultMode
   Writes the working mode a session starts in (the default_mode key of the add-in's config.json, ADR-054): 'loki'
   (what RIFT uses when the key is absent: minimum guards), 'heimdall' (dry run first, your agreement before deleting)
@@ -50,9 +62,17 @@
   pwsh -File setup.ps1 -SkipAcad
   pwsh -File setup.ps1 -WithPermissions -PermissionProfile session
   pwsh -File setup.ps1 -DefaultMode heimdall
+  pwsh -File setup.ps1 -FromRelease
+  pwsh -File setup.ps1 -FromRelease 1.1.0 -Year 2026
+  pwsh -File setup.ps1 -ReleaseDir D:\rift-1.1.0 -CheckOnly
 #>
 [CmdletBinding()]
 param(
+    # -FromRelease alone is the latest release; a version may follow it. PowerShell has no parameter with an optional
+    # value, so the version is the one positional argument of the script: every other value is given by name.
+    [switch]$FromRelease,
+    [Parameter(Position = 0)][string]$ReleaseVersion,
+    [string]$ReleaseDir,
     # string[]: "pwsh -File setup.ps1 -Year 2025,2026" passes one string "2025,2026", split below.
     [string[]]$Year,
     [ValidateSet('user', 'local', 'project')][string]$Scope = 'user',
@@ -108,10 +128,32 @@ Remove-Variable -Name Year
 $Year = @($asked | Sort-Object -Unique)
 $buildYears = @($Year | Where-Object { $supportedYears -contains $_ })
 
+# The add-in comes from a release (-FromRelease, or -ReleaseDir alone) instead of a local build.
+$useRelease = $FromRelease -or [bool]$ReleaseDir
+$wantedRelease = ("$ReleaseVersion").Trim() -replace '^[vV]', ''
+if ($wantedRelease -eq 'latest') { $wantedRelease = '' }
+$releaseLabel = if ($ReleaseDir) { "the release files in $ReleaseDir" } elseif ($wantedRelease) { "release $wantedRelease" } else { 'the latest release' }
+$getRelease = Join-Path $root 'tools\get_release.ps1'
+$releaseStage = $null   # temporary folder the release is unpacked into (step 2), removed after step 3
+function Get-ReleaseArguments {
+    # The arguments of tools\get_release.ps1 that say what to take: the years, the AutoCAD bundle, the release.
+    $list = @('-NoProfile', '-File', $getRelease, '-Years', ($buildYears -join ','))
+    if ($withAcad) { $list += '-Acad' }
+    if ($wantedRelease) { $list += @('-Version', $wantedRelease) }
+    if ($ReleaseDir) { $list += @('-ReleaseDir', $ReleaseDir) }
+    return , $list
+}
+function Remove-ReleaseStage {
+    if ($script:releaseStage -and (Test-Path -LiteralPath $script:releaseStage)) {
+        Remove-Item -LiteralPath $script:releaseStage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Write-Step([string]$n, [string]$text) { Write-Host ''; Write-Host "[$n] $text" -ForegroundColor Cyan }
 function Write-Ok([string]$text) { Write-Host "    ok  $text" -ForegroundColor Green }
 function Write-Note([string]$text) { Write-Host "    --  $text" -ForegroundColor DarkGray }
 function Stop-Setup([string]$problem, [string]$fix) {
+    Remove-ReleaseStage
     Write-Host "    !!  $problem" -ForegroundColor Red
     if ($fix) { Write-Host "        fix: $fix" -ForegroundColor Yellow }
     Write-Host ''
@@ -142,24 +184,52 @@ foreach ($y in $Year) {
     }
 }
 
+$releaseAsked = $true   # false when the release arguments themselves are wrong
+if ($ReleaseVersion -and -not $useRelease) {
+    $releaseAsked = $false
+    $problems += , @("Unexpected argument '$ReleaseVersion': the only value setup.ps1 takes without a name is the version that follows -FromRelease.", 'Give Revit years with -Year 2026, a release with -FromRelease 1.1.0.')
+}
+elseif ($wantedRelease -and $wantedRelease -notmatch '^\d+\.\d+\.\d+([-+.][0-9A-Za-z.+-]+)?$') {
+    $releaseAsked = $false
+    $problems += , @("'$ReleaseVersion' is not a release version.", 'Write -FromRelease 1.1.0, or -FromRelease alone for the latest release.')
+}
+
 if (-not $SkipAddin -and $buildYears.Count -gt 0) {
-    # addin\global.json rolls forward to the newest SDK installed: that one builds every year, so it must be new enough for the newest year asked.
-    $needed = ($buildYears | ForEach-Object { Get-NeededSdk $_ } | Sort-Object | Select-Object -Last 1)
-    $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
-    $newest = $null
-    if ($dotnet) {
-        foreach ($line in (& dotnet --list-sdks 2>$null)) {
-            if ($line -match '^(\d+)\.(\d+)\.(\d+)') {
-                $v = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
-                if (-not $newest -or $v -gt $newest) { $newest = $v }
+    if ($useRelease -and $releaseAsked) {
+        # No build, so no .NET SDK. A folder given with -ReleaseDir is checked now (hashes only, nothing unpacked);
+        # a release to download is checked in step 2, so that the checks need no network.
+        if (-not (Test-Path -LiteralPath $getRelease)) {
+            $problems += , @('tools\get_release.ps1 not found next to setup.ps1.', 'Run setup.ps1 from a complete clone of the repository.')
+        }
+        elseif ($ReleaseDir) {
+            $releaseArguments = Get-ReleaseArguments
+            $checked = @(& pwsh @releaseArguments -VerifyOnly 2>&1 | ForEach-Object { "$_" })
+            if ($LASTEXITCODE -ne 0) {
+                $problems += , @(($checked -join ' '), "$ReleaseDir must hold SHA256SUMS.txt and the zips of one release, unchanged (rift-<version>-revit-<year>.zip, rift-<version>-autocad-2026.zip); or use -FromRelease to download them.")
+            }
+            else { Write-Ok "$($checked[-1]): no .NET SDK needed" }
+        }
+        else { Write-Note "add-in: taken from $releaseLabel in step 2 (downloaded, then checked against its SHA256SUMS.txt); no .NET SDK needed" }
+    }
+    elseif (-not $useRelease) {
+        # addin\global.json rolls forward to the newest SDK installed: that one builds every year, so it must be new enough for the newest year asked.
+        $needed = ($buildYears | ForEach-Object { Get-NeededSdk $_ } | Sort-Object | Select-Object -Last 1)
+        $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
+        $newest = $null
+        if ($dotnet) {
+            foreach ($line in (& dotnet --list-sdks 2>$null)) {
+                if ($line -match '^(\d+)\.(\d+)\.(\d+)') {
+                    $v = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+                    if (-not $newest -or $v -gt $newest) { $newest = $v }
+                }
             }
         }
+        if (-not $newest -or $newest -lt $needed) {
+            $winget = if ($needed.Major -ge 10) { 'winget install Microsoft.DotNet.SDK.10' } else { 'winget install Microsoft.DotNet.SDK.8' }
+            $problems += , @(".NET SDK $needed or later not found (needed to build the add-in for Revit $($Year -join ', ')).", "$winget; or install the add-in built by a release, which needs no SDK: setup.ps1 -FromRelease")
+        }
+        else { Write-Ok ".NET SDK $newest (Revit $($Year -join ', ') needs $needed or later)" }
     }
-    if (-not $newest -or $newest -lt $needed) {
-        $winget = if ($needed.Major -ge 10) { 'winget install Microsoft.DotNet.SDK.10' } else { 'winget install Microsoft.DotNet.SDK.8' }
-        $problems += , @(".NET SDK $needed or later not found (needed to build the add-in for Revit $($Year -join ', ')).", $winget)
-    }
-    else { Write-Ok ".NET SDK $newest (Revit $($Year -join ', ') needs $needed or later)" }
 
     if (Get-Process -Name 'Revit' -ErrorAction SilentlyContinue) {
         $problems += , @('Revit is running: the add-in cannot be installed while Revit holds its files.', 'Save your work, close Revit, then run setup.ps1 again (or use -SkipAddin to set up the server only).')
@@ -207,18 +277,33 @@ if ($SkipAddin) {
     Write-Step '3/7' 'Install the add-in: skipped (-SkipAddin)'
 }
 else {
-    Write-Step '2/7' "Build the add-in (Revit $($Year -join ', '))"
-    foreach ($y in $Year) {
-        $configuration = Get-Configuration $y
-        & dotnet build $solution -c $configuration --nologo -v quiet
-        if ($LASTEXITCODE -ne 0) { Stop-Setup "the add-in did not build for Revit $y ($configuration)." 'Read the errors above; check the .NET SDK with: dotnet --list-sdks' }
-        Write-Ok "staged in addin\dist\$y\"
+    # What install.ps1 and tools\dev-deploy-acad.ps1 read: addin\dist of the local build, or the unpacked release.
+    $installArguments = @{ Years = $Year }
+    $acadArguments = @('-Target', $acadBundle)
+    if ($useRelease) {
+        Write-Step '2/7' "Get the add-in from $releaseLabel (Revit $($Year -join ', '))"
+        $releaseStage = Join-Path ([System.IO.Path]::GetTempPath()) ('rift-setup-' + [guid]::NewGuid().ToString('N'))
+        $releaseArguments = Get-ReleaseArguments
+        & pwsh @releaseArguments -Destination $releaseStage
+        if ($LASTEXITCODE -ne 0) { Stop-Setup 'the add-in could not be taken from the release; nothing was installed.' 'Read the message above. A hash mismatch means a damaged or changed file: run setup.ps1 again, and do not install the files if it happens twice.' }
+        Write-Ok 'every zip matches SHA256SUMS.txt of the release'
+        $installArguments['Source'] = $releaseStage
+        $acadArguments += @('-Source', (Join-Path $releaseStage 'acad-2026\RIFT.bundle'))
+    }
+    else {
+        Write-Step '2/7' "Build the add-in (Revit $($Year -join ', '))"
+        foreach ($y in $Year) {
+            $configuration = Get-Configuration $y
+            & dotnet build $solution -c $configuration --nologo -v quiet
+            if ($LASTEXITCODE -ne 0) { Stop-Setup "the add-in did not build for Revit $y ($configuration)." 'Read the errors above; check the .NET SDK with: dotnet --list-sdks' }
+            Write-Ok "staged in addin\dist\$y\"
+        }
     }
 
     # ── 3. install the add-in ──────────────────────────────────────────────────────────────
     Write-Step '3/7' "Install the add-in for Revit $($Year -join ', ')"
     try {
-        & (Join-Path $root 'install.ps1') -Years $Year
+        & (Join-Path $root 'install.ps1') @installArguments
     }
     catch {
         Stop-Setup ("install.ps1 failed: " + $_.Exception.Message) 'Close Revit and run setup.ps1 again; see INSTALL.md, section Troubleshooting.'
@@ -226,10 +311,12 @@ else {
     foreach ($y in $Year) { Write-Ok "files in $env:APPDATA\Autodesk\Revit\Addins\$y\" }
 
     if ($withAcad) {
-        & pwsh -NoProfile -File (Join-Path $root 'tools\dev-deploy-acad.ps1') -Target $acadBundle
+        & pwsh -NoProfile -File (Join-Path $root 'tools\dev-deploy-acad.ps1') @acadArguments
         if ($LASTEXITCODE -ne 0) { Stop-Setup 'the AutoCAD bundle could not be deployed.' 'Read the message above; close AutoCAD if it is open, or run setup.ps1 again with -SkipAcad.' }
         Write-Ok "AutoCAD bundle in $acadBundle\"
     }
+    # The unpacked release was a temporary copy: the installed files are in the folders above.
+    Remove-ReleaseStage
 }
 
 # ── 4. server ──────────────────────────────────────────────────────────────────────────────
@@ -295,8 +382,8 @@ Write-Step '7/7' 'Next steps'
 Write-Host '    1. Start Revit. The add-in is not code-signed yet: answer "Always Load" once.'
 Write-Host '    2. In the NORN tab (RIFT creates it), RIFT panel: hover "server on" and "status", click "status".'
 if ($WithPermissions -and $PermissionProfile -eq 'session') {
-    Write-Host '    3. Permission rules are in place (profile session): Claude Code asks nothing; at the start of each session'
-    Write-Host '       RIFT asks you in Revit where (SANDBOX copies or the active project) and how (full auto or supervised).'
+    Write-Host '    3. Permission rules are in place (profile session): Claude Code asks nothing for RIFT tools and nothing is'
+    Write-Host '       asked in Revit; the working mode of the session (next point) is the guard.'
 }
 elseif ($WithPermissions) {
     Write-Host '    3. Permission rules are in place: reads run freely, scripts and writes ask first.'
@@ -306,8 +393,22 @@ else {
     Write-Host '         uv run --directory server rift-mcp permissions --install'
     Write-Host '       (or run setup.ps1 again with -WithPermissions). rift-mcp doctor tells whether they are in place.'
 }
-Write-Host '    4. When the assistant connects, RIFT asks you in Revit where it may change the model: SANDBOX copies only'
-Write-Host '       (a copy whose file name contains SANDBOX) or the active project, and whether you approve each change.'
+# The working mode a session starts in (ADR-054). Only what this run wrote is known here; -DefaultMode is written by step 5.
+$writtenMode = if ($SkipServer) { '' } else { "$DefaultMode" }
+if ($writtenMode -eq 'heimdall') {
+    Write-Host '    4. A session starts in Heimdall (-DefaultMode heimdall): every change is dry-run first, and RIFT asks before'
+    Write-Host '       deleting, closing or synchronising. Say "Loki" in the chat, or click the mode button of the RIFT panel, for'
+    Write-Host '       minimum guards.'
+}
+elseif ($writtenMode -eq 'ask') {
+    Write-Host '    4. A session starts without a working mode (-DefaultMode ask): the assistant asks you, Heimdall or Loki,'
+    Write-Host '       before the first change. The mode button of the RIFT panel switches it too.'
+}
+else {
+    Write-Host '    4. A session starts in Loki unless you set another default: minimum guards, changes are kept at once. For'
+    Write-Host '       guard rails (dry run first, your agreement before deleting), say "Heimdall" in the chat or click the mode'
+    Write-Host '       button of the RIFT panel; setup.ps1 -DefaultMode heimdall (or ask) changes the mode sessions start in.'
+}
 Write-Host '    5. In your MCP client, ask: "Use rift: get_context". Then read INSTALL.md, section "First session".'
 if ($withAcad) {
     Write-Host '    6. AutoCAD: start AutoCAD 2026, open a drawing and type RIFTSTATUS.'

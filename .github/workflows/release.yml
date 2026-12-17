@@ -1,0 +1,202 @@
+name: release
+
+# A tag v<version> publishes that version:
+#   check        the tag equals the version of the add-in and of the server; release notes from CHANGELOG.md
+#   build        the jobs of ci.yml (privacy, server, add-in for every Revit year and the AutoCAD bundle)
+#   package      one zip per Revit year, one for AutoCAD, one SHA256SUMS.txt (tools/package_release.ps1)
+#   server-dist  sdist and wheel of the server (uv build)
+#   release      the GitHub release of the tag, with the zips and SHA256SUMS.txt
+#   pypi         the server on PyPI by trusted publishing, only when the repository variable PUBLISH_PYPI is 'true'
+#
+# Run by hand (workflow_dispatch) it is a rehearsal: check, build, package and server-dist run and keep their files
+# as run artifacts; nothing is published.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# Nothing by default: each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: tag, versions, release notes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: the tag is v<version> of addin/Directory.Build.props and server/pyproject.toml; notes from CHANGELOG.md
+        id: check
+        env:
+          # Read from the environment, never pasted into the script: a ref name is not trusted text.
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            python3 tools/release_check.py --tag "$REF_NAME" --notes release-notes.md \
+              --changelog-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$REF_NAME/CHANGELOG.md"
+          else
+            # Rehearsal on a branch: the two versions must agree; the notes may still be the Unreleased section.
+            python3 tools/release_check.py --allow-unreleased --notes release-notes.md \
+              --changelog-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/CHANGELOG.md"
+          fi
+      - name: release notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+          retention-days: 14
+
+  build:
+    name: build and test
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      PRIVATE_TERMS_REGEX: ${{ secrets.PRIVATE_TERMS_REGEX }}
+
+  package:
+    name: zips and SHA256SUMS.txt
+    needs: [check, build]
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: staged add-in of every Revit year (run artifacts of the build job)
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rift-addin-*
+          path: artifacts
+      - name: staged AutoCAD bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: rift-autocad-2026
+          path: dist/acad-2026
+      - name: lay the artifacts out like addin/dist
+        shell: pwsh
+        run: |
+          foreach ($folder in Get-ChildItem -LiteralPath artifacts -Directory) {
+            Move-Item -LiteralPath $folder.FullName -Destination (Join-Path dist ($folder.Name -replace '^rift-addin-', ''))
+          }
+          Get-ChildItem -LiteralPath dist | ForEach-Object { $_.Name }
+      - name: one zip per Revit year, one for AutoCAD, SHA256SUMS.txt (each staged folder checked against its own sums first)
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: pwsh -NoProfile -File tools/package_release.ps1 -Version $env:VERSION -Dist dist -Out release
+      - name: the release installs from its own files (the path of setup.ps1 -FromRelease, into a temporary folder)
+        shell: pwsh
+        run: |
+          $years = [regex]::Match((Get-Content -Raw -LiteralPath addin/Directory.Build.props), '<RiftRevitYears>([^<]+)<').Groups[1].Value -replace ';', ','
+          pwsh -NoProfile -File tools/get_release.ps1 -ReleaseDir release -Years $years -Acad -Destination "$env:RUNNER_TEMP/stage"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pwsh -NoProfile -File install.ps1 -Years $years -Source "$env:RUNNER_TEMP/stage" -AddinsRoot "$env:RUNNER_TEMP/Addins"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: rift-release
+          path: release
+          if-no-files-found: error
+          retention-days: 14
+
+  server-dist:
+    name: sdist and wheel of the server
+    needs: [check, build]
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - name: licence texts travel with the package (they live at the repository root)
+        shell: pwsh
+        run: Copy-Item -LiteralPath LICENSE, NOTICE -Destination server
+      - name: uv build
+        run: uv build --directory server
+      - name: the metadata renders; the wheel holds the whole package, the licence texts and the rift-mcp command
+        shell: pwsh
+        run: |
+          $wheel = (Get-ChildItem -LiteralPath server/dist -Filter *.whl).FullName
+          $sdist = (Get-ChildItem -LiteralPath server/dist -Filter *.tar.gz).FullName
+          uvx twine check --strict $wheel $sdist
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          uv run --no-project --python 3.13 tools/release_check.py --wheel $wheel
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: the wheel runs on its own, outside the repository (no Revit needed for --version)
+        shell: pwsh
+        run: |
+          $wheel = (Get-ChildItem -LiteralPath server/dist -Filter *.whl).FullName
+          Set-Location -LiteralPath $env:RUNNER_TEMP
+          uvx --from $wheel rift-mcp --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: sdist and wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: |
+            server/dist/*.whl
+            server/dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: GitHub release
+    needs: [check, package, server-dist]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rift-release
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: notes
+      - name: create the release of the tag, or add the files to the one that exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A release written by hand keeps its title and its notes; a file of the same name is replaced.
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" release/* --verify-tag --title "RIFT $VERSION" --notes-file notes/release-notes.md
+          fi
+
+  pypi:
+    name: PyPI (trusted publishing)
+    # After the GitHub release: a version on PyPI cannot be replaced. Off until the maintainer has created the PyPI
+    # project, its trusted publisher (this workflow, environment pypi) and the repository variable PUBLISH_PYPI.
+    needs: [check, server-dist, release]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/rift-mcp/${{ needs.check.outputs.version }}/
+    permissions:
+      # OIDC token for PyPI: no API token is stored anywhere.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
