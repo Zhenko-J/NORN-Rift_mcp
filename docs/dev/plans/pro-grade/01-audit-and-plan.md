@@ -30,6 +30,10 @@ Carried out on branch `pro-grade/phases-1-8`, outside Revit only. Decisions: ADR
 | 4.3, 5.1 to 5.4 | open: need Revit sessions |
 | 4.5 | done: `plans`, `handoff` and `map` are under `docs/dev/`, `prototypes/` under `tools/`; `docs/benchmark/` stays, `docs/COMPARISON.md` quotes it |
 
+Correction: finding P1 below is wrong. It repeated a stale sentence of the README; M8 had a second acceptance in Revit
+2026 on 2026-12-06 (`CHANGELOG.md`, commit 7fcf148). What remains is AutoCAD, the faults left open, and the tool
+scripts changed on 2026-12-17.
+
 ## 1. Measurements
 
 Taken on 2026-12-17. Branch read: `origin/main` (1e46fef) unless stated. Token figures are estimates
