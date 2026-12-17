@@ -45,9 +45,9 @@ def revision_of(ref):
         if len(found) == 1:
             return found[0]
         if len(found) > 1:
-            raise ValueError("revision '%s' is ambiguous (%d revisions share the description; pass the id or sequence number)"
-                             % (text, len(found)))
-    raise ValueError("revision '%s' not found (pass an id, a sequence number or a description)" % text)
+            raise refusal("ambiguous", "revision '%s' is ambiguous (%d revisions share the description; pass the id or "
+                          "sequence number)" % (text, len(found)), candidates=candidate_rows(found))
+    raise refusal("not_found", "revision '%s' not found (pass an id, a sequence number or a description)" % text)
 
 
 def described(rid):

@@ -44,8 +44,8 @@ if arg("type"):
     try:
         new_type = find_one(cands, arg("type"), "viewport type")
     except ValueError as e:
-        raise ValueError("%s; the viewport types of this sheet are: %s"
-                         % (e, ", ".join("%s (%d)" % (name_of(t), iid(t.Id)) for t in cands[:40]) or "none"))
+        raise reworded(e, "%s; the viewport types of this sheet are: %s"
+                       % (e, ", ".join("%s (%d)" % (name_of(t), iid(t.Id)) for t in cands[:40]) or "none"))
 offset = arg("label_offset_mm")
 if offset is not None:
     offset = list(offset)

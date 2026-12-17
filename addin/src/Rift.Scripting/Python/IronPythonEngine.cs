@@ -329,7 +329,7 @@ _sys.modules[_name] = _m
                 // Python type name (ValueError), not the .NET one (ValueErrorException); .NET exceptions keep theirs.
                 eo.GetExceptionMessage(ex, out string message, out string typeName);
                 error = new ScriptError(string.IsNullOrEmpty(typeName) ? ex.GetType().Name : typeName, string.IsNullOrEmpty(message) ? ex.Message : message,
-                    eo.FormatException(ex), ex) { Line = ScriptLine(eo, ex) };
+                    eo.FormatException(ex), ex) { Line = ScriptLine(eo, ex), Refusal = RefusalOf(ex) };
             }
             finally
             {
@@ -554,6 +554,25 @@ _sys.modules[_name] = _m
             line = se.Line;
         }
         return line;
+    }
+
+    /// <summary>
+    /// The typed refusal a tool script attached to the exception it raised (<c>refusal()</c> of <c>_common.py</c> sets
+    /// <see cref="Runs.ToolRefusal.Attribute"/> on a <c>ValueError</c>); null for any other exception.
+    /// </summary>
+    private System.Text.Json.Nodes.JsonObject? RefusalOf(Exception ex)
+    {
+        try
+        {
+            object python = PythonExceptions.ToPython(ex);
+            return python is not null && _engine.Operations.TryGetMember(python, Runs.ToolRefusal.Attribute, out object raw)
+                ? Runs.ToolRefusal.Normalise(PyResultConverter.ToJson(raw))
+                : null;
+        }
+        catch (Exception probe) when (probe is not OutOfMemoryException)
+        {
+            return null;
+        }
     }
 
     private static JsonNodeResult ConvertResult(object? value, ScriptContext context)

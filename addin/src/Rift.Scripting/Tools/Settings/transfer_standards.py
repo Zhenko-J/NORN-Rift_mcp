@@ -110,7 +110,7 @@ for item in wanted:
         by_name = dict(source_items)
         missing = [n for n in names if n not in by_name]
         if missing:
-            raise ValueError("%s not found in '%s': %s" % (kind, src.Title, ", ".join(missing)))
+            raise refusal("not_found", "%s not found in '%s': %s" % (kind, src.Title, ", ".join(missing)))
         source_items = [(n, by_name[n]) for n in names]
     if not source_items:
         notes.append("no %s in '%s': nothing to transfer for that kind" % (kind.replace("_", " "), src.Title))
@@ -118,8 +118,8 @@ for item in wanted:
         dest = dest_names.get(n)
         action = "copy" if dest is None else {"skip": "skip", "use_destination": "copy", "rename": "rename"}[policy]
         if action == "rename" and kind in NO_RENAME:
-            raise ValueError("duplicates rename does not apply to %s (Revit's API cannot rename them; '%s' exists in "
-                             "this document): use skip or use_destination" % (kind, n))
+            raise api_limit("duplicates rename does not apply to %s (Revit's API cannot rename them; '%s' exists in "
+                            "this document)" % (kind, n), "use skip or use_destination")
         if action == "copy":
             taken[kind].add(n)
         plan.append((kind, n, el, dest, action, renamed(kind, n) if action == "rename" else None))

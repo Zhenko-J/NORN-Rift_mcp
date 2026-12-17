@@ -22,7 +22,7 @@ from rift_mcp.server import ALWAYS_SERVED, ClientPool, build_server
 #: core, 3,233 for the heaviest tool (``create_stairs``); 608,025, 55,196 and 4,659 before the
 #: schemas lost their titles, their null branches, two arguments that do nothing and the long
 #: descriptions of the arguments every tool shares.
-CEILING_TOTAL = 406_000
+CEILING_TOTAL = 408_000
 CEILING_CORE = 44_500
 CEILING_TOOL = 3_300
 

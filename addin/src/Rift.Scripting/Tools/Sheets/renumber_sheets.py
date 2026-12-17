@@ -11,7 +11,7 @@ for t in targets:
         raise ValueError("sheet number %s is already used by a sheet that is not renumbered" % t)
 for m in mapping:
     if str(m["from"]) not in by_number:
-        raise ValueError("sheet %s not found" % m["from"])
+        raise refusal("not_found", "sheet %s not found" % m["from"])
 with tx("renumber_sheets"):
     for i, m in enumerate(mapping):
         # only characters Revit accepts in a sheet number (no {}[]|;<>?`~)
