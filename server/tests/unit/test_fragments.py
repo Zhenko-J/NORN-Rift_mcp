@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""M8 socle tests (ADR-043, docs/plans/m8-everything/02-architecture.md): every fragment is
+"""M8 socle tests (ADR-043, docs/dev/plans/m8-everything/02-architecture.md): every fragment is
 found, well formed and complete (arguments and a script, an operation served by a C# handler, or a
 handler on the server), its tools pass the registry's rules and are served with the right
 annotations, its plan files exist; and the mechanism itself (loader, served tools, prompts,
@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[3]
 from scripts_dir import SCRIPTS  # noqa: E402
 
 ADDIN = REPO / "addin" / "src"
-PLAN = REPO / "docs" / "plans" / "m8-everything"
+PLAN = REPO / "docs" / "dev" / "plans" / "m8-everything"
 M8 = [t for f in FRAGMENTS for t in f.tools]
 TYPED = [t for f in FRAGMENTS for t in f.typed]
 OPS = [(f, n, o) for f in FRAGMENTS for n, o in f.ops.items()]

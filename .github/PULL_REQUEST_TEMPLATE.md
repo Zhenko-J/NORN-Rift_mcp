@@ -1,4 +1,4 @@
-<!-- Rules: CONTRIBUTING.md. Where things live and what moves with a change: docs/map/CONTEXT.md. -->
+<!-- Rules: CONTRIBUTING.md. Where things live and what moves with a change: docs/dev/map/CONTEXT.md. -->
 
 ## What and why
 

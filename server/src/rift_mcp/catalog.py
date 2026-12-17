@@ -155,7 +155,7 @@ def render_markdown(doc: dict[str, Any]) -> str:
         lines.append(
             "Not taken over on purpose: "
             + "; ".join(f"`{e['origin']}` ({e['reason']})" for e in doc["excluded"])
-            + ". Whole families: ADR-027 §4 and `docs/plans/tool-catalogue/`."
+            + ". Whole families: ADR-027 §4 and `docs/dev/plans/tool-catalogue/`."
         )
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
