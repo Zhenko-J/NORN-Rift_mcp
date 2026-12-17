@@ -81,9 +81,9 @@ Full model and known limitations: [docs/SAFETY.md](docs/SAFETY.md); threat model
 
 ## Status
 
-**Pre-alpha.** v1.0.0 (M1 to M5) was released on 2026-10-19 and accepted inside Revit 2026.3 on a SANDBOX copy; the working modes (ADR-037) were accepted on 2026-10-27. M7 had a first pass in Revit that is not finished, and **M8 (<!--count:tools-->345<!--/count--> tools, AutoCAD writes) is code complete and tested outside Revit and AutoCAD, not yet played in Revit or AutoCAD**. Tested only on Revit 2026, AutoCAD 2026, Windows 11 and Claude Code. Read the [known limitations](docs/SAFETY.md#security-status-and-known-limitations) before you connect RIFT to a model you care about. Milestone details: [docs/OVERVIEW.md](docs/OVERVIEW.md#milestone-status); progress: [CHANGELOG.md](CHANGELOG.md).
+**Pre-alpha.** v1.0.0 (M1 to M5) was released on 2026-10-19 and accepted inside Revit 2026.3 on a SANDBOX copy; the working modes (ADR-037) were accepted on 2026-10-27. M7 had a first pass in Revit that is not finished, and **M8 (<!--count:tools-->345<!--/count--> tools, AutoCAD writes) had two acceptance sessions in Revit 2026 on throw-away projects (2026-11-13 and 2026-12-06: `selftest --tools` passes 207 tools, some faults stay open); its AutoCAD writes are not yet played in AutoCAD**. Tested only on Revit 2026, AutoCAD 2026, Windows 11 and Claude Code. Read the [known limitations](docs/SAFETY.md#security-status-and-known-limitations) before you connect RIFT to a model you care about. Milestone details: [docs/OVERVIEW.md](docs/OVERVIEW.md#milestone-status); progress: [CHANGELOG.md](CHANGELOG.md).
 
-Next: play the M8 acceptance in Revit 2026 and AutoCAD 2026, then Revit 2025 and 2027. Later: code signing (ADR-022). Full roadmap: [docs/ROADMAP.md](docs/ROADMAP.md).
+Next: finish the M8 acceptance in Revit 2026, play it in AutoCAD 2026, then Revit 2025 and 2027. Later: code signing (ADR-022). Full roadmap: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### Requirements
 
