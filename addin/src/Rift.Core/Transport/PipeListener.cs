@@ -36,6 +36,7 @@ public sealed class PipeListener : IDisposable
     private readonly CancellationTokenSource _stopping = new();
     private readonly TimeSpan _frameTimeout;
     private readonly TimeSpan _writeTimeout;
+    private readonly object _gate = new();
     private NamedPipeServerStream? _pipe;
     private Thread? _thread;
 
@@ -94,7 +95,10 @@ public sealed class PipeListener : IDisposable
         _stopping.Cancel();
         try
         {
-            _pipe?.Dispose();   // unblocks WaitForConnection in the loop thread
+            lock (_gate)
+            {
+                _pipe?.Dispose();   // unblocks WaitForConnection in the loop thread
+            }
         }
         catch (IOException)
         {
@@ -132,10 +136,23 @@ public sealed class PipeListener : IDisposable
             {
                 pipe.WaitForConnection();
             }
+            catch (IOException ex) when (!_stopping.IsCancellationRequested)
+            {
+                // An instance the runtime marked broken refuses every later connection: serve on a fresh one rather than stop.
+                _log.Write("pipe: the instance no longer accepts connections (" + ex.Message + ") → reopened");
+                NamedPipeServerStream? fresh = Reopen(pipe);
+                if (fresh is null)
+                {
+                    break;
+                }
+                pipe = fresh;
+                continue;
+            }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
             {
                 break;
             }
+            bool abandoned = false;
             try
             {
                 Served++;
@@ -157,7 +174,48 @@ public sealed class PipeListener : IDisposable
             }
             finally
             {
-                Release(pipe);
+                abandoned = !Release(pipe);
+            }
+            if (abandoned)
+            {
+                NamedPipeServerStream? fresh = Reopen(pipe);
+                if (fresh is null)
+                {
+                    break;
+                }
+                pipe = fresh;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Closes the instance and opens a new one under the same name. Closing is the only way to end a flush the client never
+    /// let finish; left running, it ends later and marks the instance broken while the next client is being served.
+    /// </summary>
+    private NamedPipeServerStream? Reopen(NamedPipeServerStream old)
+    {
+        lock (_gate)
+        {
+            try
+            {
+                old.Dispose();
+            }
+            catch (IOException)
+            {
+            }
+            if (_stopping.IsCancellationRequested)
+            {
+                return null;
+            }
+            try
+            {
+                _pipe = Open(PipeName);
+                return _pipe;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.Write("pipe: could not reopen '" + PipeName + "': " + ex.Message + " → the listener stops");
+                return null;
             }
         }
     }
@@ -165,14 +223,16 @@ public sealed class PipeListener : IDisposable
     /// <summary>
     /// Ends the connection. DisconnectNamedPipe discards unread bytes, so the listener first waits until the client has read the
     /// response, but no longer than the write delay (M8): a client that stopped reading cannot hold the single instance.
+    /// False when the instance cannot serve again: the client never read, so the flush is still pending, or the runtime
+    /// already marked the instance broken.
     /// </summary>
-    private void Release(NamedPipeServerStream pipe)
+    private bool Release(NamedPipeServerStream pipe)
     {
         try
         {
             if (!pipe.IsConnected)
             {
-                return;
+                return false;
             }
             Task drain = Task.Run(pipe.WaitForPipeDrain);
             bool drained;
@@ -190,9 +250,11 @@ public sealed class PipeListener : IDisposable
                 _log.Write("pipe: the client did not read its response within " + Seconds(_writeTimeout) + " s → disconnect");
             }
             pipe.Disconnect();
+            return drained;
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
         {
+            return false;
         }
     }
 
