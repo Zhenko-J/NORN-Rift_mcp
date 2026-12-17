@@ -38,6 +38,10 @@ updates:
       # by the Roslyn version ADR-035 names: patch releases only, a newer line is a decision.
       - dependency-name: "IronPython*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # An analyzer is loaded by the compiler of the SDK that builds: the 4.x and 5.x lines need a compiler newer than
+      # the one of .NET SDK 8.0.400, the oldest SDK setup.ps1 accepts (error CS9057 on a machine that has only it).
+      - dependency-name: "Microsoft.CodeAnalysis.BannedApiAnalyzers"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.CodeAnalysis.CSharp"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
