@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import PROTOCOL_VERSION, __version__
+from . import PROTOCOL_VERSION, __version__, counts
 from .registry import (
     CURRENT_WAVE,
     EXCLUDED,
@@ -259,6 +259,12 @@ def check(kind: str = "tools") -> list[str]:
         if not _current(doc, fmt, path, renderer):
             rel = path.relative_to(repo_root()).as_posix()
             stale.append(f"{rel} (run: rift-mcp {kind} --format {fmt} --write)")
+    if kind == "tools":
+        # Counts quoted in prose (README, overview) follow the registry too: see ``counts``.
+        stale.extend(
+            f"{rel} (a count differs from the registry; run: rift-mcp tools --format md --write)"
+            for rel in counts.stale(repo_root(), doc)
+        )
     return stale
 
 
@@ -273,6 +279,8 @@ def write(kind: str = "tools", fmt: str = "md") -> Path:
                 encoding="utf-8",
                 newline="\n",
             )
+            if kind == "tools":
+                counts.write(repo_root(), doc)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(renderer(doc), encoding="utf-8", newline="\n")
