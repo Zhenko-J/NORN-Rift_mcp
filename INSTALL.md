@@ -99,7 +99,7 @@ uv run --directory server rift-mcp permissions --install
 uv run --directory server rift-mcp permissions --install --profile session
 ```
 
-(`setup.ps1 -WithPermissions -PermissionProfile session` during installation; `--profile ask` to go back.) `doctor` then reports the profile `session`. The rules alone: `rift-mcp permissions --format claude` or [`docs/pamphlet/permissions.claude.json`](docs/pamphlet/permissions.claude.json).
+(`setup.ps1 -WithPermissions -PermissionProfile session` during installation; `--profile ask` to go back; `--profile loki` sits between the two: Claude Code asks only before deleting, purging, closing a document, synchronising and worksharing.) `doctor` then reports the profile `session`. The rules alone: `rift-mcp permissions --format claude` or [`docs/pamphlet/permissions.claude.json`](docs/pamphlet/permissions.claude.json).
 
 **Where the assistant works.** In both modes the assistant works in the document shown in Revit, whatever its file name; every write names that document (`expected_document`). If you want it to work on a copy, ask it for a SANDBOX copy (a file name containing a marker such as `SANDBOX` as a separate word; see `sandbox_markers` in the [reference, Configuration](docs/REFERENCE.md#configuration)). A kept change is one undo entry named `Agent: <title>`.
 

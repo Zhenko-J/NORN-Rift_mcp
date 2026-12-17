@@ -46,7 +46,8 @@
   Also merges RIFT's permission rules into the Claude Code settings of the same scope (reads allowed, scripts and
   writes asked first). A backup of the settings file is written first; other rules are kept.
 .PARAMETER PermissionProfile
-  With -WithPermissions: 'ask' (default) asks in Claude Code before scripts and writes; 'session' asks nothing in Claude
+  With -WithPermissions: 'ask' (default) asks in Claude Code before scripts and writes; 'loki' asks
+  only before deleting, purging, closing, synchronising and worksharing; 'session' asks nothing in Claude
   Code and relies on the working mode of the session (Loki by default, Heimdall on request, ADR-054): nothing is asked
   in Revit.
 .PARAMETER DefaultMode
@@ -82,7 +83,7 @@ param(
     [switch]$SkipServer,
     [switch]$NoRegister,
     [switch]$WithPermissions,
-    [ValidateSet('ask', 'session')][string]$PermissionProfile = 'ask',
+    [ValidateSet('ask', 'loki', 'session')][string]$PermissionProfile = 'ask',
     [ValidateSet('loki', 'heimdall', 'ask')][string]$DefaultMode
 )
 
