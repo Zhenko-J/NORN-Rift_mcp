@@ -5,6 +5,9 @@ Ground truth for syntax stays the add-in's ``compile`` (IronPython 3.4 itself); 
 catches, before anything is sent, what IronPython 3.4 rejects with a confusing message and the
 Revit API pitfalls that turn a write into a mess. Errors stop ``run_modify`` (``LINT_ERROR``);
 warnings travel back with the result. f-strings are accepted (P-D4).
+
+Two kinds of rules: ``RULES`` read one line at a time, whatever runs the script; the rules of
+``lint_context`` read the parsed script and need to know what runs it (``lint(..., context=)``).
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from typing import Any
 
 import parso
 
+from . import lint_context as _context
 from .fragment import load_fragments
 
 GRAMMAR = parso.load_grammar(version="3.6")
@@ -215,9 +219,8 @@ def _strip_comment(line: str) -> str:
     return "".join(out)
 
 
-def _syntax(script: str) -> list[Finding]:
+def _syntax(module: Any) -> list[Finding]:
     found: list[Finding] = []
-    module = GRAMMAR.parse(script)
     for err in GRAMMAR.iter_errors(module):
         found.append(Finding("E001", "error", err.start_pos[0], f"syntax: {err.message}"))
     for node in _walk(module):
@@ -248,8 +251,14 @@ def _walk(node: Any) -> Any:
 #: import and no member (ADR-037 §4, ADR-042 §7).
 GUARD_RULES = frozenset({"E012", "W005", "E015", "E016", "E017"})
 
+#: The rules of ``lint_context``: found by reading the parsed script, for a given context.
+CONTEXT_CODES = frozenset({"W012", "W013", "W014", "E019"})
+
 # ADR-043: each M8 fragment may add rules (codes unique across RIFT) and lift some of them in Loki.
-_BASE_CODES = frozenset(code for code, *_ in RULES) | {"E001", "E002", "E003", "E004"}
+_LINE_CODES = frozenset(code for code, *_ in RULES)
+if CONTEXT_CODES & _LINE_CODES:
+    raise ValueError("a lint code of lint_context is already a line rule")
+_BASE_CODES = _LINE_CODES | {"E001", "E002", "E003", "E004"} | CONTEXT_CODES
 for _f in load_fragments():
     for _rule in _f.lint_rules:
         if _rule[0] in _BASE_CODES:
@@ -258,9 +267,18 @@ RULES = RULES + tuple(r for f in load_fragments() for r in f.lint_rules)
 GUARD_RULES = GUARD_RULES | frozenset(c for f in load_fragments() for c in f.guard_rules)
 
 
-def lint(script: str, *, unrestricted: bool = False) -> LintReport:
+def lint(script: str, *, unrestricted: bool = False, context: str | None = None) -> LintReport:
+    """The findings of a script. ``context`` says what will run it (``lint_context.CONTEXTS``:
+    ``query``, ``modify``, ``family_body``) and adds the rules that depend on it (W012, W013,
+    W014, and E019 for a query); without one only the line rules and the syntax are checked."""
+    if context is not None and context not in _context.CONTEXTS:
+        raise ValueError(f"unknown lint context: {context!r}")
     report = LintReport()
-    report.findings.extend(_syntax(script))
+    module = GRAMMAR.parse(script)
+    report.findings.extend(_syntax(module))
+    if context is not None and not any(f.code == "E001" for f in report.findings):
+        # A script that does not parse has no structure to read: its syntax error is enough.
+        report.findings.extend(Finding(*found) for found in _context.check(module, context))
     for number, raw in enumerate(script.splitlines(), start=1):
         line = _strip_comment(raw)
         for code, severity, pattern, message in RULES:

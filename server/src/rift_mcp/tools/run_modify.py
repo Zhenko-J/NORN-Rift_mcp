@@ -77,7 +77,9 @@ async def run_modify(client: Caller, args: RunModifyInput) -> dict[str, Any]:
     if args.lint and args.language == "python":
         # Loki (ADR-037 §4): the add-in refuses no import, so neither does the lint.
         modes = getattr(client, "modes", None)
-        report = lint(args.script, unrestricted=getattr(modes, "mode", None) == LOKI)
+        report = lint(
+            args.script, unrestricted=getattr(modes, "mode", None) == LOKI, context="modify"
+        )
         if report.errors:
             return {
                 "ok": False,
