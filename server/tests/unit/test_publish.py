@@ -314,12 +314,82 @@ async def test_run_modify_and_a_baked_command_take_both_hidden_keys_too() -> Non
 # -- argument keys ------------------------------------------------------------------------------
 
 
-async def test_today_a_misspelt_argument_key_is_silently_ignored() -> None:
-    """Supposition S3 of the pro-grade audit, checked before changing anything: `limt` is
-    dropped and the call runs as if only the known keys had been sent."""
+async def test_a_misspelt_argument_key_is_refused_and_nothing_is_sent() -> None:
+    """Supposition S3 of the pro-grade audit held until this check: `limt` was dropped by the
+    argument model and find_elements ran with its default limit of 500, answering ok. The call
+    is now refused before anything reaches the add-in."""
     addin = _find_elements_addin()
     out = _payload(
         await _server(addin).call_tool("find_elements", {"category": "Walls", "limt": 10})
     )
+    assert out["ok"] is False
+    error = out["error"]
+    assert error["code"] == "BAD_REQUEST"
+    assert "find_elements: unknown argument 'limt'" in error["message"]
+    assert "did you mean 'limit'?" in error["message"]
+    assert error["details"]["unknown"] == ["limt"]
+    assert error["details"]["accepted"] == [
+        "category",
+        "view",
+        "type",
+        "rules",
+        "limit",
+        "offset",
+        "link",
+        "expected_document",
+        "timeout_s",
+        "pid",
+    ]
+    assert all(key in error["message"] for key in error["details"]["accepted"])
+    assert addin.calls == []
+
+
+async def test_every_kind_of_tool_refuses_an_unknown_key() -> None:
+    addin = FakeAddin()
+    server = _server(addin)
+    for tool, arguments, unknown in (
+        ("create_sheet", {"number": "A1", "name": "x", "expected_doc": "P"}, "expected_doc"),
+        ("run_query", {"script": "result = 1", "timeout": 5}, "timeout"),  # written by hand
+        ("save_document", {"expected_document": "Tower"}, "expected_document"),  # an operation
+        ("describe_tool", {"name": "create_wall", "verbose": True}, "verbose"),  # served here
+        ("list_targets", {"pid": 1}, "pid"),  # takes no argument at all
+    ):
+        out = _payload(await server.call_tool(tool, arguments))
+        assert out["error"]["code"] == "BAD_REQUEST", (tool, out)
+        assert out["error"]["details"]["unknown"] == [unknown], tool
+        assert f"{tool}: unknown argument {unknown!r}" in out["error"]["message"], tool
+    assert "it takes no argument" in out["error"]["message"]
+    assert addin.calls == []
+    # The document of save_document is `document`: the refusal says so.
+    out = _payload(await server.call_tool("save_document", {"expected_document": "Tower"}))
+    assert "did you mean 'document'?" in out["error"]["message"]
+
+
+async def test_a_tool_switched_on_later_refuses_an_unknown_key_too() -> None:
+    server = _server(FakeAddin(), on_demand=True)
+    _know_toolsets.current().enable(["elements"])
+    out = _payload(await server.call_tool("find_elements", {"category": "Walls", "limt": 10}))
+    assert out["error"]["details"]["unknown"] == ["limt"]
+
+
+async def test_the_hidden_keys_are_never_unknown_and_known_keys_pass() -> None:
+    """allow_reference and policy are taken by every tool, as before: a write forwards them, a
+    read that never declared them drops them."""
+    addin = _find_elements_addin()
+    arguments = {"category": "Walls", "limit": 10, "policy": "auto", "allow_reference": False}
+    out = _payload(await _server(addin).call_tool("find_elements", arguments))
     assert out["ok"] is True
-    assert addin.calls[1]["args"]["inputs"] == {"category": "Walls", "limit": 500, "offset": 0}
+    assert addin.calls[1]["args"]["inputs"] == {"category": "Walls", "limit": 10, "offset": 0}
+    assert "policy" not in addin.calls[1]["args"]
+
+
+async def test_the_keys_accepted_are_the_keys_published_and_the_hidden_ones() -> None:
+    server = _server(FakeAddin())
+    published = {
+        t.name: list(t.inputSchema.get("properties", {})) for t in await server.list_tools()
+    }
+    for tool in server._tool_manager.list_tools():
+        accepted = publish.accepted_keys(tool)
+        assert [k for k in accepted if k not in publish.HIDDEN] == published[tool.name], tool.name
+        assert publish.unknown_keys(tool, dict.fromkeys(accepted)) is None, tool.name
+        assert publish.unknown_keys(tool, None) is None, tool.name
