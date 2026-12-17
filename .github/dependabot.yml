@@ -1,0 +1,47 @@
+# Dependency updates: once a month, one grouped pull request per ecosystem.
+# A security update is not grouped here: it arrives on its own, as soon as it is known.
+version: 2
+updates:
+  # The server: server/pyproject.toml and server/uv.lock.
+  - package-ecosystem: uv
+    directory: /server
+    schedule:
+      interval: monthly
+    # no-changelog: a dependency bump is not something a user sees (the changelog job of ci.yml). The label must
+    # exist in the repository; without it the pull request simply fails that job until a line is added.
+    labels: [dependencies, no-changelog]
+    groups:
+      python:
+        patterns: ["*"]
+
+  # The add-in: addin/Directory.Packages.props (central package versions).
+  - package-ecosystem: nuget
+    directory: /addin
+    schedule:
+      interval: monthly
+    labels: [dependencies, no-changelog]
+    groups:
+      dotnet:
+        patterns: ["*"]
+    ignore:
+      # Reference assemblies of the hosts: one version per supported Revit year (RiftRevitApiVersion) and the
+      # AutoCAD 2026 API. Their version follows the host, not the latest release; a new year is a manual change
+      # (CONTRIBUTING.md, "Supported platform").
+      - dependency-name: "Nice3point.Revit.Api.*"
+      - dependency-name: "AutoCAD.NET"
+      # The script engine is Python 3.4 as IronPython 3.4 implements it (ADR-016), and the C# scripts are compiled
+      # by the Roslyn version ADR-035 names: patch releases only, a newer line is a decision.
+      - dependency-name: "IronPython*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "Microsoft.CodeAnalysis.CSharp"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # The workflows: actions pinned by major tag in .github/workflows/.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependencies, no-changelog]
+    groups:
+      actions:
+        patterns: ["*"]
