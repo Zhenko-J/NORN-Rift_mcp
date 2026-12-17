@@ -164,14 +164,6 @@
             "default": true,
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "type": "boolean"
-          },
           "lint": {
             "default": true,
             "type": "boolean"
@@ -399,20 +391,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -467,20 +445,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -529,20 +493,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -596,20 +546,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -726,20 +662,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -836,20 +758,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -916,20 +824,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -989,20 +883,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -1097,20 +977,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -1198,20 +1064,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -1265,20 +1117,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -1462,20 +1300,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -1544,20 +1368,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -1622,20 +1432,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -1684,20 +1480,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -1883,20 +1665,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -1957,20 +1725,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -2095,20 +1849,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -2164,20 +1904,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -2344,20 +2070,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -2427,20 +2139,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -2488,20 +2186,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -2655,20 +2339,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -2727,20 +2397,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -2959,20 +2615,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -3036,20 +2678,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -3176,20 +2804,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -3272,20 +2886,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -3351,20 +2951,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -3416,20 +3002,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -3526,20 +3098,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -3596,20 +3154,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -3951,20 +3495,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -4011,20 +3541,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -4068,20 +3584,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -4254,20 +3756,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -4371,20 +3859,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -4594,20 +4068,6 @@
           "dry_run": {
             "default": true,
             "description": "modify commands: roll back and return the receipt",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "expected_document": {
@@ -5692,20 +5152,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -5793,20 +5239,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -5903,20 +5335,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -5992,20 +5410,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -6063,20 +5467,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -6150,20 +5540,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -6255,20 +5631,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -6396,20 +5758,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -6483,20 +5831,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -6561,20 +5895,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -6701,20 +6021,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -6787,20 +6093,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -6855,20 +6147,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -6973,20 +6251,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -7341,20 +6605,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -7450,20 +6700,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -7531,20 +6767,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -7787,20 +7009,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -7920,20 +7128,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -8016,20 +7210,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -8130,20 +7310,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -8222,20 +7388,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -8339,20 +7491,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -9331,20 +8469,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -9397,20 +8521,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -9480,20 +8590,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -9542,20 +8638,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -9635,20 +8717,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -9925,20 +8993,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -10027,20 +9081,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -10102,20 +9142,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -10251,20 +9277,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -10341,20 +9353,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -10480,20 +9478,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -10641,20 +9625,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -10747,20 +9717,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -11128,20 +10084,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -11323,20 +10265,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -11792,20 +10720,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -11928,20 +10842,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -12041,20 +10941,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -12182,20 +11068,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -12265,20 +11137,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -12555,20 +11413,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -12625,20 +11469,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -12759,20 +11589,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -12839,20 +11655,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -13157,20 +11959,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -13229,20 +12017,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -13338,20 +12112,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -13434,20 +12194,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -13491,20 +12237,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -13590,20 +12322,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -13649,20 +12367,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -13755,20 +12459,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -13853,20 +12543,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -13924,20 +12600,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -14983,20 +13645,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -15110,20 +13758,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -15224,20 +13858,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -15306,20 +13926,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -15405,20 +14011,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -15535,20 +14127,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -15635,20 +14213,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -15739,20 +14303,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -15875,20 +14425,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -15980,20 +14516,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -16083,20 +14605,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -16210,20 +14718,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -16404,20 +14898,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -16499,20 +14979,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -16610,20 +15076,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -16692,20 +15144,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -16786,20 +15224,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -16954,20 +15378,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -17037,20 +15447,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -17158,20 +15554,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -17260,20 +15642,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -17685,20 +16053,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -17817,20 +16171,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -17894,20 +16234,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -18022,20 +16348,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -18133,20 +16445,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -18255,20 +16553,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -18319,20 +16603,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -18399,20 +16669,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -18485,20 +16741,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -18604,20 +16846,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -18708,20 +16936,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -18931,20 +17145,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -19029,20 +17229,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -19177,20 +17363,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -19270,20 +17442,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -19394,20 +17552,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -19467,20 +17611,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -19550,20 +17680,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -19683,20 +17799,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -19769,20 +17871,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -19921,20 +18009,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -20051,20 +18125,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -20193,20 +18253,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -20344,20 +18390,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -20535,20 +18567,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -20640,20 +18658,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -20826,20 +18830,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -21007,20 +18997,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -21158,20 +19134,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -21246,20 +19208,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -21341,20 +19289,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -21523,20 +19457,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -21632,20 +19552,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -21718,20 +19624,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -21808,20 +19700,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -21887,20 +19765,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -21976,20 +19840,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -22093,20 +19943,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -22238,20 +20074,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -22310,20 +20132,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -22418,20 +20226,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -22784,20 +20578,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -22882,20 +20662,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -22977,20 +20743,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -23101,20 +20853,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -23171,20 +20909,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -23237,20 +20961,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -23319,20 +21029,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -23404,20 +21100,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -23471,20 +21153,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -23585,20 +21253,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -23643,20 +21297,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -23711,20 +21351,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -23868,20 +21494,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -23949,20 +21561,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -24009,20 +21607,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -24105,20 +21689,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -24212,20 +21782,6 @@
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
             "type": "boolean"
           },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
-            "type": "boolean"
-          },
           "timeout_s": {
             "default": 120,
             "description": "script deadline, s",
@@ -24294,20 +21850,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
@@ -24404,20 +21946,6 @@
           "dry_run": {
             "default": true,
             "description": "roll back and only return the change receipt (default); Heimdall keeps a change only after the same dry run, Loki: pass false to keep it at once",
-            "type": "boolean"
-          },
-          "policy": {
-            "default": "auto",
-            "description": "ask: Keep/Discard in Revit (never needed)",
-            "enum": [
-              "auto",
-              "ask"
-            ],
-            "type": "string"
-          },
-          "allow_reference": {
-            "default": false,
-            "description": "no effect since ADR-037 (kept for older clients)",
             "type": "boolean"
           },
           "timeout_s": {
