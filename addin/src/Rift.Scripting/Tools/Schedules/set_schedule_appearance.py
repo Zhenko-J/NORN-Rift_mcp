@@ -9,8 +9,9 @@
 vs = schedule(arg("schedule", required=True))
 defn = vs.Definition
 if arg("conditional_formats"):
-    raise ValueError("Revit's API does not expose conditional formatting of schedule fields: set it in Revit (Schedule "
-                     "Properties > Formatting > Conditional Format), or filter and sort with set_schedule_sort_filter")
+    raise api_limit("Revit's API does not expose conditional formatting of schedule fields",
+                    "set it in Revit (Schedule Properties > Formatting > Conditional Format), or filter and sort with "
+                    "set_schedule_sort_filter")
 totals = arg("grand_totals")
 flags = {}
 for key, prop in (("show_title", "ShowTitle"), ("show_headers", "ShowHeaders"), ("grid_lines", "ShowGridLines"),

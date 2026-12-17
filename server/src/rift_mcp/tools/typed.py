@@ -24,7 +24,16 @@ from pydantic import Field
 from ..discovery import data_root
 from ..errors import RiftError
 from ..fragment import load_fragments
-from .run_query import JOB_MARGIN_S, MAX_TIMEOUT_S, PIPE_WAIT_S, Caller, expected_document
+from ..lint import lint
+from ..mode import LOKI
+from .run_query import (
+    JOB_MARGIN_S,
+    MAX_TIMEOUT_S,
+    PIPE_WAIT_S,
+    Caller,
+    expected_document,
+    lint_hint,
+)
 from .typed_args import M7_ARGS
 
 REQUIRED = inspect.Parameter.empty
@@ -561,15 +570,13 @@ ARGS.update(_FRAGMENT_ARGS)
 #: Tools whose ``limit`` is a page (1-5000): M7's and every fragment's.
 PAGED = frozenset(M7_ARGS) | frozenset(_FRAGMENT_ARGS)
 
+#: The arguments every typed write shares. Their descriptions are a few words on purpose: they
+#: are repeated on every tool, and ``server.INSTRUCTIONS`` explains them once (the same holds
+#: for ``timeout_s`` and for ``expected_document`` on a read, in ``signature``). The last two
+#: are accepted and not published (``publish.HIDDEN``).
 WRITE_ARGS: list[tuple[str, Any, Any, str]] = [
-    ("expected_document", str, REQUIRED, "path or title of the document to change"),
-    (
-        "dry_run",
-        bool,
-        True,
-        "roll back and only return the change receipt (default); Heimdall keeps a change only "
-        "after the same dry run, Loki: pass false to keep it at once",
-    ),
+    ("expected_document", str, REQUIRED, "document to change"),
+    ("dry_run", bool, True, "false keeps the change"),
     ("policy", Literal["auto", "ask"], "auto", "ask: Keep/Discard in Revit (never needed)"),
     ("allow_reference", bool, False, "no effect since ADR-037 (kept for older clients)"),
 ]
@@ -600,9 +607,7 @@ def signature(name: str, writes: bool) -> inspect.Signature:
                 "expected_document",
                 inspect.Parameter.KEYWORD_ONLY,
                 default=None,
-                annotation=Annotated[
-                    str | None, Field(description="refuse unless this document is active")
-                ],
+                annotation=Annotated[str | None, Field(description="refused unless active")],
             )
         )
     params.append(
@@ -610,9 +615,7 @@ def signature(name: str, writes: bool) -> inspect.Signature:
             "timeout_s",
             inspect.Parameter.KEYWORD_ONLY,
             default=120,
-            annotation=Annotated[
-                int, Field(ge=1, le=MAX_TIMEOUT_S, description="script deadline, s")
-            ],
+            annotation=Annotated[int, Field(ge=1, le=MAX_TIMEOUT_S, description="deadline, s")],
         )
     )
     params.append(
@@ -675,6 +678,20 @@ def family_writes(name: str, inputs: dict[str, Any]) -> list[str]:
         if p.lower() not in [w.lower() for w in writes]:
             writes.append(p)
     return writes
+
+
+def body_warnings(inputs: dict[str, Any], modes: Any = None) -> list[dict[str, Any]]:
+    """The lint warnings of the ``body`` of ``create_family`` or ``edit_family``: what fails
+    inside the transaction the tool holds open (LoadFamily, Close), a name the body's short
+    namespace lacks, an API name that is gone. Warnings only: the body is sent whatever they
+    say, and they come back with the answer, or with the error when the body then fails."""
+    body = inputs.get("body")
+    if not isinstance(body, str) or not body.strip():
+        return []
+    if inputs.get("language", "python") != "python":
+        return []
+    report = lint(body, unrestricted=getattr(modes, "mode", None) == LOKI, context="family_body")
+    return [w.to_dict() for w in report.warnings]
 
 
 #: ADR-042 §2: a page is at most this many rows.
@@ -746,10 +763,12 @@ async def call_typed(
     args["inputs"] = {k: v for k, v in kwargs.items() if v is not None}
     if name == "batch":
         refuse_agent_tools_in_batch(args["inputs"].get("items"))
+    warnings: list[dict[str, Any]] = []
     if name in FAMILY_FILE_TOOLS:
         paths = family_writes(name, args["inputs"])
         if paths:
             args["writes"] = paths
+        warnings = body_warnings(args["inputs"], getattr(client, "modes", None))
     try:
         response = await client.call(
             "tool",
@@ -760,10 +779,17 @@ async def call_typed(
             expected_document=expected_document(document),
         )
     except RiftError as exc:
-        raise readable(exc) from exc
+        failure = readable(exc)
+        if warnings and failure.code == "SCRIPT_ERROR":
+            failure = RiftError(
+                failure.code, failure.message + lint_hint(warnings), failure.details
+            )
+        raise failure from exc
     result = response.get("result") or {}
     run = result.get("run") or {}
     out: dict[str, Any] = {"ok": True, "tool": name, "result": result.get("result")}
+    if warnings:
+        out["lint"] = {"warnings": warnings}
     if result.get("result_ref"):
         out["result_ref"] = result["result_ref"]
         out["preview"] = run.get("preview")

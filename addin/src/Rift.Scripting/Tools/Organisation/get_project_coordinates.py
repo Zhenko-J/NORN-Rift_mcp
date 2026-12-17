@@ -113,10 +113,10 @@ if link_ref is not None and link_ref != "":
                 target = found[0]
                 break
             if len(found) > 1:
-                raise ValueError("link '%s' is ambiguous (%d instances): pass the instance id (%s)" % (
+                raise refusal("ambiguous", "link '%s' is ambiguous (%d instances): pass the instance id (%s)" % (
                     text, len(found), ", ".join(str(iid(c.Id)) for c in found[:20])))
     if target is None:
-        raise ValueError("link '%s' not found among the Revit links and CAD instances" % link_ref)
+        raise refusal("not_found", "link '%s' not found among the Revit links and CAD instances" % link_ref)
     total = target.GetTotalTransform()
     link = {"id": iid(target.Id), "name": name_of(target), "type": label(target), "type_id": iid(target.GetTypeId()),
             "kind": "revit" if isinstance(target, RevitLinkInstance) else "cad",

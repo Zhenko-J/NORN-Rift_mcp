@@ -45,7 +45,7 @@ if assembly_ref is not None and assembly_ref != "":
         if not instances:
             instances = [a for a in assemblies if (a.AssemblyTypeName or "").lower() == text.lower()]
     if target is None and not instances:
-        raise ValueError("assembly '%s' not found (pass an assembly instance id or type name)" % assembly_ref)
+        raise refusal("not_found", "assembly '%s' not found (pass an assembly instance id or type name)" % assembly_ref)
     note = None
     if target is None:
         instances.sort(key=lambda a: iid(a.Id))

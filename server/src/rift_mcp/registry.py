@@ -8,7 +8,8 @@ written by hand.
 Risk levels (ADR-012): ``auto`` is reserved for fixed read operations listed in
 ``FIXED_READ_OPS``; ``ask`` covers bounded side effects (free code in read mode, files written,
 dry-run, open, target switch, UI changes); ``never_auto`` covers real writes, the document
-life cycle, free code in write mode and baked commands.
+life cycle, free code in write mode and baked commands. The client permission list allows the
+``auto`` tools and the ``ask`` tools marked ``client_allow`` (they touch only what RIFT made).
 
 ``origin`` traces where a tool's surface comes from (ADR-026 §3): ``pyrevit:<tool>`` for the
 pyRevit MCP extension (MIT, tool names only), ``rvt-mcp:<tool>`` for bimwright/rvt-mcp
@@ -359,7 +360,10 @@ TOOLS: tuple[ToolSpec, ...] = (
         "named by expected_document; the working mode governs (Heimdall: keep only after the "
         "same dry run; Loki: dry_run false keeps at once). Lint before sending, one undo entry "
         "when kept, change receipt and history id on every run. language csharp runs a C# "
-        "method body under the same guard.",
+        "method body under the same guard. Revit script contract: the run holds a transaction "
+        "group only: start and commit a Transaction(doc, 'name') around every write (one left "
+        "open undoes the run). Call fdoc.LoadFamily(doc) or fdoc.Close() with no transaction "
+        "open. Never close doc.",
         "run",
         destructive=True,
         origin=("pyrevit:execute_revit_code", "rvt-mcp:revit_send_code_to_revit"),
@@ -718,14 +722,19 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M3",
         "families",
         "Create a loadable family from a template, build it with a script (rift_family), flex it, "
-        "save it to a declared path, load it and place it (ADR-041).",
+        "save it to a declared path, load it and place it (ADR-041). Body contract: the tool holds "
+        "one transaction on fdoc while the body runs: never start or commit a transaction on "
+        "fdoc, never call fdoc.LoadFamily(project) or fdoc.Close(). The tool flexes, saves and "
+        "loads; the run closes fdoc.",
     ),
     _write(
         "edit_family",
         "M3",
         "families",
         "Edit a family of the model or a .rfa with a script, flex it, save it and reload it: "
-        "placed instances follow (ADR-041).",
+        "placed instances follow (ADR-041). Body contract, as create_family: the tool holds the "
+        "transaction on fdoc: never start or commit one, never call fdoc.LoadFamily(project) or "
+        "fdoc.Close(); the tool reloads, the run closes fdoc.",
     ),
     _write(
         "set_type_layers",
@@ -1973,6 +1982,8 @@ def validate(tools: tuple[ToolSpec, ...] = TOOLS) -> None:
                 problems.append(f"{t.name}: auto must be read-only and non-destructive")
         if t.destructive and t.risk != "never_auto":
             problems.append(f"{t.name}: destructive tools are never_auto")
+        if t.client_allow and t.risk != "ask":
+            problems.append(f"{t.name}: client_allow is for an ask tool (auto is allowed anyway)")
         if t.remote_op == "run" and t.read_only:
             problems.append(f"{t.name}: free code is never read-only")
         if t.status == "implemented" and t.wave != CURRENT_WAVE and t.wave not in _done_waves():
@@ -2093,7 +2104,7 @@ RESOURCES: tuple[ResourceSpec, ...] = (
 )
 
 #: Counterparts in the other servers that RIFT deliberately does not take over, with the reason.
-#: Families excluded wholesale are in ADR-027 §4 and docs/plans/tool-catalogue/.
+#: Families excluded wholesale are in ADR-027 §4 and docs/dev/plans/tool-catalogue/.
 EXCLUDED: dict[str, str] = {
     # ADR-042 §9: rvt-mcp tools without a safe or meaningful counterpart.
     "rvt-mcp:revit_publish_coordinates_to_link": "writes the linked file on disk outside any "

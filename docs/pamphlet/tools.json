@@ -39,6 +39,7 @@
       "wave": "M1",
       "toolset": "context",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -60,6 +61,7 @@
       "wave": "M1",
       "toolset": "code",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -78,6 +80,7 @@
       "wave": "M1",
       "toolset": "audit",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -100,6 +103,7 @@
       "wave": "M1",
       "toolset": "audit",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -117,6 +121,7 @@
       "wave": "M2",
       "toolset": "code",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -128,13 +133,14 @@
         "pyrevit:execute_revit_code",
         "rvt-mcp:revit_send_code_to_revit"
       ],
-      "description": "Run an IronPython 3.4 script that modifies the model inside a transaction group named 'Agent: <title>': dry run by default (rolled back, receipt returned), in the document named by expected_document; the working mode governs (Heimdall: keep only after the same dry run; Loki: dry_run false keeps at once). Lint before sending, one undo entry when kept, change receipt and history id on every run. language csharp runs a C# method body under the same guard."
+      "description": "Run an IronPython 3.4 script that modifies the model inside a transaction group named 'Agent: <title>': dry run by default (rolled back, receipt returned), in the document named by expected_document; the working mode governs (Heimdall: keep only after the same dry run; Loki: dry_run false keeps at once). Lint before sending, one undo entry when kept, change receipt and history id on every run. language csharp runs a C# method body under the same guard. Revit script contract: the run holds a transaction group only: start and commit a Transaction(doc, 'name') around every write (one left open undoes the run). Call fdoc.LoadFamily(doc) or fdoc.Close() with no transaction open. Never close doc."
     },
     {
       "name": "record_change",
       "wave": "M2",
       "toolset": "history",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -152,6 +158,7 @@
       "wave": "M2",
       "toolset": "history",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -169,6 +176,7 @@
       "wave": "M2",
       "toolset": "jobs",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -186,6 +194,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -203,6 +212,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -220,6 +230,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -237,6 +248,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -254,6 +266,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -271,6 +284,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -288,6 +302,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -305,6 +320,7 @@
       "wave": "M3",
       "toolset": "view templates",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -322,6 +338,7 @@
       "wave": "M3",
       "toolset": "filters and graphics",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -339,6 +356,7 @@
       "wave": "M3",
       "toolset": "filters and graphics",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -356,6 +374,7 @@
       "wave": "M3",
       "toolset": "filters and graphics",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -373,6 +392,7 @@
       "wave": "M3",
       "toolset": "filters and graphics",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -390,6 +410,7 @@
       "wave": "M3",
       "toolset": "filters and graphics",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -407,6 +428,7 @@
       "wave": "M3",
       "toolset": "filters and graphics",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -426,6 +448,7 @@
       "wave": "M3",
       "toolset": "filters and graphics",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -444,6 +467,7 @@
       "wave": "M3",
       "toolset": "parameters",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -461,6 +485,7 @@
       "wave": "M3",
       "toolset": "parameters",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -479,6 +504,7 @@
       "wave": "M3",
       "toolset": "parameters",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -496,6 +522,7 @@
       "wave": "M3",
       "toolset": "parameters",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -513,6 +540,7 @@
       "wave": "M3",
       "toolset": "parameters",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -530,6 +558,7 @@
       "wave": "M3",
       "toolset": "parameters",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -547,6 +576,7 @@
       "wave": "M3",
       "toolset": "parameters",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -564,6 +594,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -581,6 +612,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -599,6 +631,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -617,6 +650,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -634,6 +668,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -651,6 +686,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -668,6 +704,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -685,6 +722,7 @@
       "wave": "M3",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -702,6 +740,7 @@
       "wave": "M3",
       "toolset": "sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -719,6 +758,7 @@
       "wave": "M3",
       "toolset": "sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -736,6 +776,7 @@
       "wave": "M3",
       "toolset": "sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -753,6 +794,7 @@
       "wave": "M3",
       "toolset": "sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -771,6 +813,7 @@
       "wave": "M3",
       "toolset": "sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -789,6 +832,7 @@
       "wave": "M3",
       "toolset": "sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -806,6 +850,7 @@
       "wave": "M3",
       "toolset": "materials",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -823,6 +868,7 @@
       "wave": "M3",
       "toolset": "materials",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -840,6 +886,7 @@
       "wave": "M3",
       "toolset": "materials",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -858,6 +905,7 @@
       "wave": "M3",
       "toolset": "materials",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -875,6 +923,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -894,6 +943,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -912,6 +962,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -929,6 +980,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -946,6 +998,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -963,6 +1016,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -980,6 +1034,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -990,13 +1045,14 @@
       "origin": [
         "rift"
       ],
-      "description": "Create a loadable family from a template, build it with a script (rift_family), flex it, save it to a declared path, load it and place it (ADR-041)."
+      "description": "Create a loadable family from a template, build it with a script (rift_family), flex it, save it to a declared path, load it and place it (ADR-041). Body contract: the tool holds one transaction on fdoc while the body runs: never start or commit a transaction on fdoc, never call fdoc.LoadFamily(project) or fdoc.Close(). The tool flexes, saves and loads; the run closes fdoc."
     },
     {
       "name": "edit_family",
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1008,13 +1064,14 @@
         "rift",
         "rvt-mcp:revit_export_family_to_path"
       ],
-      "description": "Edit a family of the model or a .rfa with a script, flex it, save it and reload it: placed instances follow (ADR-041)."
+      "description": "Edit a family of the model or a .rfa with a script, flex it, save it and reload it: placed instances follow (ADR-041). Body contract, as create_family: the tool holds the transaction on fdoc: never start or commit one, never call fdoc.LoadFamily(project) or fdoc.Close(); the tool reloads, the run closes fdoc."
     },
     {
       "name": "set_type_layers",
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1032,6 +1089,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1049,6 +1107,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1066,6 +1125,7 @@
       "wave": "M3",
       "toolset": "families",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1083,6 +1143,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1100,6 +1161,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1117,6 +1179,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1134,6 +1197,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1152,6 +1216,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1170,6 +1235,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1187,6 +1253,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1206,6 +1273,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1223,6 +1291,7 @@
       "wave": "M3",
       "toolset": "elements",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1241,6 +1310,7 @@
       "wave": "M3",
       "toolset": "lint",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1258,6 +1328,7 @@
       "wave": "M3",
       "toolset": "lint",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1275,6 +1346,7 @@
       "wave": "M3",
       "toolset": "lint",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1292,6 +1364,7 @@
       "wave": "M3",
       "toolset": "lint",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1309,6 +1382,7 @@
       "wave": "M3",
       "toolset": "safety",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1326,6 +1400,7 @@
       "wave": "M3",
       "toolset": "safety",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1343,6 +1418,7 @@
       "wave": "M3",
       "toolset": "safety",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1360,6 +1436,7 @@
       "wave": "M4",
       "toolset": "baked commands",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1377,6 +1454,7 @@
       "wave": "M4",
       "toolset": "baked commands",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1394,6 +1472,7 @@
       "wave": "M4",
       "toolset": "baked commands",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1411,6 +1490,7 @@
       "wave": "M4",
       "toolset": "baked commands",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1428,6 +1508,7 @@
       "wave": "M4",
       "toolset": "baked commands",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1445,6 +1526,7 @@
       "wave": "M4",
       "toolset": "targets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1463,6 +1545,7 @@
       "wave": "M4",
       "toolset": "targets",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1480,6 +1563,7 @@
       "wave": "M4",
       "toolset": "session",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1497,6 +1581,7 @@
       "wave": "M4",
       "toolset": "session",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1514,6 +1599,7 @@
       "wave": "M4",
       "toolset": "session",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1531,6 +1617,7 @@
       "wave": "M4",
       "toolset": "exports",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1549,6 +1636,7 @@
       "wave": "M4",
       "toolset": "exports",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1566,6 +1654,7 @@
       "wave": "M4",
       "toolset": "exports",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1583,6 +1672,7 @@
       "wave": "M4",
       "toolset": "exports",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1600,6 +1690,7 @@
       "wave": "M4",
       "toolset": "exports",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1619,6 +1710,7 @@
       "wave": "M4",
       "toolset": "exports",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1636,6 +1728,7 @@
       "wave": "M4",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1654,6 +1747,7 @@
       "wave": "M4",
       "toolset": "documents",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1671,6 +1765,7 @@
       "wave": "M4",
       "toolset": "documents",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1688,6 +1783,7 @@
       "wave": "M4",
       "toolset": "documents",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1705,6 +1801,7 @@
       "wave": "M4",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1722,6 +1819,7 @@
       "wave": "M4",
       "toolset": "ui",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1739,6 +1837,7 @@
       "wave": "M4",
       "toolset": "ui",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1756,6 +1855,7 @@
       "wave": "M4",
       "toolset": "ui",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1773,6 +1873,7 @@
       "wave": "M6",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1790,6 +1891,7 @@
       "wave": "M6",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1807,6 +1909,7 @@
       "wave": "M6",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1824,6 +1927,7 @@
       "wave": "M6",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1841,6 +1945,7 @@
       "wave": "M6",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1858,6 +1963,7 @@
       "wave": "M6",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -1875,6 +1981,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1892,6 +1999,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1909,6 +2017,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1926,6 +2035,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1943,6 +2053,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1960,6 +2071,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1977,6 +2089,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -1994,6 +2107,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2012,6 +2126,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2029,6 +2144,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2046,6 +2162,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2066,6 +2183,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2083,6 +2201,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2100,6 +2219,7 @@
       "wave": "M7",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2117,6 +2237,7 @@
       "wave": "M7",
       "toolset": "rooms",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2135,6 +2256,7 @@
       "wave": "M7",
       "toolset": "rooms",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2152,6 +2274,7 @@
       "wave": "M7",
       "toolset": "rooms",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2169,6 +2292,7 @@
       "wave": "M7",
       "toolset": "rooms",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2187,6 +2311,7 @@
       "wave": "M7",
       "toolset": "rooms",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2204,6 +2329,7 @@
       "wave": "M7",
       "toolset": "rooms",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2223,6 +2349,7 @@
       "wave": "M7",
       "toolset": "rooms",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2240,6 +2367,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2257,6 +2385,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2274,6 +2403,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2291,6 +2421,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2308,6 +2439,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2325,6 +2457,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2342,6 +2475,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2359,6 +2493,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2376,6 +2511,7 @@
       "wave": "M7",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2398,6 +2534,7 @@
       "wave": "M7",
       "toolset": "geometry",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2415,6 +2552,7 @@
       "wave": "M7",
       "toolset": "geometry",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2432,6 +2570,7 @@
       "wave": "M7",
       "toolset": "geometry",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2449,6 +2588,7 @@
       "wave": "M7",
       "toolset": "geometry",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2466,6 +2606,7 @@
       "wave": "M7",
       "toolset": "geometry",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2488,6 +2629,7 @@
       "wave": "M7",
       "toolset": "geometry",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2505,6 +2647,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2522,6 +2665,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2540,6 +2684,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2557,6 +2702,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2575,6 +2721,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2593,6 +2740,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2610,6 +2758,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2627,6 +2776,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2645,6 +2795,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2662,6 +2813,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2679,6 +2831,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2696,6 +2849,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2713,6 +2867,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2730,6 +2885,7 @@
       "wave": "M7",
       "toolset": "organisation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2747,6 +2903,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2765,6 +2922,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2783,6 +2941,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2801,6 +2960,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2818,6 +2978,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2835,6 +2996,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2852,6 +3014,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2869,6 +3032,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2886,6 +3050,7 @@
       "wave": "M7",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2905,6 +3070,7 @@
       "wave": "M7",
       "toolset": "materials",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2923,6 +3089,7 @@
       "wave": "M7",
       "toolset": "materials",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2941,6 +3108,7 @@
       "wave": "M7",
       "toolset": "materials",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -2959,6 +3127,7 @@
       "wave": "M7",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2976,6 +3145,7 @@
       "wave": "M7",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -2993,6 +3163,7 @@
       "wave": "M7",
       "toolset": "elements",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3010,6 +3181,7 @@
       "wave": "M7",
       "toolset": "elements",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3027,6 +3199,7 @@
       "wave": "M7",
       "toolset": "exports",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3044,6 +3217,7 @@
       "wave": "M7",
       "toolset": "exports",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3063,6 +3237,7 @@
       "wave": "M7",
       "toolset": "links",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3081,6 +3256,7 @@
       "wave": "M7",
       "toolset": "links",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3098,6 +3274,7 @@
       "wave": "M7",
       "toolset": "links",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3115,6 +3292,7 @@
       "wave": "M7",
       "toolset": "links",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3132,6 +3310,7 @@
       "wave": "M7",
       "toolset": "links",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3149,6 +3328,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3166,6 +3346,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3183,6 +3364,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3200,6 +3382,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3217,6 +3400,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3234,6 +3418,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3252,6 +3437,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3270,6 +3456,7 @@
       "wave": "M7",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3287,6 +3474,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3304,6 +3492,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3321,6 +3510,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3338,6 +3528,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3358,6 +3549,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3375,6 +3567,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3392,6 +3585,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3412,6 +3606,7 @@
       "wave": "M7",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3429,6 +3624,7 @@
       "wave": "M7",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3446,6 +3642,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3463,6 +3660,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3480,6 +3678,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3497,6 +3696,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3514,6 +3714,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3531,6 +3732,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3548,6 +3750,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3565,6 +3768,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3582,6 +3786,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3599,6 +3804,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3616,6 +3822,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3633,6 +3840,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3650,6 +3858,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3667,6 +3876,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3684,6 +3894,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3701,6 +3912,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3718,6 +3930,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3735,6 +3948,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3752,6 +3966,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3769,6 +3984,7 @@
       "wave": "M8",
       "toolset": "autocad",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3786,6 +4002,7 @@
       "wave": "M8",
       "toolset": "history",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3803,6 +4020,7 @@
       "wave": "M8",
       "toolset": "history",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3820,6 +4038,7 @@
       "wave": "M8",
       "toolset": "history",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3837,6 +4056,7 @@
       "wave": "M8",
       "toolset": "history",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3854,6 +4074,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3871,6 +4092,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3888,6 +4110,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3905,6 +4128,7 @@
       "wave": "M8",
       "toolset": "history",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3922,6 +4146,7 @@
       "wave": "M8",
       "toolset": "lint",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3939,6 +4164,7 @@
       "wave": "M8",
       "toolset": "organisation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -3956,6 +4182,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3973,6 +4200,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -3990,6 +4218,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4007,6 +4236,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4024,6 +4254,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4041,6 +4272,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4051,13 +4283,14 @@
       "origin": [
         "rift"
       ],
-      "description": "Place spot elevations or spot coordinates on an element's faces in a view."
+      "description": "Place spot elevations or spot coordinates on an element's faces in a view. No spot slope: Revit's API cannot create one, kind slope is always refused (kind api_limit)."
     },
     {
       "name": "create_revision_cloud",
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4075,6 +4308,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4092,6 +4326,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4109,6 +4344,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4126,6 +4362,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4143,6 +4380,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4160,6 +4398,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4177,6 +4416,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4194,6 +4434,7 @@
       "wave": "M8",
       "toolset": "annotation",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4211,6 +4452,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4228,6 +4470,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4245,6 +4488,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4262,6 +4506,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4279,6 +4524,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4296,6 +4542,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4313,6 +4560,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4330,6 +4578,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4347,6 +4596,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4364,6 +4614,7 @@
       "wave": "M8",
       "toolset": "views and sheets",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4381,6 +4632,7 @@
       "wave": "M8",
       "toolset": "code",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4398,6 +4650,7 @@
       "wave": "M8",
       "toolset": "elements",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4415,6 +4668,7 @@
       "wave": "M8",
       "toolset": "parameters",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4432,6 +4686,7 @@
       "wave": "M8",
       "toolset": "session",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4449,6 +4704,7 @@
       "wave": "M8",
       "toolset": "session",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4466,6 +4722,7 @@
       "wave": "M8",
       "toolset": "session",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4483,6 +4740,7 @@
       "wave": "M8",
       "toolset": "session",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4496,10 +4754,29 @@
       "description": "One tool's full contract: risk, toolset, annotations, input schema, whether it is listed now, and an example call."
     },
     {
+      "name": "read_many",
+      "wave": "M8",
+      "toolset": "session",
+      "risk": "auto",
+      "permission": "allow",
+      "status": "implemented",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "remote_op": "server.read_many",
+      "origin": [
+        "rift"
+      ],
+      "description": "Run up to ten read-only tools in one call, in order: calls [{tool, arguments}], one result per call (the tool's own answer, or its error; a call that fails does not stop the others). Only tools annotated read-only and listed now; each runs under the same guards as a direct call. A tool that writes is refused: call it on its own, or several in batch."
+    },
+    {
       "name": "create_circuit",
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4517,6 +4794,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4534,6 +4812,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4551,6 +4830,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4568,6 +4848,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4585,6 +4866,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4602,6 +4884,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4619,6 +4902,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4636,6 +4920,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4653,6 +4938,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4670,6 +4956,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4687,6 +4974,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4704,6 +4992,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4721,6 +5010,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4738,6 +5028,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4755,6 +5046,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4772,6 +5064,7 @@
       "wave": "M8",
       "toolset": "mep",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4789,6 +5082,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4806,6 +5100,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4823,6 +5118,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4840,6 +5136,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4857,6 +5154,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4874,6 +5172,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4891,6 +5190,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4908,6 +5208,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4925,6 +5226,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4942,6 +5244,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4959,6 +5262,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -4976,6 +5280,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -4993,6 +5298,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5010,6 +5316,7 @@
       "wave": "M8",
       "toolset": "structure",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5027,6 +5334,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5044,6 +5352,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5061,6 +5370,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5078,6 +5388,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5095,6 +5406,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5112,6 +5424,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5129,6 +5442,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5146,6 +5460,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5163,6 +5478,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5180,6 +5496,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5197,6 +5514,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5214,6 +5532,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5231,6 +5550,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5248,6 +5568,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5265,6 +5586,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5282,6 +5604,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5299,6 +5622,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5316,6 +5640,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5333,6 +5658,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5350,6 +5676,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5367,6 +5694,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5384,6 +5712,7 @@
       "wave": "M8",
       "toolset": "model",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5401,6 +5730,7 @@
       "wave": "M8",
       "toolset": "jobs",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5418,6 +5748,7 @@
       "wave": "M8",
       "toolset": "ui",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5435,6 +5766,7 @@
       "wave": "M8",
       "toolset": "ui",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5452,6 +5784,7 @@
       "wave": "M8",
       "toolset": "ui",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5469,6 +5802,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5486,6 +5820,7 @@
       "wave": "M8",
       "toolset": "worksharing",
       "risk": "auto",
+      "permission": "allow",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5503,6 +5838,7 @@
       "wave": "M8",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5520,6 +5856,7 @@
       "wave": "M8",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5537,6 +5874,7 @@
       "wave": "M8",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5547,13 +5885,14 @@
       "origin": [
         "rift"
       ],
-      "description": "Add a combined parameter column to a schedule (several parameters in one column). Revit's API cannot create a calculated value: kinds formula and percentage are refused with what to do instead."
+      "description": "Add a combined parameter column to a schedule (several parameters in one column). No formula, no percentage: Revit's API cannot create a calculated value, so these two kinds are always refused (kind api_limit) with what to do instead; do not retry."
     },
     {
       "name": "set_schedule_appearance",
       "wave": "M8",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5571,6 +5910,7 @@
       "wave": "M8",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5588,6 +5928,7 @@
       "wave": "M8",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5605,6 +5946,7 @@
       "wave": "M8",
       "toolset": "schedules",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5622,6 +5964,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5639,6 +5982,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5656,6 +6000,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5673,6 +6018,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5690,6 +6036,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5707,6 +6054,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5724,6 +6072,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5741,6 +6090,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5758,6 +6108,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5775,6 +6126,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5792,6 +6144,7 @@
       "wave": "M8",
       "toolset": "settings",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5809,6 +6162,7 @@
       "wave": "M8",
       "toolset": "worksharing",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5826,6 +6180,7 @@
       "wave": "M8",
       "toolset": "worksharing",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5843,6 +6198,7 @@
       "wave": "M8",
       "toolset": "worksharing",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5860,6 +6216,7 @@
       "wave": "M8",
       "toolset": "worksharing",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5877,6 +6234,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5894,6 +6252,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5911,6 +6270,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,
@@ -5928,6 +6288,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "ask",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": true,
@@ -5945,6 +6306,7 @@
       "wave": "M8",
       "toolset": "documents",
       "risk": "never_auto",
+      "permission": "ask",
       "status": "implemented",
       "annotations": {
         "readOnlyHint": false,

@@ -15,7 +15,7 @@ def lookup(el, name):
             raise ValueError("'%s' is not a GUID (GUID:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)" % text[5:].strip())
         p = el.get_Parameter(g)
         if p is None:
-            raise ValueError("shared parameter %s not found on element %d" % (g, iid(el.Id)))
+            raise refusal("not_found", "shared parameter %s not found on element %d" % (g, iid(el.Id)))
         return p
     return find_param(el, text)
 
@@ -46,7 +46,7 @@ def titleblock_param(ref, name):
         try:
             return sh, t, lookup(t, name), "type"
         except ValueError:
-            raise ValueError("parameter '%s' not found on the title block of sheet %s (instance or type)" % (name, sh.SheetNumber))
+            raise refusal("not_found", "parameter '%s' not found on the title block of sheet %s (instance or type)" % (name, sh.SheetNumber))
 
 
 todo = []

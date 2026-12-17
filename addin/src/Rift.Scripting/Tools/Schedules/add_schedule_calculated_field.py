@@ -1,26 +1,26 @@
 # rift-tool: write
 # Add a calculated column to a schedule (M8, ADR-043): a combined parameter (several parameters in one column, with
 # prefix, suffix and separator; the last part has no separator unless one is given). Revit's API cannot create a
-# calculated value: kinds formula (no formula setter) and percentage (Revit refuses the field type) are refused, before
-# anything changes, with what to do instead.
+# calculated value: kinds formula (no formula setter) and percentage (Revit refuses the field type) are refused first,
+# before the schedule is even looked up, as an API limit (kind api_limit) with what to do instead.
 # inputs: schedule, kind=percentage|combined|formula, heading, percentage_of (field), percentage_by (field), parts
 # [{parameter (a schedulable field name), prefix, suffix, separator}], index (column position, default: last)
 KINDS = ("percentage", "combined", "formula")
-vs = schedule(arg("schedule", required=True))
-defn = vs.Definition
 kind = arg("kind", required=True)
 if kind not in KINDS:
-    raise ValueError("kind must be one of %s, not %r" % (", ".join(KINDS), kind))
+    raise bad_argument("kind must be one of %s, not %r" % (", ".join(KINDS), kind), "kind")
 if kind == "formula":
-    raise ValueError("Revit's API cannot write a schedule formula (a calculated field's formula has no setter): add it in "
-                     "Revit (Schedule Properties > Fields > Calculated Value), or compute the value into a parameter "
-                     "(a global parameter with a formula, set_global_parameter) and add that field")
+    raise api_limit("Revit's API cannot write a schedule formula (a calculated field's formula has no setter)",
+                    "add it in Revit (Schedule Properties > Fields > Calculated Value), or compute the value into a "
+                    "parameter (a global parameter with a formula, set_global_parameter) and add that field")
 if kind == "percentage":
     # Revit answers "fieldType is not a schedulable field type" to InsertField(ScheduleFieldType.Percentage, ...): a
     # percentage is a calculated value, which the API cannot create.
-    raise ValueError("Revit's API cannot create a percentage column (it is a calculated value; Revit refuses the field "
-                     "type): add it in Revit (Schedule Properties > Fields > Calculated Value > Percentage), or add the "
-                     "field itself with add_schedule_field")
+    raise api_limit("Revit's API cannot create a percentage column (it is a calculated value; Revit refuses the field "
+                    "type)", "add it in Revit (Schedule Properties > Fields > Calculated Value > Percentage), or add "
+                    "the field itself with add_schedule_field")
+vs = schedule(arg("schedule", required=True))
+defn = vs.Definition
 heading = clean_text(arg("heading"), 250) if arg("heading") else None
 index = arg("index")
 count = defn.GetFieldCount()

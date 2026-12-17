@@ -59,8 +59,8 @@ Run before the first public push and before every release:
 | `addin/tests/` | xUnit tests (`Rift.Tests`, no Revit) and `Rift.PipeHost`, the real listener with a fake dispatcher, used by the integration tests |
 | `shared/schemas/` | Pipe transport specification and shared HMAC test vectors |
 | `docs/` | ADRs, protocol, milestone plans, benchmarks, generated pamphlet |
-| `tools/` | Pamphlet generator, HMAC vector generator, checksum and private-term scripts |
-| `setup.ps1`, `install.ps1` | One-command installation; add-in install and uninstall with checksum verification |
+| `tools/` | Pamphlet generator, HMAC vector generator, checksum and private-term scripts, release gate, packing and download (`release_check.py`, `package_release.ps1`, `get_release.ps1`) |
+| `setup.ps1`, `install.ps1` | One-command installation (from a local build, or from a release with `-FromRelease`); add-in install and uninstall with checksum verification |
 | `INSTALL.md`, `agents/`, `AGENTS.md` | Installation guide for people; procedures for AI agents that install or use RIFT |
 
 **Build and test**
@@ -78,7 +78,7 @@ uv run --directory server ruff check .
 uv run --directory server rift-mcp tools --check
 ```
 
-At HEAD there are 3,845 xUnit tests and 812 pytest tests. The xUnit tests compile every embedded script under IronPython 3.4 with the allowed imports only, check that reads open no transaction and writes do, check every script against the Revit API names that differ between 2025, 2026 and 2027 (`ScriptApiYearsTests`), and check routing. On the server, `test_fragments.py` walks every M8 fragment and `test_fragments_integration.py` checks what no single fragment can (names and lint codes declared once, routing between Revit and AutoCAD, the instructions' budget). The pytest suite includes end-to-end runs of the real CPython client against the real pipe listener in `Rift.PipeHost`. Behaviour inside Revit is checked with `rift-mcp selftest` on a SANDBOX copy and recorded in the milestone status files.
+On 2026-12-17 there were 4,082 xUnit tests and 1,050 pytest tests. The xUnit tests compile every embedded script under IronPython 3.4 with the allowed imports only, check that reads open no transaction and writes do, check every script against the Revit API names that differ between 2025, 2026 and 2027 (`ScriptApiYearsTests`), and check routing. On the server, `test_fragments.py` walks every M8 fragment and `test_fragments_integration.py` checks what no single fragment can (names and lint codes declared once, routing between Revit and AutoCAD, the instructions' budget). The pytest suite includes end-to-end runs of the real CPython client against the real pipe listener in `Rift.PipeHost`. Behaviour inside Revit is checked with `rift-mcp selftest` on a SANDBOX copy and recorded in the milestone status files.
 
 **CI** (`.github/workflows/ci.yml`) runs four jobs:
 
@@ -86,3 +86,7 @@ At HEAD there are 3,845 xUnit tests and 812 pytest tests. The xUnit tests compil
 - **Server:** ruff, pytest, and freshness checks for the schemas, permissions, tool listings and pamphlet.
 - **Add-in:** one job per Revit year (2025, 2026, 2027): builds without Revit, runs xUnit, verifies `SHA256SUMS.txt`, and uploads the staged add-in of that year.
 - **Changelog:** requires a `CHANGELOG.md` line on every pull request, unless the PR has the `no-changelog` label.
+
+**Release** (`.github/workflows/release.yml`) runs on a tag `v<version>`. It refuses a tag that is not the version of `addin/Directory.Build.props` and `server/pyproject.toml`, or a version without a section in `CHANGELOG.md` (`tools/release_check.py`); it runs the CI jobs above, packs one zip per Revit year and one for AutoCAD with one `SHA256SUMS.txt` (`tools/package_release.ps1`), attaches them to the GitHub release of the tag with the changelog section as notes, and, when the repository variable `PUBLISH_PYPI` is `true`, publishes the server on PyPI by trusted publishing. Started by hand from the Actions tab it is a rehearsal that publishes nothing: run one before the tag. `setup.ps1 -FromRelease` installs from these files (`tools/get_release.ps1`); `server/tests/unit/test_release.py` covers the gate, the packing and the download-and-verify step against temporary folders.
+
+Dependency updates arrive once a month, one grouped pull request per ecosystem (`.github/dependabot.yml`: uv, NuGet, GitHub Actions). The Revit and AutoCAD reference packages are left out: their version follows the host year, not the latest release. A pull request follows `.github/PULL_REQUEST_TEMPLATE.md`; conduct is covered by [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).

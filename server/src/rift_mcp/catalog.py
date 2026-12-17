@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import PROTOCOL_VERSION, __version__
+from . import PROTOCOL_VERSION, __version__, counts
 from .registry import (
     CURRENT_WAVE,
     EXCLUDED,
@@ -48,6 +48,8 @@ def _tool(t: ToolSpec) -> dict[str, Any]:
         "wave": t.wave,
         "toolset": t.toolset,
         "risk": t.risk,
+        # What the generated client permission list does with the tool (the ``ask`` profile).
+        "permission": "allow" if t.risk == "auto" or t.client_allow else "ask",
         "status": t.status,
         "annotations": {
             "readOnlyHint": t.read_only,
@@ -153,21 +155,24 @@ def render_markdown(doc: dict[str, Any]) -> str:
         lines.append(
             "Not taken over on purpose: "
             + "; ".join(f"`{e['origin']}` ({e['reason']})" for e in doc["excluded"])
-            + ". Whole families: ADR-027 §4 and `docs/plans/tool-catalogue/`."
+            + ". Whole families: ADR-027 §4 and `docs/dev/plans/tool-catalogue/`."
         )
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def render_permissions_claude(doc: dict[str, Any]) -> str:
-    """Claude Code permission rules for the shipped tools; ``never_auto`` is never allowed."""
+    """Claude Code permission rules for the shipped tools; ``never_auto`` is never allowed.
+
+    Allowed: the fixed reads (``auto``) and the ``ask`` tools the registry marks ``client_allow``
+    (they touch only what RIFT made itself)."""
     allow: list[str] = []
     ask: list[str] = []
     for t in doc["tools"]:
         if t["status"] != "implemented":
             continue
         rule = f"mcp__{SERVER_NAME}__{t['name']}"
-        (allow if t["risk"] == "auto" else ask).append(rule)
+        (allow if t["permission"] == "allow" else ask).append(rule)
     return json.dumps({"permissions": {"allow": allow, "ask": ask}}, indent=2) + "\n"
 
 
@@ -259,6 +264,12 @@ def check(kind: str = "tools") -> list[str]:
         if not _current(doc, fmt, path, renderer):
             rel = path.relative_to(repo_root()).as_posix()
             stale.append(f"{rel} (run: rift-mcp {kind} --format {fmt} --write)")
+    if kind == "tools":
+        # Counts quoted in prose (README, overview) follow the registry too: see ``counts``.
+        stale.extend(
+            f"{rel} (a count differs from the registry; run: rift-mcp tools --format md --write)"
+            for rel in counts.stale(repo_root(), doc)
+        )
     return stale
 
 
@@ -273,8 +284,123 @@ def write(kind: str = "tools", fmt: str = "md") -> Path:
                 encoding="utf-8",
                 newline="\n",
             )
+            if kind == "tools":
+                counts.write(repo_root(), doc)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(renderer(doc), encoding="utf-8", newline="\n")
         return path
     raise ValueError(f"{kind}: unknown format {fmt}")
+
+
+# -- weight -----------------------------------------------------------------------------------
+# What the tool list costs a client's context. Nothing is committed: `rift-mcp tools --weight`
+# prints the figures, and `tests/unit/test_weight.py` holds the ceilings they must stay under.
+
+#: Bytes per token used for the estimate printed beside the bytes (not a tokenizer count).
+BYTES_PER_TOKEN = (3.5, 4.0)
+
+
+def _wire_bytes(value: Any) -> int:
+    return len(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+
+
+def _rank(sizes: list[int], share: float) -> int:
+    """Nearest-rank percentile of sorted ``sizes``."""
+    return sizes[min(len(sizes) - 1, max(0, round(share * len(sizes)) - 1))]
+
+
+def weight() -> dict[str, Any]:
+    """The weight of the catalogue as an MCP client receives it.
+
+    Each tool is measured as ``tools/list`` sends it: the fields the MCP library serialises
+    (name, description, input schema, output schema, annotations), absent ones left out, compact
+    JSON, UTF-8 bytes. The envelope of the answer and the commas between tools are not counted.
+    ``core`` is what ``serve --toolsets-on-demand`` lists at start-up (``server.ALWAYS_SERVED``).
+    """
+    import anyio
+
+    from .server import ALWAYS_SERVED, ClientPool, build_server
+
+    server = build_server(ClientPool(lambda _pid: _never()))
+    toolset_of = {t.name: t.toolset for t in TOOLS}
+    rows: list[dict[str, Any]] = []
+    fields: dict[str, int] = {}
+    for tool in anyio.run(server.list_tools):
+        wire = tool.model_dump(by_alias=True, mode="json", exclude_none=True)
+        for key, value in wire.items():
+            fields[key] = fields.get(key, 0) + _wire_bytes(value)
+        rows.append(
+            {"name": tool.name, "toolset": toolset_of[tool.name], "bytes": _wire_bytes(wire)}
+        )
+    total = sum(r["bytes"] for r in rows)
+    sizes = sorted(r["bytes"] for r in rows)
+    by_toolset: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        entry = by_toolset.setdefault(
+            r["toolset"],
+            {
+                "toolset": r["toolset"],
+                "tools": 0,
+                "bytes": 0,
+                "core": r["toolset"] in ALWAYS_SERVED,
+            },
+        )
+        entry["tools"] += 1
+        entry["bytes"] += r["bytes"]
+    core = [r for r in rows if r["toolset"] in ALWAYS_SERVED]
+    heaviest = sorted(rows, key=lambda r: (-r["bytes"], r["name"]))
+    return {
+        "server": SERVER_NAME,
+        "version": __version__,
+        "measure": "UTF-8 bytes of each tool as tools/list sends it (compact JSON)",
+        "tools": len(rows),
+        "bytes": total,
+        "tokens_estimate": [round(total / b) for b in reversed(BYTES_PER_TOKEN)],
+        "core": {
+            "toolsets": sorted(ALWAYS_SERVED),
+            "tools": len(core),
+            "bytes": sum(r["bytes"] for r in core),
+        },
+        "fields": dict(sorted(fields.items(), key=lambda kv: -kv[1])),
+        "per_tool": {
+            "median": _rank(sizes, 0.5),
+            "p90": _rank(sizes, 0.9),
+            "max": heaviest[0]["bytes"],
+            "heaviest": [{"name": r["name"], "bytes": r["bytes"]} for r in heaviest[:10]],
+        },
+        "toolsets": sorted(by_toolset.values(), key=lambda e: (-e["bytes"], e["toolset"])),
+    }
+
+
+def render_weight_json(doc: dict[str, Any]) -> str:
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+def render_weight_markdown(doc: dict[str, Any]) -> str:
+    low, high = doc["tokens_estimate"]
+    per_tool = doc["per_tool"]
+    top = per_tool["heaviest"][0]
+    lines = [
+        f"{doc['tools']} tools, {doc['bytes']:,} bytes as `tools/list` sends them (compact "
+        f"JSON, UTF-8): about {low:,} to {high:,} tokens at {BYTES_PER_TOKEN[1]:g} to "
+        f"{BYTES_PER_TOKEN[0]:g} bytes per token, an estimate and not a tokenizer count.",
+        "",
+        f"Core listed by `serve --toolsets-on-demand`: {doc['core']['tools']} tools, "
+        f"{doc['core']['bytes']:,} bytes.",
+        "",
+        f"Per tool: median {per_tool['median']:,} bytes, 90th percentile {per_tool['p90']:,}, "
+        f"heaviest {top['bytes']:,} (`{top['name']}`).",
+        "",
+        "| Field | Bytes |",
+        "|---|---:|",
+    ]
+    lines += [f"| `{name}` | {size:,} |" for name, size in doc["fields"].items()]
+    lines += ["", "| Toolset | Tools | Bytes | Core |", "|---|---:|---:|---|"]
+    lines += [
+        f"| {t['toolset']} | {t['tools']} | {t['bytes']:,} | {'yes' if t['core'] else ''} |"
+        for t in doc["toolsets"]
+    ]
+    lines += ["", "| Heaviest tools | Bytes |", "|---|---:|"]
+    lines += [f"| `{t['name']}` | {t['bytes']:,} |" for t in per_tool["heaviest"]]
+    return "\n".join(lines) + "\n"

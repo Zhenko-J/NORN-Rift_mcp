@@ -104,6 +104,29 @@ def test_the_tools_have_the_risk_their_effect_calls_for() -> None:
     assert get("close_background_document").remote_op == "tool:fleet.close"
 
 
+def test_closing_a_background_document_is_allowed_in_the_client_in_every_profile() -> None:
+    # It closes only what open_background_document opened (the add-in refuses any other handle:
+    # BackgroundDocumentsTests), so the client has nothing to ask the user about. Its risk stays
+    # `ask` (ADR-012 keeps `auto` for fixed reads); opening a file still asks.
+    from rift_mcp import cli
+    from rift_mcp.settings import PREFIX, PROFILES, profile_rules
+
+    spec = get("close_background_document")
+    assert (spec.risk, spec.client_allow, spec.read_only, spec.destructive) == (
+        "ask",
+        True,
+        False,
+        False,
+    )
+    assert not get("open_background_document").client_allow
+    rules = cli.permission_rules()
+    for profile in PROFILES:
+        chosen = profile_rules(rules, profile)
+        assert PREFIX + "close_background_document" in chosen["allow"], profile
+        assert PREFIX + "close_background_document" not in chosen["ask"], profile
+    assert PREFIX + "open_background_document" in rules["ask"]
+
+
 async def test_snapshot_elements_sends_its_scope() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)

@@ -299,6 +299,10 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         new TypedTool("touch", true, "# rift-tool: write\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'touched': inputs['id']}\n"),
         new TypedTool("make", true, "# rift-tool: write\ndoc.Add(int(inputs['id']), 'Sheets')\nresult = {'made': inputs['id']}\n"),
         new TypedTool("boom", true, "# rift-tool: write\ndoc.Add(1, 'Views')\nraise ValueError('template not found')\n"),
+        // A typed refusal, as refusal() of _common.py raises it: a ValueError that carries rift_refusal.
+        new TypedTool("picky", true, "# rift-tool: write\ne = ValueError(\"view 'Level 1' is ambiguous\")\n"
+            + "e.rift_refusal = {'kind': 'ambiguous', 'candidates': [{'id': 101, 'name': 'Level 1', 'type': 'FloorPlan'}, {'id': 102, 'name': 'Level 1'}]}\nraise e\n"),
+        new TypedTool("peek", false, "# rift-tool: read\ne = ValueError(\"argument 'view' is required\")\ne.rift_refusal = {'kind': 'bad_argument', 'argument': 'view'}\nraise e\n"),
         new TypedTool("drop", true, "# rift-tool: write deletes\ndoc.Change(int(inputs['id']), 'Views')\nresult = {'dropped': inputs['id']}\n", Deletes: true),
         new TypedTool("fam", true, "# rift-tool: write agent\ndoc.Add(int(inputs['id']), 'Sheets')\nexec(str(inputs['body']), {})\nresult = {'ran': True}\n", RunsAsAgent: true),
     });
@@ -410,6 +414,45 @@ public sealed class TypedToolTests : IClassFixture<EngineFixture>, IDisposable
         ResponseEnvelope r = Tool(Router(host), "boom", new JsonObject(), new JsonObject { ["dry_run"] = false });
         Assert.Equal(ErrorCodes.ScriptError, r.Error!.Code);
         Assert.Contains("template not found", r.Result!["error"]!["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.False(host.Write.KeepAsked);
+        // A real failure: no kind in the details.
+        Assert.Null(r.Result["kind"]);
+        Assert.Null(r.Result["candidates"]);
+    }
+
+    [Fact]
+    public void A_tool_that_refuses_says_why_in_the_details_of_script_error()
+    {
+        var host = new Host();
+        RequestRouter router = Router(host);
+        ResponseEnvelope write = Tool(router, "picky", new JsonObject(), new JsonObject { ["dry_run"] = false });
+        Assert.Equal(ErrorCodes.ScriptError, write.Error!.Code);
+        Assert.Equal("error", write.Result!["outcome"]!.GetValue<string>());
+        Assert.Equal("ValueError", write.Result["error"]!["type"]!.GetValue<string>());
+        Assert.Equal("ambiguous", write.Result["kind"]!.GetValue<string>());
+        Assert.Equal("[{\"id\":101,\"name\":\"Level 1\",\"type\":\"FloorPlan\"},{\"id\":102,\"name\":\"Level 1\"}]", write.Result["candidates"]!.ToJsonString());
+        Assert.False(host.Write.KeepAsked);
+
+        ResponseEnvelope read = Tool(router, "peek", new JsonObject());
+        Assert.Equal(ErrorCodes.ScriptError, read.Error!.Code);
+        Assert.Equal("bad_argument", read.Result!["kind"]!.GetValue<string>());
+        Assert.Equal("view", read.Result["argument"]!.GetValue<string>());
+        Assert.Null(read.Result["candidates"]);
+    }
+
+    [Fact]
+    public void A_refusal_inside_a_batch_keeps_its_kind()
+    {
+        var host = new Host();
+        var items = new JsonArray
+        {
+            new JsonObject { ["tool"] = "touch", ["inputs"] = new JsonObject { ["id"] = 1 } },
+            new JsonObject { ["tool"] = "picky", ["inputs"] = new JsonObject() },
+        };
+        ResponseEnvelope r = Tool(Router(host), "batch", new JsonObject { ["items"] = items }, new JsonObject { ["dry_run"] = false });
+        Assert.Equal(ErrorCodes.ScriptError, r.Error!.Code);
+        Assert.Equal("ambiguous", r.Result!["kind"]!.GetValue<string>());
+        Assert.Equal(2, r.Result["candidates"]!.AsArray().Count);
         Assert.False(host.Write.KeepAsked);
     }
 

@@ -32,7 +32,7 @@ existing = dict((key_name(r), r) for r in key_rows())
 plans = []
 if operation in ("add_rows", "set_rows"):
     if not rows_in:
-        raise ValueError("rows is required: [{key, values {parameter: value}}]")
+        raise bad_argument("rows is required: [{key, values {parameter: value}}]")
     for item in rows_in:
         if not isinstance(item, dict) or not item.get("key"):
             raise ValueError("each row is {key, values}, not %r" % (item,))
@@ -50,7 +50,7 @@ if operation in ("add_rows", "set_rows"):
         raise ValueError("a key is given twice")
 else:
     if not element_refs:
-        raise ValueError("elements is required for assign")
+        raise bad_argument("elements is required for assign")
     targets = [element(r) for r in element_refs]
     key_el = None
     if key_ref is not None and key_ref != "":

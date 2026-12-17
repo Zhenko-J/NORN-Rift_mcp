@@ -1,13 +1,16 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 """Command-line entry point (ADR-013, M1 tranche 6).
 
-- ``serve`` — the MCP server over stdio (what the MCP client launches).
+- ``serve`` — the MCP server over stdio (what the MCP client launches); ``--profile`` starts with
+  a named surface (read, document, model, mep, structure, autocad) instead of every tool.
 - ``install claude [--scope user|local|project] [--print]`` — register the server through
   ``claude mcp add``; prints the command and the config block for other clients.
+  ``--with-permissions --profile ask|loki|session`` also merges the permission rules.
 - ``tools``, ``permissions``, ``schemas`` — listings generated from the registry: the tool
   table in ``docs/TOOLS.md`` and ``docs/pamphlet/tools.json``, the Claude Code permission rules
   (``docs/pamphlet/permissions.claude.json``), the input schemas of the shipped tools
   (``docs/pamphlet/schemas.json``). Each takes ``--check`` (CI) and ``--write``.
+  ``tools --weight [--format md|json]`` prints what the tool list costs a client, in bytes.
 - ``doctor`` — which Revit instance the server would talk to, and why the others are ignored.
 - ``selftest [--write] [--keep]`` — acceptance checks against the open Revit (reads; write
   tools as dry runs on a SANDBOX copy with ``--write``; one kept change with ``--keep``).
@@ -64,6 +67,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="start with the core toolsets only; the assistant lists the others (list_toolsets) "
         "and switches them on (enable_toolsets) during the session",
     )
+    serve.add_argument(
+        "--profile",
+        default=None,
+        metavar="NAME",
+        help="a named surface instead of toolset names: read (read-only tools only), document, "
+        "model, mep, structure or autocad (the core and the toolsets of that work); default: "
+        "every tool",
+    )
 
     install = sub.add_parser("install", help="register the server in an MCP client")
     install.add_argument("target", nargs="?", default="claude", choices=("claude",))
@@ -78,10 +89,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     install.add_argument(
         "--permission-profile",
-        default="ask",
-        choices=("ask", "session"),
-        help="ask: scripts and writes asked in Claude Code; session: nothing asked in Claude "
-        "Code, the working mode chosen in the chat governs changes",
+        "--profile",
+        dest="permission_profile",
+        default=None,
+        choices=("ask", "loki", "session"),
+        help="with --with-permissions. ask (default): scripts and writes asked in Claude Code; "
+        "loki: only deleting, purging, closing, synchronising and worksharing asked; session: "
+        "nothing asked in Claude Code, the working mode governs changes",
     )
 
     listings: dict[str, argparse.ArgumentParser] = {}
@@ -95,6 +109,12 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--check", action="store_true", help="fail when the committed file is stale")
         p.add_argument("--write", action="store_true", help="update the committed file in place")
         listings[name] = p
+    listings["tools"].add_argument(
+        "--weight",
+        action="store_true",
+        help="print what the tool list costs a client: bytes per toolset, for the core of "
+        "--toolsets-on-demand and in total, as tools/list sends them (--format md or json)",
+    )
     listings["permissions"].add_argument(
         "--install",
         action="store_true",
@@ -110,9 +130,11 @@ def build_parser() -> argparse.ArgumentParser:
     listings["permissions"].add_argument(
         "--profile",
         default="ask",
-        choices=("ask", "session"),
-        help="ask (default): reads allowed, scripts and writes asked first; session: every RIFT "
-        "tool allowed, changes governed by the working mode chosen in the chat (ADR-037)",
+        choices=("ask", "loki", "session"),
+        help="ask (default): reads allowed, scripts and writes asked first; loki: everything "
+        "allowed but deleting, purging, closing, synchronising and worksharing; session: every "
+        "RIFT tool allowed, changes governed by the working mode (ADR-037); printed, or merged "
+        "with --install (--check and --write cover the generated file: the ask profile)",
     )
 
     sub.add_parser("doctor", help="list the Revit instances seen and the one that would be used")
@@ -193,15 +215,28 @@ def main(argv: list[str] | None = None) -> int:
         from .server import main_serve
 
         wanted = {t.strip() for t in (args.toolsets or "").split(",") if t.strip()}
-        return main_serve(frozenset(wanted) or None, args.toolsets_on_demand)
+        if args.profile is None:
+            return main_serve(frozenset(wanted) or None, args.toolsets_on_demand)
+        refusal = serve_profile_refusal(args.profile, args.toolsets_on_demand)
+        if refusal:
+            print(f"serve: {refusal}", file=sys.stderr)
+            return 2
+        return main_serve(frozenset(wanted) or None, False, profile=args.profile.strip().lower())
     if args.command == "install":
+        if args.permission_profile and not args.with_permissions:
+            print("install: --profile has no effect without --with-permissions", file=sys.stderr)
         return install_command(
             args.scope,
             print_only=args.print_only,
             with_permissions=args.with_permissions,
-            profile=args.permission_profile,
+            profile=args.permission_profile or "ask",
         )
     if args.command == "tools":
+        if args.weight:
+            if args.check or args.write:
+                print("tools --weight only prints: no --check or --write", file=sys.stderr)
+                return 2
+            return weight_command(args.format or "md")
         return listing_command("tools", args.format or "md", check=args.check, write=args.write)
     if args.command == "permissions":
         fmt = args.format or "claude"
@@ -210,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         if args.install:
             return permissions_install(args.scope, args.profile)
+        if args.profile != "ask" and not (args.check or args.write):
+            return permissions_print(args.profile)
         return listing_command("permissions", fmt, check=args.check, write=args.write)
     if args.command == "schemas":
         return listing_command("schemas", args.format or "json", check=args.check, write=args.write)
@@ -280,6 +317,32 @@ def permission_rules() -> dict[str, list[str]]:
     return rules
 
 
+def serve_profile_refusal(profile: str, on_demand: bool) -> str | None:
+    """Why ``serve --profile`` cannot start, or None: an unknown name is answered with the list
+    of profiles, and a profile is a start-up surface of its own, not the core only."""
+    from .domains._know_toolsets import SERVE_PROFILES
+
+    if profile.strip().lower() not in SERVE_PROFILES:
+        return f"unknown profile {profile!r} (profiles: {', '.join(sorted(SERVE_PROFILES))})"
+    if on_demand:
+        return "--profile and --toolsets-on-demand both choose the first tool list: pick one"
+    return None
+
+
+def permissions_print(profile: str) -> int:
+    """Prints the rules of a profile other than ``ask`` (the generated file is the ask profile)."""
+    from .registry import RegistryError
+    from .settings import profile_rules
+
+    try:
+        rules = profile_rules(permission_rules(), profile)
+    except RegistryError as exc:
+        print(f"registry: {exc}", file=sys.stderr)
+        return 1
+    sys.stdout.write(json.dumps({"permissions": rules}, indent=2) + "\n")
+    return 0
+
+
 def permissions_install(scope: str, profile: str = "ask") -> int:
     """Merges the generated rules of ``profile`` into the Claude Code settings of ``scope``.
 
@@ -316,6 +379,24 @@ def listing_command(kind: str, fmt: str, *, check: bool, write: bool) -> int:
     except RegistryError as exc:
         print(f"registry: {exc}", file=sys.stderr)
         return 1
+    return 0
+
+
+def weight_command(fmt: str) -> int:
+    """Prints the weight of the tool list (``catalog.weight``); Revit is not called."""
+    from . import catalog
+    from .registry import RegistryError
+
+    if fmt not in ("md", "json"):
+        print("tools --weight: --format md or json", file=sys.stderr)
+        return 2
+    try:
+        doc = catalog.weight()
+    except RegistryError as exc:
+        print(f"registry: {exc}", file=sys.stderr)
+        return 1
+    render = catalog.render_weight_json if fmt == "json" else catalog.render_weight_markdown
+    sys.stdout.write(render(doc))
     return 0
 
 

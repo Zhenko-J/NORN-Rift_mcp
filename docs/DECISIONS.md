@@ -16,7 +16,7 @@ Status: accepted (revised 2026-10-08). The first version of this record — an H
 
 **Consequences.** The `Host`/`Origin`/`Sec-Fetch-*`/`Cookie` checks disappear from the protocol; there is no `__shutdown` route (no hot reload: `OnShutdown` does the work); the CPython client needs a small `ctypes` helper (`GetNamedPipeServerProcessId`) and the Proactor event loop (`create_pipe_connection`). `shared/schemas/transport-pipe.md` is the normative description, shared by `server/tests/fake_revit` and the `Zenrvt.PipeHost` harness.
 
-**Evidence** (2026-10-08, `prototypes/PipeProbe` + `prototypes/pd3_pipe_client.py`, Windows 11, .NET 8.0.424, CPython 3.13, non-admin session).
+**Evidence** (2026-10-08, `tools/prototypes/PipeProbe` + `tools/prototypes/pd3_pipe_client.py`, Windows 11, .NET 8.0.424, CPython 3.13, non-admin session).
 - P-D1 ✅ `NamedPipeServerStreamAcl.Create` with an explicit `PipeSecurity`: effective DACL = `(D;;0x1f019f;;;NU)` (deny network logons) + `(A;;0x1f019f;;;<current user SID>)`, owner = current user.
 - P-D2 ✅ A second server of the same name with `maxNumberOfServerInstances = 1` is refused (`IOException`, all pipe instances busy); after `Disconnect()` the same instance served 5 successive connections, so the name never disappears between requests.
 - P-D3 ✅ CPython client with `open(r'\\.\pipe\…', 'r+b', buffering=0)`: `GetNamedPipeServerProcessId` (ctypes) returns the server pid; `health` frame answered; signed `context` request accepted with a UTF-8 body (`é`, emoji) and its proof verified; a 1 048 435-byte body round-trips in 23 ms; a request with a wrong mac is answered `UNAUTHORIZED`.
@@ -174,7 +174,7 @@ Status: accepted 2026-10-09 (M1 architecture gate).
 
 **Decision.** The presets ship as **embedded Python resources** of `Zenrvt.Revit`, ported to the dialect of ADR-017 (IronPython 3.4) **without changing any key, value computation or sort order**, and executed by the engine of ADR-016 through the same read guard as `run_query`. Their `dump(name, obj)` writes into an `IResultCollector` instead of the file system; `audit.all` runs the five extractors and the merge step (including legend placement on sheets) in **one job** with `report_progress` per script, so that a full audit costs one request. The add-in never writes audit files; the server tool `audit_template` returns the six JSON documents and writes them to `<folder>/<document title>/0N_*.json` + `00_TOUT.json` only when `write_to` is given (risk `ask`, ADR-012), so that the comparison chain runs unchanged. Known Python 2 → 3 pitfall, fixed in the port: `sorted(..., key=lambda x: x["name"])` raises `TypeError` when a name is `None` (Python 2 ordered `None` before strings) → every sort key goes through `str(...)`; bare `except:` clauses are narrowed by the engine (ADR-016) and still catch Revit API exceptions, which surface as `Exception`. Localised values (`category`, `data_type`, `group`, `params`) depend on Revit's language, not on zenrvt: parity is measured on the same machine, the same Revit build and the same document, by running the old chain and zenrvt back to back and diffing the per-domain tables. A C# rewrite of the presets is explicitly rejected for v1: it could not reproduce the scripts' `try/except` semantics key for key.
 
-**Consequences.** `Zenrvt.Scripting` gains `IResultCollector` and the `dump` shim; the parity test cannot run in CI (needs Revit and a real document) and is a manual acceptance step recorded in `docs/plans/m1-read-only/`; the presets are the first user-visible consumers of the `__import__` guard and must not need any refused module (they use `json` and `datetime` only).
+**Consequences.** `Zenrvt.Scripting` gains `IResultCollector` and the `dump` shim; the parity test cannot run in CI (needs Revit and a real document) and is a manual acceptance step recorded in `docs/dev/plans/m1-read-only/`; the presets are the first user-visible consumers of the `__import__` guard and must not need any refused module (they use `json` and `datetime` only).
 
 ## ADR-025 — Dispatcher and job table from M1; `ExternalEvent` created in `Host.Start`; three protocol codes added
 
@@ -184,7 +184,7 @@ Status: accepted 2026-10-09. Amends ADR-008 (which named `startup.py`, the pyRev
 
 ## ADR-026 — Positioning after the 2026-10-09 comparison: converge the strengths of rvt-mcp and the pyRevit extension; guard rails live in the server, not in client hooks; the in-Revit UI is its own work stream
 
-Status: accepted 2026-10-09 (maintainer's decision after the comparison in `docs/benchmark/2026-10-09-comparison.md`). Amends ADR-013 (delivery scope) and ADR-014 (benchmark baseline); does not change M1 (ADR-023/024/025, `docs/plans/m1-read-only/`).
+Status: accepted 2026-10-09 (maintainer's decision after the comparison in `docs/benchmark/2026-10-09-comparison.md`). Amends ADR-013 (delivery scope) and ADR-014 (benchmark baseline); does not change M1 (ADR-023/024/025, `docs/dev/plans/m1-read-only/`).
 
 **Context.** Four MCP servers for Revit were compared on the maintainer's workstation (static review plus dynamic checks on a SANDBOX copy). rvt-mcp (bimwright, Apache-2.0, 233 typed tools) scored 22/30: tool annotations that drive a generated client allow-list and a read-only mode, change receipts on every mutating call with a per-model history, an impact survey before type changes, per-instance discovery, response-size guards, scripts frozen into compiled commands with ribbon slots, and an in-Revit activity card and history window. The pyRevit extension (13/30) is the only one giving IronPython and pyRevit-style helpers, but it has no authentication, no timeout inside Revit and a demonstration-sized surface. The npm server (11/30) adds nothing the others lack. All three leave the guard rails to the client: on the maintainer's workstation the client-side hook that enforces the SANDBOX rule did not cover rvt-mcp's write tools at all, and rvt-mcp's own discipline (`revit_change` prompt, survey, record) is a convention the server does not enforce. zenrvt (15/30 today) has the strongest transport and authentication design and the only server-side document policy, but nothing runs end to end yet.
 
@@ -212,7 +212,7 @@ Status: accepted 2026-10-09 (maintainer's decision after the comparison in `docs
 
 ## ADR-027 — Tool names, origin and a generated catalogue
 
-Status: accepted 2026-10-12. Closes two open questions of `docs/handoff/2026-10-09-audit-handoff.json` (names of rvt-mcp tools, how to trace what is reused).
+Status: accepted 2026-10-12. Closes two open questions of `docs/dev/handoff/2026-10-09-audit-handoff.json` (names of rvt-mcp tools, how to trace what is reused).
 
 **Context.** ADR-026 makes zenrvt converge the tool surfaces of rvt-mcp (233 tools) and of the pyRevit MCP extension (20 tools). The maintainer runs both of them next to zenrvt, so names and permission rules must not collide; the README, the permission list and any printed catalogue had started to be written by hand; and the inventory of the maintainer's workstation shows that 189 of the 233 rvt-mcp tools were never called while free code was by far the most used tool.
 
@@ -226,7 +226,7 @@ Status: accepted 2026-10-12. Closes two open questions of `docs/handoff/2026-10-
 
 ## ADR-028 — Renamed zenrvt to RIFT; ribbon panel in the shared NORN tab; Z#D01 for the whole suite
 
-Status: accepted 2026-10-13. Decision of the maintainer; closes question 1 of `docs/plans/ui-ribbon/01-product.md`. Records up to ADR-027 keep the former name: they are history.
+Status: accepted 2026-10-13. Decision of the maintainer; closes question 1 of `docs/dev/plans/ui-ribbon/01-product.md`. Records up to ADR-027 keep the former name: they are history.
 
 **Context.** The project was started under the working name zenrvt. The maintainer is building a suite of Revit plugins and wants them to sit together in Revit under one tab and one visual identity, with this MCP server as one member of the suite. Nothing has been published yet (no package, no release, no remote), so the rename costs one commit now and much more later.
 
@@ -238,13 +238,13 @@ Status: accepted 2026-10-13. Decision of the maintainer; closes question 1 of `d
 5. **New AddInId, coexistence.** `rift.addin` carries a new `AddInId`. Revit identifies an add-in by this id: with the old one, Revit would refuse whichever of the two manifests it reads second as a duplicate while the former add-in is still installed. With a new id, pipe and data folder, both can load side by side without seeing each other until the maintainer removes the former one (`install.ps1 -RemoveLegacy`, off by default, deletes the former manifest and folder from the Addins directory only). Revit may ask its unsigned-publisher question once more for the new add-in.
 6. **MCP tool names unchanged.** `get_context`, `run_query` and every designed tool keep their names (ADR-027); only the server prefix of the client changes (`mcp__rift__get_context`). Permission lists are regenerated by `rift-mcp permissions --format claude`; the former server registration must be removed from the MCP client.
 7. **The NORN tab.** RIFT puts its buttons in one panel, `RIFT`, of the ribbon tab `NORN`, shared by the maintainer's suite of Revit plugins. Convention for every plugin of the suite: call `CreateRibbonTab("NORN")` and treat the `ArgumentException` raised when the tab already exists as success, then add its own panel named after the plugin; no plugin assumes it is the first to load or removes the tab. Button ids are prefixed by the plugin identifier (`rift.status`, `rift.probe.python`).
-8. **Visual identity.** The whole suite, NORN and RIFT alike, follows the maintainer's design system Z#D01 (warm off-white card on a warmer ground, Consolas, giant numeral, pastilles, one orange accent per view, three text voices), as specified for RIFT in `docs/plans/ui-ribbon/01-product.md`. The art direction the maintainer had sketched earlier as a JSON brief is dropped; Z#D01 is the only reference for colours, type and layout.
+8. **Visual identity.** The whole suite, NORN and RIFT alike, follows the maintainer's design system Z#D01 (warm off-white card on a warmer ground, Consolas, giant numeral, pastilles, one orange accent per view, three text voices), as specified for RIFT in `docs/dev/plans/ui-ribbon/01-product.md`. The art direction the maintainer had sketched earlier as a JSON brief is dropped; Z#D01 is the only reference for colours, type and layout.
 
 **Consequences.** One commit renames code, scripts, CI, generated listings and documentation; past ADRs, dated status notes, CHANGELOG entries and the 2026-10-09 benchmark keep the former name as history. The maintainer, outside the repository: uninstalls the former add-in (or runs `install.ps1 -RemoveLegacy`), installs RIFT, registers the MCP server `rift` and removes the former registration, moves the private terms file to `%LOCALAPPDATA%\rift\private-terms.txt` (the check falls back to the former folder meanwhile), and renames the repository folder when convenient. The Revit acceptance of M1 tranche 3 runs against the renamed add-in.
 
 ## ADR-029 — In-Revit UI architecture: ribbon built on the isolated side, pause gate, session activity log, no process launched
 
-Status: accepted 2026-10-13 (architecture gate of the UI work stream, `docs/plans/ui-ribbon/02-architecture.md`). Builds on ADR-021, ADR-023 and ADR-028; changes nothing in M1's behaviour until the work stream is implemented after M2 (except the "early" items listed in the plan).
+Status: accepted 2026-10-13 (architecture gate of the UI work stream, `docs/dev/plans/ui-ribbon/02-architecture.md`). Builds on ADR-021, ADR-023 and ADR-028; changes nothing in M1's behaviour until the work stream is implemented after M2 (except the "early" items listed in the plan).
 
 **Decision.**
 1. **Ribbon on the isolated side.** `Rift.Revit` builds the `NORN` tab (ADR-028 §7) and the `RIFT` panel from `Host.Start`, which receives the path of `Rift.Addin.dll`: a `PushButtonData` names its command by assembly path and class name only, and WPF image types resolve in Revit's default context from both sides. The bootstrap keeps only the load context, one reflected entry point `Host.Invoke(string command, object? arg)` and one empty `IExternalCommand` subclass per button; it still references nothing but the Revit API (ADR-021).
@@ -258,7 +258,7 @@ Status: accepted 2026-10-13 (architecture gate of the UI work stream, `docs/plan
 
 **Consequences.** `PAUSED` (already listed in `docs/PROTOCOL.md`) becomes a real response; the Python client forgets its lease on it and does not retry. `config.json` gains `developer` (shows "Probe Python") and the activity-card switch is written back by the UI. The product gate's labels `REQUESTS TODAY` and `open log folder` become `THIS SESSION` and `copy log path`.
 
-**Amendment 2026-10-13 (design gate, `docs/plans/ui-ribbon/03-design.md`).**
+**Amendment 2026-10-13 (design gate, `docs/dev/plans/ui-ribbon/03-design.md`).**
 9. **`Rift.Ui` project** (amends the solution layout of ADR-021): theme, Z#D01 kit, icons, activity card and windows move to a sixth add-in project, `Rift.Ui` (`net8.0-windows`, WPF built in code, references `Rift.Core`, never the Revit API), loaded in the same isolated context as `Rift.Revit`, which keeps the ribbon and the glue in `Host`. `Rift.Tests` references `Rift.Ui` and runs the UI tests on an STA thread. Fallback if WPF from a second isolated assembly misbehaves inside Revit: merge back into `Rift.Revit` and keep only the view models testable.
 10. **A request refused with `PAUSED` shows an empty pastille**, not the red failure pastille: the pause is the user's own decision, not a fault. Card and History share one outcome table.
 
@@ -266,12 +266,12 @@ Status: accepted 2026-10-13 (architecture gate of the UI work stream, `docs/plan
 
 ## ADR-030 — Coverage of the other Revit MCP servers: prompts and resources in the registry, deliberate exclusions, no client hook for RIFT
 
-Status: accepted 2026-10-13 (maintainer, after the workstation inventory of 2026-10-13; points 1-3 of `docs/plans/tool-catalogue/01-coverage-2026-10-13.md`). Completes ADR-027.
+Status: accepted 2026-10-13 (maintainer, after the workstation inventory of 2026-10-13; points 1-3 of `docs/dev/plans/tool-catalogue/01-coverage-2026-10-13.md`). Completes ADR-027.
 
 **Context.** The workstation inventory counted 233 rvt-mcp tools, 6 rvt-mcp prompts, 1 rvt-mcp resource and 20 pyRevit MCP tools. The registry cited 66 rvt-mcp tools and 19 pyRevit tools; it could not describe prompts or resources at all, and nothing said where the maintainer's client-side hook (le hook client de garde, which guards the pyRevit and rvt-mcp servers) stands with respect to RIFT.
 
 **Decision.**
-1. **Exclusions are written down.** `pyrevit:place_family` is not taken over (element creation, ADR-027 §4; possible with `run_modify` from M2). The registry keeps an `EXCLUDED` map (counterpart → reason) shown in every generated listing; whole families stay excluded by ADR-027 §4, tool by tool in `docs/plans/tool-catalogue/`.
+1. **Exclusions are written down.** `pyrevit:place_family` is not taken over (element creation, ADR-027 §4; possible with `run_modify` from M2). The registry keeps an `EXCLUDED` map (counterpart → reason) shown in every generated listing; whole families stay excluded by ADR-027 §4, tool by tool in `docs/dev/plans/tool-catalogue/`.
 2. **Prompts and resources are registry entries.** `PromptSpec` and `ResourceSpec` (name, wave, origin, status; resources with a `rift://` URI) are validated like tools and generated into the README and `tools.json`. Planned: prompt `change` (M2: survey, agree, dry run, keep or discard, `record_change`), `model_audit` and `pre_issue_check` (M3), `getting_started` (M4); resource `rift://session/context` (M3). `revit_stairs` is excluded (element creation). `revit_drawing_layout` waits for the split between RIFT and the NORN FORGE plugin.
 3. **No client hook for RIFT.** ADR-026 §2 holds: RIFT's guard rails (document policy, read guard, dry run, receipts) are enforced by the add-in. `mcp__rift__*` stays outside the matcher of the maintainer's client-side guard hook on purpose; the client's protection is the permission list generated by `rift-mcp permissions --format claude` (`auto` tools allowed, everything else asked, `never_auto` never allowed), installed into the harness from the maintainer's vault when M2 exposes writes, never edited by hand in the client's settings.
 
@@ -279,7 +279,7 @@ Status: accepted 2026-10-13 (maintainer, after the workstation inventory of 2026
 
 ## ADR-031 — Guarded writes (M2): one handler for both modes, dry run by default, receipts from DocumentChanged, history beside the journal
 
-Status: accepted 2026-10-13 under the maintainer's standing "autopilot" instruction; the M2 gates (`docs/plans/m2-guarded-writes/`) were written the same day and remain open to the maintainer's review. Every choice below that no earlier ADR fixed is marked "autopilot default" and can be reversed without touching the rest.
+Status: accepted 2026-10-13 under the maintainer's standing "autopilot" instruction; the M2 gates (`docs/dev/plans/m2-guarded-writes/`) were written the same day and remain open to the maintainer's review. Every choice below that no earlier ADR fixed is marked "autopilot default" and can be reversed without touching the rest.
 
 **Context.** ADR-006, 007, 009, 010, 012 and 026 §2 already fix most of M2: a transaction group as the barrier, the document policy by file name, Keep/Discard in Revit with Discard as default, silent failure handling, change receipts, risk `never_auto` for writes. What they did not fix: where the modify path lives, what the receipt counts, where the history is kept, how a run is cancelled and when the server refuses on its own.
 
@@ -294,11 +294,11 @@ Status: accepted 2026-10-13 under the maintainer's standing "autopilot" instruct
 8. **Server lint** (ADR-017): parso's 3.6 grammar plus line rules; errors (`:=`, async, annotations, `OpenAndActivateDocument`, save/close/sync, refused modules, modal dialogs, failure preprocessors) stop `run_modify` with `LINT_ERROR` before anything is sent; warnings (`IntegerValue`, `ElementId(<int>)`, `ActiveView`, `Transaction()` without a document, assembly loading) travel back with the result. `lint: false` is accepted and journaled in the run's request.
 9. **Dialogs raised by the script** are cancelled through `DialogBoxShowing.OverrideResult(2)` and listed in `dialogs`; the Keep/Discard dialog carries the id `rift.ask` and passes. Overriding with Cancel only (no choice among command links) is the conservative reading of ADR-009.
 
-**Consequences.** The registry moves to wave M2 with `run_modify`, `record_change`, `get_change_records`, `cancel_job` and the `change` prompt implemented; the generated permission list keeps `run_modify` (`never_auto`) out of `allow`. The behaviour inside Revit — one undo entry after assimilation, receipts from real `DocumentChanged` events, `OverrideResult` on real dialogs — is covered by fakes outside Revit and awaits its acceptance on a SANDBOX copy (`docs/plans/m2-guarded-writes/00-status.md`).
+**Consequences.** The registry moves to wave M2 with `run_modify`, `record_change`, `get_change_records`, `cancel_job` and the `change` prompt implemented; the generated permission list keeps `run_modify` (`never_auto`) out of `allow`. The behaviour inside Revit — one undo entry after assimilation, receipts from real `DocumentChanged` events, `OverrideResult` on real dialogs — is covered by fakes outside Revit and awaits its acceptance on a SANDBOX copy (`docs/dev/plans/m2-guarded-writes/00-status.md`).
 
 ## ADR-032 — Typed tools are embedded IronPython scripts run through the query and modify paths
 
-Status: accepted 2026-10-13 under the maintainer's autopilot instruction (gates condensed in `docs/plans/m3-typed-library/00-status.md`, open to review).
+Status: accepted 2026-10-13 under the maintainer's autopilot instruction (gates condensed in `docs/dev/plans/m3-typed-library/00-status.md`, open to review).
 
 **Context.** M3 ships about fifty typed tools (ADR-026 §1, registry since ADR-027). rvt-mcp implements each as a C# handler; RIFT already has a guarded script engine, a read path that always rolls back and a write path with policy, dry run, receipt and history (M2). Writing fifty C# handlers would duplicate those guarantees fifty times and could not be tested without Revit any better than scripts can.
 
@@ -391,7 +391,7 @@ Status: accepted 2026-10-26 at the maintainer's request. Supersedes ADR-033 (the
 
 ## ADR-038 — RIFT drives two hosts: Revit and AutoCAD, through one install and one server
 
-Status: accepted 2026-10-29 at the maintainer's request (M6, gates 1-3 of `docs/plans/m6-autocad/`).
+Status: accepted 2026-10-29 at the maintainer's request (M6, gates 1-3 of `docs/dev/plans/m6-autocad/`).
 
 **Context.** Drawings still arrive and leave as DWG; preparing them is manual work the assistant cannot see. AutoCAD 2026 (R25.1) runs on .NET 8 like Revit 2026, and the core of RIFT (pipe, signatures, lease, jobs, journal, routing, discovery) holds no reference to Revit; in `Rift.Scripting` the run path already goes through `IRunHost`, and Revit shows up only in the refused names, the blocked-call pattern, the C# namespaces, `CSharpHostShape` and the transaction types of the checkpoint rewriter. A separate product would mean a second install and a second way of working for the same user.
 
@@ -419,14 +419,14 @@ Status: accepted 2026-10-29, with open points settled by M6 tranche 1 (recorded 
 
 **Consequences.** One undo entry per kept change is a requirement of M6 (gate 1, criterion 3): if neither execution path gives it, M6 stops after tranche 1 and the criterion is discussed again.
 
-**Evidence** (2026-10-29, AutoCAD 2026 build 25.1.122, French UI, M6 tranche 1, `prototypes/acad_undo_probe.py` on a SANDBOX drawing with a second unsaved drawing open).
+**Evidence** (2026-10-29, AutoCAD 2026 build 25.1.122, French UI, M6 tranche 1, `tools/prototypes/acad_undo_probe.py` on a SANDBOX drawing with a second unsaved drawing open).
 - ✅ The bootstrap loads `Rift.AutoCAD` in the isolated context `rift`; `AcDbMgd` resolves in `Default` (one type identity); IronPython 3.4.2 counts 108 trace events, the cooperative timeout is available.
 - ✅ `get_context` answers through the signed pipe `rift-acad-<pid>`; a job run through `ExecuteInCommandContextAsync` from the main-thread dispatcher reports `command_context: true`.
 - ✅ A transaction can be opened (and aborted) on an open drawing that is not active, under `LockDocument` (§2: the read guard can cover every open drawing).
 - ⚠️ Every job run in the command context becomes a command named `EXECUTEFUNCTION` with its own undo entry, **reads included**, and prints `*Annuler*` twice on the command line: three `U` typed by the user undid three empty `EXECUTEFUNCTION` entries left by reads. Consequence: only jobs that may write enter the command context; reads run in the application context. The undo entry of a kept change is labelled `EXECUTEFUNCTION`, not the change title (the title stays in the journal and the receipt).
 - ⚠️ `Document.SendStringToExecute` called from inside the command context was lost (the probe's `_.U` never ran): posting commands is an application-context operation.
 - ✅ With reads in the application context (`command_context: false` for `context` and the checking probes), one job of two committed transactions run in the command context is undone by **one** `U` typed afterwards: both lines erased. §1 holds without the `RIFTRUN` fallback.
-- ✅ Tranche 2 (`prototypes/acad_query_check.py`, same drawing): `run_query` in Python and C# reads the drawing under the read guard (locked, top-level transaction always aborted); two reads leave `DBMOD` unchanged; a script that appends a line is reported `WRITE_IN_QUERY` and the line is gone; `db.SaveAs` is refused as `PolicyError` before anything runs, worded for AutoCAD, the file's date unchanged.
+- ✅ Tranche 2 (`tools/prototypes/acad_query_check.py`, same drawing): `run_query` in Python and C# reads the drawing under the read guard (locked, top-level transaction always aborted); two reads leave `DBMOD` unchanged; a script that appends a line is reported `WRITE_IN_QUERY` and the line is gone; `db.SaveAs` is refused as `PolicyError` before anything runs, worded for AutoCAD, the file's date unchanged.
 - ⚠️ `ObjectAppended`, `ObjectModified` and `ObjectErased` fire only when a transaction commits: under the always-aborted guard they never fire. Writes are found among the objects of the open transactions (`TransactionManager.GetAllObjects`: new, modified, erased) before the abort; the object events still cover the other open drawings.
 - ⚠️ An aborted write still sets `DBMOD` to 1 (AutoCAD flags the attempt; nothing is kept): `WRITE_IN_QUERY` is the signal, not `DBMOD`.
 - ⚠️ `TransactionManager.TopTransaction` returns a new wrapper on every call. A transaction aborted through one wrapper leaves its other wrappers in an ended state; when the GC finalizes one, AutoCAD's finalizer (`Transaction.CheckTopTransaction`) throws on the finalizer thread and AutoCAD shows an unhandled-exception dialog, then aborts (observed once, fatal `e0434352h`). Guards therefore abort a transaction through its owning wrapper, tell transactions apart by count and unmanaged object, and take any remaining wrapper of an ended transaction off the finalizer queue.
@@ -449,7 +449,7 @@ Status: accepted 2026-11-04.
 
 ## ADR-041 — Family authoring: documents owned by a run, declared write paths, agreement before overwriting
 
-Status: accepted 2026-11-04 (gates in `docs/plans/family-authoring/`). Amends ADR-027 §4, ADR-031 §4 (and F-R14), ADR-036 §2.
+Status: accepted 2026-11-04 (gates in `docs/dev/plans/family-authoring/`). Amends ADR-027 §4, ADR-031 §4 (and F-R14), ADR-036 §2.
 
 **Context.** The maintainer wants RIFT to do what a modeller does in Revit, starting with families of every kind and system types. Every path to that bumped into one rule of the write guard: during a run, no document other than the target may live. A document the script created or opened condemned the run, could be neither saved nor closed (the guard cancels both), and the target was always the document shown. Neither bimwright/rvt-mcp nor the pyRevit extension has a family-creation tool; pyRevit 7's agent runtime closes the family documents a script opened without saving them, which is the pattern kept here.
 
@@ -466,7 +466,7 @@ Status: accepted 2026-11-04 (gates in `docs/plans/family-authoring/`). Amends AD
 
 ## ADR-042 — M7: everything a user does in Revit, on the existing paths; operations for links, server-side files, bounded reads, agreement above a size
 
-Status: accepted 2026-11-05 (gates in `docs/plans/m7-coverage/`). Amends ADR-012 (bounded reads), ADR-019 (documents and links), ADR-027 §4 (element creation), ADR-030 (exclusions, prompts), ADR-036 §2 (members outside undo), ADR-037 (agreement above a size).
+Status: accepted 2026-11-05 (gates in `docs/dev/plans/m7-coverage/`). Amends ADR-012 (bounded reads), ADR-019 (documents and links), ADR-027 §4 (element creation), ADR-030 (exclusions, prompts), ADR-036 §2 (members outside undo), ADR-037 (agreement above a size).
 
 **Context.** After the family work (ADR-041) RIFT served 106 tools against 233 for bimwright/rvt-mcp; 154 of those had no typed counterpart: element creation, rooms, annotation, geometry, model organisation, views and sheets, materials, exports, links, structure, MEP, analyses and fixed workflows. The maintainer asked for all of it, better guarded than the original.
 
@@ -482,11 +482,11 @@ Status: accepted 2026-11-05 (gates in `docs/plans/m7-coverage/`). Amends ADR-012
 9. **Exclusions** (ADR-030): `publish_coordinates_to_link`, `project_point_onto_face` (no typed face reference; `cast_ray` or `run_query`), `export_gbxml` (needs an energy model), `detect_firm_profile`, `resolve_history_identity`, `analyze_usage_patterns` (rvt-mcp's own stores and telemetry). `pyrevit:place_family` leaves the exclusions: `place_family_instance` takes it over.
 10. **Text written into the model** by a tool (notes, project information, material identity, revision fields, names) is cleaned of control and format characters and capped at 2000 characters, like the text RIFT returns.
 
-**Consequences.** The catalogue grows to 196 tools and 11 prompts, all generated; `rift-mcp serve --toolsets` can narrow what a client sees. Revit behaviours this rests on and that were not measured when the code was written — link creation outside a group, `IsolateElementsTemporary` in a transaction, the orientation of section boxes, `NewRooms2` counts, rebar without hooks — are listed in `docs/plans/m7-coverage/05-acceptance.md` and played on a SANDBOX copy before the wave is called accepted.
+**Consequences.** The catalogue grows to 196 tools and 11 prompts, all generated; `rift-mcp serve --toolsets` can narrow what a client sees. Revit behaviours this rests on and that were not measured when the code was written — link creation outside a group, `IsolateElementsTemporary` in a transaction, the orientation of section boxes, `NewRooms2` counts, rebar without hooks — are listed in `docs/dev/plans/m7-coverage/05-acceptance.md` and played on a SANDBOX copy before the wave is called accepted.
 
 ## ADR-043 — M8: beyond parity, built from fragments that only add files
 
-Status: accepted 2026-11-12 (gates in `docs/plans/m8-everything/`). Amends ADR-012 (fixed reads declared by a fragment), ADR-032 and ADR-042 (where a typed tool is declared), ADR-042 §9 and `docs/plans/m7-coverage/01-product.md` (stairs).
+Status: accepted 2026-11-12 (gates in `docs/dev/plans/m8-everything/`). Amends ADR-012 (fixed reads declared by a fragment), ADR-032 and ADR-042 (where a typed tool is declared), ADR-042 §9 and `docs/dev/plans/m7-coverage/01-product.md` (stairs).
 
 **Context.** With M7, RIFT covers every tool of bimwright/rvt-mcp. What is left is beyond parity: seeing what the model looks like, knowing the loaded Revit API, every Revit year, the gestures M7 left out, AutoCAD writes, snapshots and multi-document runs. The maintainer asked (2026-11-12) for every lot and beyond, the gates chained without intermediate validation as for M7. The work is to be done by about ten agents in parallel, one per domain, each in its own worktree, then merged. Until now every tool edited the same shared files (`registry.py`, `typed*.py`, `server.py`, `mode.py`, `lint.py`, the test lists): ten branches would conflict on each of them.
 
@@ -495,11 +495,11 @@ Status: accepted 2026-11-12 (gates in `docs/plans/m8-everything/`). Amends ADR-0
 2. **Fragments.** A domain is one module `server/src/rift_mcp/domains/<domain>.py` (the package was `rift_mcp/m8/` until 2026-12-06) that defines `FRAGMENT = Fragment(...)`: its `ToolSpec`s (built with `read`, `write`, `operation`, `served`), the arguments of its typed tools, its add-in operations (`Op`: name, arguments, timeout, whether it names its document, whether it changes one without a dry run and whether Heimdall then asks), the tools the server serves itself (`Served`), its prompts, its writes that delete, its exclusions and the exclusions it lifts, the existing tools it extends (`merged_origins`), the files Revit reads for it, its lint rules, its selftest checks and its points to check in Revit. `load_fragments` imports the package's modules in name order (a module starting with `_` is a helper); the registry, `tools/typed.py`, `tools/operations.py`, `mode.py`, `lint.py`, `server.py` and `selftest.py` take every fragment in. Adding an M8 tool never edits those files. A fragment module imports only `rift_mcp.fragment` at its top (the others load the fragments while being imported).
 3. **The same rules.** `registry.validate()` applies ADR-012 to fragment tools like to any other (`auto` only for fixed reads, read-only and not destructive; destructive only `never_auto`; unique names; known waves; hosts; `acad_*` names) and adds the fragment rules: one kind per tool (typed with its arguments, operation with its `Op`, served with its handler), no argument the server adds itself, a write that deletes declared on both sides, an operation that changes a document is `never_auto` and names it, lint codes unique, prompts that format, no tool taking over a counterpart still excluded. A fragment's `auto` typed reads and `auto` read-only operations join `FIXED_READ_OPS`; its overwriting writes join `OVERWRITING_WRITES`.
 4. **The add-in finds its operations too.** A C# handler of an M8 operation is an `IToolHandler` marked `[DiscoveredToolHandler]` with a constructor taking the host's services (`RevitToolServices`, `AcadToolServices`); the host builds the marked handlers of its assembly in name order, after its built-in handlers and before the typed tools, and refuses to start a handler without that constructor, with an empty prefix or with a prefix overlapping another. Typed scripts were already embedded by wildcard and the C# test lists already read `tools.json` (ADR-042): a new script is one new file.
-5. **Per-domain files for everything else**: tests in `server/tests/unit/test_m8_<domain>.py` (a generic `test_m8.py` walks every fragment: arguments and script, C# handler, annotations, plan files); acceptance notes in `docs/plans/m8-everything/acceptance/<domain>.md` and changelog lines in `docs/plans/m8-everything/changelog/<domain>.md`, assembled by the integrator (`tools/assemble_m8.py`). What stays shared is generated (README table, pamphlet, schemas, permissions) and is regenerated after a merge rather than merged by hand; the MCP instructions text stays the integrator's.
+5. **Per-domain files for everything else**: tests in `server/tests/unit/test_m8_<domain>.py` (a generic `test_m8.py` walks every fragment: arguments and script, C# handler, annotations, plan files); acceptance notes in `docs/dev/plans/m8-everything/acceptance/<domain>.md` and changelog lines in `docs/dev/plans/m8-everything/changelog/<domain>.md`, assembled by the integrator (`tools/assemble_m8.py`). What stays shared is generated (README table, pamphlet, schemas, permissions) and is regenerated after a merge rather than merged by hand; the MCP instructions text stays the integrator's.
 6. **Stairs, corrected.** ADR-042 §9 and M7's product gate said parametric stairs were out of the typed API. That is wrong: `StairsEditScope` (with `StairsRun.CreateStraightRun`, `CreateSketchedRun`, `StairsLanding`) creates them; leaving them out of M7 was a choice. The exclusion of `rvt-mcp:revit_stairs` stays until the modelling fragment takes it over (`Fragment.lifts`).
 7. **Scope of M8** (one fragment each): `core` (the socle, and `list_scope_boxes` as the first tool written this way); `reliability` (`cancel_job` reachable while waiting, same-call rediscovery on `TARGET_LOST`, pipe read timeouts, rate limit on secret rotation, a guard against calls that defeat the cooperative timeout, a per-tool dry-run selftest); `see` (a view, sheet or region returned as an MCP image; a Revit dialog read and answered on the user's agreement); `know` (`describe_api` by reflection over the loaded API, parameter values imported from CSV or XLSX read by the server, toolsets switched on during a session); `years` (builds for other Revit years); `modelling` (stairs, railings, ramps, openings and shafts, curtain grids, mullions and panels, toposolids, extrusion roofs, model lines, reference planes, DirectShape, wall attach and profile); `editing_annotation_views` (align, trim and extend, split, offset, array; spot dimensions, revision clouds, detail components, symbols, datum extents; view range, section box, 3D orientation, dependent views, legend duplication, colour fill schemes); `settings_schedules_worksharing_documents` (key schedules, material takeoffs, sheet lists, calculated fields; line styles and patterns, fill patterns, object styles, units, text and dimension types, global parameters, transfer of standards; enabling worksharing, worksets, reload latest, borrow and relinquish; new document from a template, save as, print); `mep_structure` (circuits, insulation, sizing; trusses, area and path reinforcement, analytical model); `autocad` (guarded writes in AutoCAD); `beyond` (snapshots and comparison of two model states, one tool over several documents).
 
-**Consequences.** Ten branches add files only, except where a domain is shared code by nature: `reliability` changes the client, the pipe and the add-in's router, `years` changes the build files, `know` may touch the server to switch toolsets during a session; those are merged first and in that order (a tool that answers an image needs nothing shared: `Served(content=True)`) (`docs/plans/m8-everything/04-slices.md`). A domain branch regenerates the generated listings; after a merge they are regenerated again, never merged line by line. Revit behaviours M8 rests on are played on a SANDBOX copy before the wave is called accepted (`docs/plans/m8-everything/05-acceptance.md`).
+**Consequences.** Ten branches add files only, except where a domain is shared code by nature: `reliability` changes the client, the pipe and the add-in's router, `years` changes the build files, `know` may touch the server to switch toolsets during a session; those are merged first and in that order (a tool that answers an image needs nothing shared: `Served(content=True)`) (`docs/dev/plans/m8-everything/04-slices.md`). A domain branch regenerates the generated listings; after a merge they are regenerated again, never merged line by line. Revit behaviours M8 rests on are played on a SANDBOX copy before the wave is called accepted (`docs/dev/plans/m8-everything/05-acceptance.md`).
 
 ## ADR-044 — Guarded writes inside AutoCAD
 
@@ -515,7 +515,7 @@ Status: accepted as code 2026-11-12 (M8, domain autocad; integrated in phase 2),
 7. **Routing (integration).** The server sends an add-in operation only to an instance of its tool's hosts: `acad_*` operations go to AutoCAD alone, every other operation to Revit alone (`WRONG_HOST` otherwise). `run_modify`, `record_change`, `get_change_records`, `cancel_job` and `list_jobs` are served by both hosts; `batch` stays Revit's.
 8. **Naming the drawing.** `expected_document` with a file extension is sent as a path; a bare file name (`plan.dwg`, `Tower.rvt`) now matches the document whose file name, or title, it is; a value with a folder must be the document's full path.
 
-**Consequences.** AutoCAD changes carry the same promise as Revit's: named, dry run by default, one undo entry, receipt, history, refused without a working mode, agreement before deleting or closing. The guard is weaker than Revit's in two places, to be stated in SECURITY.md: other drawings are only watched (a write there is reported, not undone), and saving or sending commands is refused by name, not vetoed. To be accepted in AutoCAD 2026: `docs/plans/m8-everything/acceptance/autocad.md`.
+**Consequences.** AutoCAD changes carry the same promise as Revit's: named, dry run by default, one undo entry, receipt, history, refused without a working mode, agreement before deleting or closing. The guard is weaker than Revit's in two places, to be stated in SECURITY.md: other drawings are only watched (a write there is reported, not undone), and saving or sending commands is refused by name, not vetoed. To be accepted in AutoCAD 2026: `docs/dev/plans/m8-everything/acceptance/autocad.md`.
 
 ## ADR-045 — Exports from a script
 
@@ -619,7 +619,7 @@ Status: accepted 2026-12-11 (field-delivery audit R8). Completes ADR-037 §3; AD
 
 ## ADR-052 — The regular-expression match timeout holds in Loki too
 
-Status: accepted 2026-12-11 (T6 acceptance, finding T-1). Revises, for regular expressions only, the M8 reliability choice that Loki keeps the real modules without a match timeout (`docs/plans/m8-everything/changelog/reliability.md`); ADR-037 §4 is otherwise unchanged.
+Status: accepted 2026-12-11 (T6 acceptance, finding T-1). Revises, for regular expressions only, the M8 reliability choice that Loki keeps the real modules without a match timeout (`docs/dev/plans/m8-everything/changelog/reliability.md`); ADR-037 §4 is otherwise unchanged.
 
 **Context.** M8 gave every regular expression of a Heimdall or shipped script a match timeout (`RegexGuard`: the run's timeout, at most 5 s), because a .NET match emits no trace event and the cooperative timeout cannot stop it. Loki was left out: its promise is minimum guards, and it hands the script the real modules. In the T6 acceptance a Loki `run_query` with `import re; result = re.match(r'^(a+)+$', 'a' * 40 + '!')` and `timeout_s` 60 held Revit's API thread for more than 167 s; `cancel_job` could not reach it and Revit had to be killed. A frozen Revit loses the user's unsaved work: that is not a guard Loki was meant to drop, it is the timeout ADR-037 §5 promises in both modes.
 
@@ -657,3 +657,59 @@ Status: accepted 2026-12-17 (maintainer's decision). Revises ADR-037 on two poin
 5. **Heimdall's rules travel with Heimdall.** They leave the server instructions and are returned as `rules` by `choose_mode` and `get_context` when Heimdall is in force, and in the details of `MODE_CHANGED` when the user switches to Heimdall in Revit. Each Heimdall refusal (`DRY_RUN_FIRST`, `CONFIRM_IN_CHAT`, `PolicyError`) already says what to do next.
 
 **Consequences.** An existing installation changes behaviour at its next start: no question, changes kept at once, assistant scripts unrestricted. `CHANGELOG.md`, `README.md`, `SECURITY.md` and `docs/SAFETY.md` say so and give the one command that restores the question or makes Heimdall the default. The claim "writes are refused until you choose a mode" is no longer true by default and was removed from the docs; what holds in every mode is unchanged: reads are rolled back, a write names its document, a kept change is one undo entry with a receipt, the pipe is signed. `selftest`'s `policy_refuses_without_mode` runs only when no mode is in force. Not chosen: remembering the last choice of the ribbon (a switch made for one risky task would silently become the default), and a server-only default (the ribbon would show "no mode" until the first write). Tests: `ModeGateTests`, `PolicyAndJournalTests` (config key), `test_mode.py` (key, command, rules), `test_fragments_integration.py` (instructions). Not played in Revit when written.
+
+## ADR-055 — The published tool list is lighter than the validation schema; an unknown argument is refused
+
+Status: accepted 2026-12-17 (pro-grade plan, phase 1).
+
+**Context.** `tools/list` weighed 608,025 bytes for 344 tools, about 150k to 170k tokens (estimate) before the first question. A third of it carried nothing: Pydantic `title` keys, `null` branches of optional arguments, two arguments without effect since ADR-037 (`allow_reference`, `policy`) on 176 tools each, and the same long explanation of `expected_document`, `dry_run` and `timeout_s` on every tool. Separately, a misspelt argument was dropped in silence and the tool ran with its default.
+
+**Decision.**
+1. **One function rewrites what a client is given** (`rift_mcp.publish`): no `title`, no `null` branch, the two dead arguments hidden. Validation is untouched: an explicit `null`, `allow_reference` and `policy` are still accepted by the server. The two hidden arguments stay accepted through the next minor version; removing them is a later decision.
+2. **Shared arguments are explained once**, in the server instructions.
+3. **An unknown argument key is refused** with `BAD_REQUEST`, naming the key, the closest known one and the keys the tool takes. Nothing is sent to the add-in. Only first-level keys are checked: the items of `batch` and `for_each_document` are not.
+4. **The weight is held by a test** (`test_weight.py`): the whole list, the always-served core and one tool each have a ceiling. Raising one is a decision made in the change that needs it. `rift-mcp tools --weight` measures it.
+
+**Consequences.** The list went from 608,025 to about 406,000 bytes with one tool more. A client that validates arguments itself against the published schema refuses an explicit `null` and the two hidden keys. An assistant that passed `expected_document` by habit to a tool that takes `document` now gets a named refusal. Every tool is still listed by default: serving only the core by default was not decided, because how each client refreshes its list after `enable_toolsets` has not been measured.
+
+## ADR-056 — Fewer confirmations: `client_allow`, the `loki` permission profile, serve profiles and `read_many`
+
+Status: accepted 2026-12-17 (pro-grade plan, phases 2 and 7). Complements ADR-012.
+
+**Context.** In fourteen days of the maintainer's sessions, 55 calls went to tools the generated client permission list sets to "ask", 23 of them to `close_background_document`, which closes only a document RIFT opened itself. The choice was between a list that asks for every write and one that asks for nothing.
+
+**Decision.**
+1. **`client_allow`.** A tool of risk `ask` may be placed in the "allow" list when it touches only what RIFT made itself. The registry refuses the flag on any other risk. One tool has it: `close_background_document`. Its risk does not change.
+2. **Permission profile `loki`**, between `ask` and `session`: the client asks only before deleting, purging, closing a document or drawing the user opened, synchronising and worksharing (12 tools). The list is written by hand; a test derives every deleting or document-level tool from the registry and fails when one has no decision. The default profile stays `ask`: a profile is the user's choice.
+3. **Serve profiles**: `rift-mcp serve --profile read|document|model|mep|structure|autocad`. `read` is the first surface that hides core tools: no write tool and no free code.
+4. **`read_many`** runs up to ten read-only tools in one call, each through the path of a direct call. It refuses a tool that writes, a read whose risk is not `auto`, a tool that is not listed, and itself.
+
+**Consequences.** `read_many` cannot become a way around the permission list for writes; a user who moved one *read* tool to "ask" by hand is bypassed for that read. A generic `call_tool` was not built: allowed once, it would carry every write past the client's list.
+
+## ADR-057 — A refusal says its kind; the server says when a call is worth repeating
+
+Status: accepted 2026-12-17 (pro-grade plan, phase 8).
+
+**Context.** 12.2 % of 2,804 calls failed over fourteen days. `SCRIPT_ERROR` covered four different things (a bad argument, a name not found or shared, a limit of Revit's API, a real failure), one failing script was sent 30 times, and busy answers gave no delay.
+
+**Decision.**
+1. **`kind` in the details of `SCRIPT_ERROR`**, not new error codes: `bad_argument` (with `argument`), `not_found` and `ambiguous` (with up to five `candidates`), `api_limit` (with `alternative`). No `kind` means a real failure. Additive: the protocol version does not change (`docs/PROTOCOL.md`).
+2. **`same_failure`**: the server remembers, per client and bounded, the calls that failed; an identical call that fails the same way carries the number of times and the note "change the approach, do not resend".
+3. **`retry_after_s`** on busy answers, and up to 6 s of waiting before `TARGET_BUSY`. Only a request that was never written to the pipe is sent again.
+4. **Lint by context**: warnings W012 (family loaded with a transaction open), W013 (document closed with one open), W014 (name never defined). One error, E019: a `run_query` script that builds and commits a transaction is refused with `READ_ONLY_MODE` before Revit is called. The new rules stay warnings until their false positives on real assistant scripts are known.
+5. **The failure rate is measured** by `field-report`, per tool and per code. The target is under 5 %.
+
+**Consequences.** About 1,300 refusals written directly in tool scripts still have no `kind`; the shared helpers, which carry most calls, have one. The read guard inside Revit is unchanged: E019 only saves a round trip. Not played in Revit when written.
+
+## ADR-058 — A release carries installable files
+
+Status: accepted 2026-12-17 (pro-grade plan, phase 3). Complements ADR-022.
+
+**Context.** The only release had no file: installing RIFT needed a clone, the .NET SDK and a build, although the CI already built and hashed the add-in for each Revit year.
+
+**Decision.**
+1. A tag `v<version>` runs `release.yml`: the tag must equal the version in the code, `CHANGELOG.md` must have a section for it, the CI jobs run, and the release receives one zip per Revit year, one for AutoCAD and one `SHA256SUMS.txt`.
+2. `setup.ps1 -FromRelease [version]` installs from those files without the .NET SDK. Every hash is checked before anything is unpacked; a mismatch installs nothing.
+3. The server is published on PyPI by trusted publishing only when the repository variable `PUBLISH_PYPI` is `true`.
+
+**Consequences.** The hash list comes from the same release as the zips: it proves that the download is intact, not who published it. Signing or build provenance (ADR-022) stays open. The workflow had never run when this was written: start it by hand once (a rehearsal that publishes nothing) before the first tag.

@@ -1,0 +1,29 @@
+# Shared brief for the expert team — M7 "everything a human does in Revit"
+
+Date: 2026-11-05. Repository: the RIFT one (public: no organisation, client, project or template name, nor workstation path, in any file of the repository).
+
+## Request
+
+RIFT must cover the 154 rvt-mcp (BIMWright) tools it does not take over yet, plus the gaps noted on 2026-11-05: model elements, rooms and areas, project annotation, geometry and measurement, model organisation (worksets, phases, groups, assemblies, selections, revisions, project information, base point), advanced sheets, materials (assets, quantities), reading an element (current selection, relationships, type parameters, schedule formulas, undimensioned elements), exports and links, structure, MEP, analyses and fixed workflows; and outside tools: offset pagination, `survey` with a budget and a coverage indicator, detection of another agent coexisting (ADR-019), `destructiveHint` on writes that overwrite. Outside the Revit API (to refuse with an equivalent): parametric stairs, design options, in-place families, masses, empty legend.
+
+A BIM expert must be able to model a project (levels, grids, walls, floors, rooms, dimensions, tags, sheets) **better than by hand**, with RIFT's guard rails.
+
+## What a RIFT typed tool is (ADR-032, ADR-041)
+
+- An IronPython 3.4 script embedded in the add-in: `addin/src/Rift.Scripting/Tools/<name>.py`. First line: `# rift-tool: read`, `# rift-tool: write`, `# rift-tool: write deletes` (Heimdall asks for agreement before keeping) or `# rift-tool: write agent` (runs a `body` from the assistant under its trust level).
+- The `_common.py` prelude is prefixed to every script: `MM`, `iid`, `to_id`, `id_list`, `name_of`, `arg(key, default, required)`, `collect(cls)`, `find_one(items, ref, what)`, `element(ref)`, `category(ref)`, `category_or_sub`, `view(ref)`, `template`, `view_or_template`, `schedule`, `schedule_field`, `summary(el)`, `param_value`, `parameters`, `find_param`, `set_param` (mm for lengths, strings with a unit, ids, booleans), `color`, `rgb`, `tx(what)` (a named transaction, folded into the run's undo entry). Variables in scope: `doc`, `uidoc`, `app`, `uiapp`, `inputs`, `report_progress`, `rift_dry_run` (writes). The script reads `inputs`, sets `result`, raises `ValueError` with a clear message.
+- A read goes through the `run_query` path (transaction group always rolled back; a write is `WRITE_IN_QUERY`); a write through the `run_modify` path (`expected_document` required, dry run by default, one undo entry "Agent: <tool>", change receipt by category, history). `batch` chains typed writes. Script policy (ADR-036): no files, processes, network, reflection, events, `PostCommand`, or opening of documents in shipped scripts; under `run_modify`, a script may create/open documents owned by the run (ADR-041: saved only to `args.writes`, closed without saving at the end).
+- Server side (`server/src/rift_mcp/tools/typed.py`): `ARGS[name] = [(argument, type, default or REQUIRED, description)]`; conventions: `Ref = int | str` (id or name), `Refs`, `Ids`, lengths `*_mm`, categories by display name or `OST_`, `limit` with `truncated`. Registry `server/src/rift_mcp/registry.py`: `ToolSpec` (`_read` → `auto`, `_write` → `never_auto`, `_ask`), `FIXED_READ_OPS`, `OVERWRITING_WRITES` (destructiveHint), `EXCLUDED` (counterparts set aside with a reason), `origin` (`rvt-mcp:<tool>`), prompts (`PromptSpec`) and resources. Every listing is generated (`rift-mcp tools|schemas|permissions --check`).
+- Operations outside scripts (M4, `_op`): exports (PDF, DWG, IFC, NWC, image, CSV), `open_document` (background possible), `save_document` (`save_as`), `close_document`, `sync_with_central`, `launch_revit`, `list_targets`, `switch_target`. Heimdall mode (dry run then keep, agreement in chat before deleting/closing/overwriting) and Loki mode (`dry_run false` keeps at once).
+- Tests: xUnit `addin/tests/Rift.Tests/TypedToolTests.cs` (each script compiles under IronPython, imports only the permitted modules, read without a transaction / write with `with tx("<name>")`), pytest `server/tests/unit/test_typed.py`, `test_registry.py`, `test_family.py` (fake add-in `FakeAddin`). Selftest in Revit: `rift-mcp selftest --write --keep --pid`. Acceptance scripts: `tools/prototypes/family_recette.py`, `tools/prototypes/family_gestures.py`.
+
+## Sources to read
+
+- List of the 154 rvt-mcp tools not covered (name, description, arguments): `gap.json`, computed from the registry and the workstation inventory of 2026-10-13 (outside the repository).
+- Full descriptions and read/write flag: appendices A and B of that inventory (outside the repository); names only in `server/tests/data/rvtmcp_tool_names.txt`.
+- Examples of RIFT tools: `addin/src/Rift.Scripting/Tools/_common.py`, `create_sheet.py`, `find_elements.py`, `set_element_parameters.py`, `place_view_on_sheet.py`, `override_element_graphics.py`, `set_type_layers.py`, `_family.py`; server: `tools/typed.py`, `registry.py`, `mode.py`, `lint.py`; decisions: `docs/DECISIONS.md` (ADR-012, 020, 027, 030, 032, 036, 037, 041); precedent: `docs/dev/plans/family-authoring/` (01 to 05) and `docs/benchmark/2026-10-16-comparison.md` § (c1) (c2).
+- Revit 2026: `ElementId.Value` (Int64), `IntegerValue` removed; `ForgeTypeId` everywhere (`SpecTypeId`, `GroupTypeId`, `UnitTypeId`); IronPython 3.4: no `clr.AddReference` needed (Revit API already loaded), enums by attribute, `getattr(Enum, "None")` for reserved members, StrongBox → tuples for `out` parameters.
+
+## Deliverables
+
+One Markdown file in French per expert in `docs/dev/plans/m7-coverage/experts/`: `A-coverage-ergonomics.md`, `B-revit-api.md`, `C-security-guards.md`, `D-tests-acceptance.md`. Tables with homogeneous columns; every claim about the API marked *safe* (known, documented) or *to verify in Revit*; no implementation code, but exact signatures, API calls and argument lists.
