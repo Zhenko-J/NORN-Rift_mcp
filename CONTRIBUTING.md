@@ -59,8 +59,8 @@ Run before the first public push and before every release:
 | `addin/tests/` | xUnit tests (`Rift.Tests`, no Revit) and `Rift.PipeHost`, the real listener with a fake dispatcher, used by the integration tests |
 | `shared/schemas/` | Pipe transport specification and shared HMAC test vectors |
 | `docs/` | ADRs, protocol, milestone plans, benchmarks, generated pamphlet |
-| `tools/` | Pamphlet generator, HMAC vector generator, checksum and private-term scripts |
-| `setup.ps1`, `install.ps1` | One-command installation; add-in install and uninstall with checksum verification |
+| `tools/` | Pamphlet generator, HMAC vector generator, checksum and private-term scripts, release gate, packing and download (`release_check.py`, `package_release.ps1`, `get_release.ps1`) |
+| `setup.ps1`, `install.ps1` | One-command installation (from a local build, or from a release with `-FromRelease`); add-in install and uninstall with checksum verification |
 | `INSTALL.md`, `agents/`, `AGENTS.md` | Installation guide for people; procedures for AI agents that install or use RIFT |
 
 **Build and test**
@@ -86,3 +86,7 @@ At HEAD there are 3,845 xUnit tests and 812 pytest tests. The xUnit tests compil
 - **Server:** ruff, pytest, and freshness checks for the schemas, permissions, tool listings and pamphlet.
 - **Add-in:** one job per Revit year (2025, 2026, 2027): builds without Revit, runs xUnit, verifies `SHA256SUMS.txt`, and uploads the staged add-in of that year.
 - **Changelog:** requires a `CHANGELOG.md` line on every pull request, unless the PR has the `no-changelog` label.
+
+**Release** (`.github/workflows/release.yml`) runs on a tag `v<version>`. It refuses a tag that is not the version of `addin/Directory.Build.props` and `server/pyproject.toml`, or a version without a section in `CHANGELOG.md` (`tools/release_check.py`); it runs the CI jobs above, packs one zip per Revit year and one for AutoCAD with one `SHA256SUMS.txt` (`tools/package_release.ps1`), attaches them to the GitHub release of the tag with the changelog section as notes, and, when the repository variable `PUBLISH_PYPI` is `true`, publishes the server on PyPI by trusted publishing. Started by hand from the Actions tab it is a rehearsal that publishes nothing: run one before the tag. `setup.ps1 -FromRelease` installs from these files (`tools/get_release.ps1`); `server/tests/unit/test_release.py` covers the gate, the packing and the download-and-verify step against temporary folders.
+
+Dependency updates arrive once a month, one grouped pull request per ecosystem (`.github/dependabot.yml`: uv, NuGet, GitHub Actions). The Revit and AutoCAD reference packages are left out: their version follows the host year, not the latest release. A pull request follows `.github/PULL_REQUEST_TEMPLATE.md`; conduct is covered by [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
