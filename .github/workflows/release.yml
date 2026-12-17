@@ -32,7 +32,7 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: the tag is v<version> of addin/Directory.Build.props and server/pyproject.toml; notes from CHANGELOG.md
         id: check
         env:
@@ -49,7 +49,7 @@ jobs:
               --changelog-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/CHANGELOG.md"
           fi
       - name: release notes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: release-notes.md
@@ -72,14 +72,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: staged add-in of every Revit year (run artifacts of the build job)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: rift-addin-*
           path: artifacts
       - name: staged AutoCAD bundle
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: rift-autocad-2026
           path: dist/acad-2026
@@ -104,7 +104,7 @@ jobs:
           pwsh -NoProfile -File install.ps1 -Years $years -Source "$env:RUNNER_TEMP/stage" -AddinsRoot "$env:RUNNER_TEMP/Addins"
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rift-release
           path: release
@@ -118,8 +118,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: licence texts travel with the package (they live at the repository root)
         shell: pwsh
         run: Copy-Item -LiteralPath LICENSE, NOTICE -Destination server
@@ -142,7 +142,7 @@ jobs:
           uvx --from $wheel rift-mcp --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: sdist and wheel
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-dist
           path: |
@@ -159,11 +159,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rift-release
           path: release
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-notes
           path: notes
@@ -195,7 +195,7 @@ jobs:
       # OIDC token for PyPI: no API token is stored anywhere.
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: python-dist
           path: dist

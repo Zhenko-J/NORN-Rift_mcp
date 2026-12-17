@@ -20,11 +20,11 @@ jobs:
       # Secrets cannot appear in an `if:`; the step below tests this variable instead (empty on forks).
       PRIVATE_TERMS_REGEX: ${{ secrets.PRIVATE_TERMS_REGEX }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: gitleaks (secrets + generic privacy patterns)
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: clean-room guard (ADR-011) — no pyRevit code used
@@ -47,8 +47,8 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: sync
         run: uv sync --all-extras
       - name: ruff
@@ -67,13 +67,13 @@ jobs:
         # Revit 2025-2026 run on .NET 8; Revit 2027 on .NET 10, built with the .NET 10 SDK (global.json rolls forward).
         revit: ["25", "26", "27"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: addin/global.json
       - name: .NET 10 SDK (Revit 2027)
         if: matrix.revit == '27'
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: Revit 2026 reference assemblies in the NuGet cache (the describe_api tests read them in every year)
@@ -89,7 +89,7 @@ jobs:
       - name: test results and crash dump
         # --blame-crash writes the sequence file and a dump under TestResults when the test host crashes.
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rift-test-results-20${{ matrix.revit }}
           path: addin/tests/Rift.Tests/TestResults
@@ -106,13 +106,13 @@ jobs:
       - name: staged AutoCAD bundle
         # Built by every job (one AutoCAD version, .NET 8); uploaded once, artifact names are unique per run.
         if: matrix.revit == '26'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rift-autocad-2026
           path: addin/dist/acad-2026
           retention-days: 14
       - name: staged add-in
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rift-addin-20${{ matrix.revit }}
           path: addin/dist/20${{ matrix.revit }}
@@ -122,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no-changelog')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: CHANGELOG.md touched
