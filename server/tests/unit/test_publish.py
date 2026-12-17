@@ -1,0 +1,215 @@
+# Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
+"""What the server publishes of its tools' schemas, and the argument keys it accepts
+(pro-grade phase 1): lighter schemas, the same validation."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from typing import Any
+
+from test_tools import LEASE_OK, FakeAddin, _client
+
+from rift_mcp import catalog, publish
+from rift_mcp.domains import _know_toolsets
+from rift_mcp.server import ClientPool, build_server
+
+NULL = {"type": "null"}
+
+
+def _server(addin: FakeAddin, **kwargs: Any) -> Any:
+    return build_server(ClientPool(lambda _pid: _client(addin)), **kwargs)
+
+
+def _payload(out: Any) -> dict[str, Any]:
+    if isinstance(out, tuple):
+        return out[1] if isinstance(out[1], dict) else json.loads(out[0][0].text)
+    return json.loads(out[0].text)
+
+
+def _find_elements_addin() -> FakeAddin:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {
+            "status": "ok",
+            "result": {"tool": "find_elements", "result": {"total": 3}, "run": {"outcome": "ok"}},
+        },
+    )
+    return addin
+
+
+def _nodes(node: Any) -> Iterator[dict[str, Any]]:
+    """Every schema inside ``node``, itself included (argument names are not keywords)."""
+    if not isinstance(node, dict):
+        return
+    yield node
+    for key, value in node.items():
+        if key in ("properties", "$defs", "patternProperties") and isinstance(value, dict):
+            for sub in value.values():
+                yield from _nodes(sub)
+        elif key in ("anyOf", "oneOf", "allOf", "prefixItems") and isinstance(value, list):
+            for sub in value:
+                yield from _nodes(sub)
+        elif key in ("items", "additionalProperties"):
+            yield from _nodes(value)
+
+
+# -- the rewrite itself -------------------------------------------------------------------------
+
+
+def test_titles_go_and_an_argument_called_title_stays() -> None:
+    schema = {
+        "title": "run_queryArguments",
+        "type": "object",
+        "properties": {
+            "title": {"title": "Title", "type": "string", "default": "query"},
+            "inputs": {
+                "title": "Inputs",
+                "type": "object",
+                "additionalProperties": {"title": "Value", "type": "integer"},
+                "default": {"title": "kept: a default is data, not a schema"},
+            },
+            "rows": {"title": "Rows", "type": "array", "items": {"title": "Row", "type": "string"}},
+        },
+        "required": ["title"],
+    }
+    assert publish.lighter(schema) == {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "default": "query"},
+            "inputs": {
+                "type": "object",
+                "additionalProperties": {"type": "integer"},
+                "default": {"title": "kept: a default is data, not a schema"},
+            },
+            "rows": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["title"],
+    }
+    assert "title" in schema  # the schema given is not changed in place
+
+
+def test_a_null_branch_is_collapsed_and_its_null_default_dropped() -> None:
+    one = {
+        "anyOf": [{"type": "integer", "minimum": 1}, NULL],
+        "default": None,
+        "description": "view id",
+        "title": "View",
+    }
+    assert publish.lighter(one) == {"description": "view id", "minimum": 1, "type": "integer"}
+    several = {"anyOf": [{"type": "integer"}, {"type": "string"}, NULL], "default": None}
+    assert publish.lighter(several) == {"anyOf": [{"type": "integer"}, {"type": "string"}]}
+    # A default that is not null is kept; so is a branch list without null.
+    assert publish.lighter({"anyOf": [{"type": "boolean"}, NULL], "default": True}) == {
+        "default": True,
+        "type": "boolean",
+    }
+    plain = {"anyOf": [{"type": "integer"}, {"type": "string"}], "description": "id or name"}
+    assert publish.lighter(plain) == plain
+    # Nested: the items of a list, a branch of a branch.
+    nested = {"type": "array", "items": {"anyOf": [{"type": "number"}, NULL]}}
+    assert publish.lighter(nested) == {"type": "array", "items": {"type": "number"}}
+
+
+def test_a_null_default_is_kept_only_where_null_is_a_value() -> None:
+    assert publish.lighter({"type": "array", "default": None}) == {"type": "array"}
+    assert publish.lighter({"default": None, "description": "anything"}) == {
+        "default": None,
+        "description": "anything",
+    }
+    assert publish.lighter({"type": ["string", "null"], "default": None}) == {
+        "type": ["string", "null"],
+        "default": None,
+    }
+    assert publish.lighter({"anyOf": [NULL], "default": None}) == {"anyOf": [NULL], "default": None}
+    # A branch that shares a keyword with its parent is not merged into it.
+    clash = {"anyOf": [{"type": "string", "description": "inner"}, NULL], "description": "outer"}
+    assert publish.lighter(clash) == {
+        "anyOf": [{"type": "string", "description": "inner"}],
+        "description": "outer",
+    }
+
+
+def test_an_output_schema_only_loses_its_titles() -> None:
+    out = {
+        "title": "xOutput",
+        "type": "object",
+        "properties": {"n": {"anyOf": [NULL], "title": "N"}},
+    }
+    assert publish.without_titles(out) == {
+        "type": "object",
+        "properties": {"n": {"anyOf": [NULL]}},
+    }
+
+
+# -- what the server publishes ------------------------------------------------------------------
+
+
+async def test_no_published_schema_carries_a_title_or_a_null_branch() -> None:
+    tools = await _server(FakeAddin()).list_tools()
+    assert len(tools) > 300
+    for tool in tools:
+        for node in _nodes(tool.inputSchema):
+            assert "title" not in node, tool.name
+            assert NULL not in node.get("anyOf", []), tool.name
+            if "default" in node and node["default"] is None:
+                assert "type" not in node and "anyOf" not in node, tool.name
+        for node in _nodes(tool.outputSchema or {}):
+            assert "title" not in node, tool.name
+    by_name = {t.name: t for t in tools}
+    props = by_name["run_query"].inputSchema["properties"]
+    assert props["title"] == {"default": "query", "type": "string"}  # the argument, not a keyword
+    assert props["pid"] == {"type": "integer"}
+    assert by_name["run_query"].inputSchema["required"] == ["script"]
+    view = by_name["find_elements"].inputSchema["properties"]["view"]
+    assert view == {
+        "anyOf": [{"type": "integer"}, {"type": "string"}],
+        "description": "only what this view shows",
+    }
+    assert by_name["get_context"].outputSchema == {"additionalProperties": True, "type": "object"}
+
+
+async def test_the_listing_the_description_and_the_served_list_show_the_same_schema() -> None:
+    tools = {t.name: t for t in await _server(FakeAddin()).list_tools()}
+    listed = json.loads(catalog.schemas_path().read_text(encoding="utf-8"))["tools"]
+    assert {t["name"] for t in listed} == set(tools)
+    for entry in listed:
+        assert entry["inputSchema"] == tools[entry["name"]].inputSchema, entry["name"]
+    for name in ("find_elements", "create_wall", "run_modify"):
+        described = _know_toolsets.describe_tool(name)
+        assert described["input_schema"] == tools[name].inputSchema, name
+
+
+async def test_a_tool_switched_on_later_is_published_the_same_way() -> None:
+    full = {t.name: t for t in await _server(FakeAddin()).list_tools()}
+    server = _server(FakeAddin(), on_demand=True)
+    assert "create_wall" not in {t.name for t in await server.list_tools()}
+    _know_toolsets.current().enable(["model"])
+    later = {t.name: t for t in await server.list_tools()}
+    assert later["create_wall"].inputSchema == full["create_wall"].inputSchema
+
+
+async def test_an_explicit_null_is_still_accepted() -> None:
+    """The published schema no longer shows the null branch; validation still takes null and
+    treats it as the argument left out."""
+    addin = _find_elements_addin()
+    args = {"category": "Walls", "view": None, "rules": None, "expected_document": None}
+    out = _payload(await _server(addin).call_tool("find_elements", {**args, "pid": None}))
+    assert out["ok"] is True
+    assert addin.calls[1]["args"]["inputs"] == {"category": "Walls", "limit": 500, "offset": 0}
+
+
+# -- argument keys ------------------------------------------------------------------------------
+
+
+async def test_today_a_misspelt_argument_key_is_silently_ignored() -> None:
+    """Supposition S3 of the pro-grade audit, checked before changing anything: `limt` is
+    dropped and the call runs as if only the known keys had been sent."""
+    addin = _find_elements_addin()
+    out = _payload(
+        await _server(addin).call_tool("find_elements", {"category": "Walls", "limt": 10})
+    )
+    assert out["ok"] is True
+    assert addin.calls[1]["args"]["inputs"] == {"category": "Walls", "limit": 500, "offset": 0}

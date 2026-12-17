@@ -879,8 +879,12 @@ def build_server(
     # ADR-043 (domain know): the toolsets listed now, switched on and off during the session
     # (list_toolsets, enable_toolsets, disable_toolsets); --toolsets narrows the list at start-up,
     # --toolsets-on-demand starts with ALWAYS_SERVED only. The core is never hidden.
+    from . import publish as _publish
     from .domains import _know_toolsets
 
+    # One place rewrites the schemas a client is given (no titles, no null branches): before
+    # the toolsets are narrowed, so that a tool switched on later is published the same way.
+    _publish.publish(mcp)
     _know_toolsets.attach(mcp, ALWAYS_SERVED, toolsets or None, on_demand)
     return mcp
 
