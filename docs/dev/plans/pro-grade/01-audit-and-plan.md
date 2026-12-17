@@ -11,7 +11,7 @@ Inputs reused: `docs/benchmark/2026-12-17-github-survey.md` (field survey),
 
 ## 0. Status (2026-12-17)
 
-Carried out on branch `pro-grade/phases-1-8`, outside Revit only. Decisions: ADR-055 to ADR-058.
+Carried out outside Revit only, merged into `main` on 2026-12-17 (b07a6b9). Decisions: ADR-055 to ADR-058.
 
 | Rows | State |
 |---|---|
@@ -19,7 +19,7 @@ Carried out on branch `pro-grade/phases-1-8`, outside Revit only. Decisions: ADR
 | 0.4, 0.5 | done; PR #1 closed, `main` already locked a newer version |
 | 1.1 to 1.5 | done: 608,025 to about 406,000 bytes (the 566,363 below left out the output schemas). S3 confirmed: an unknown key was ignored |
 | 2.4, 2.5 | done |
-| 3.1, 3.3, 3.4 | written; the release workflow has never run |
+| 3.1, 3.3, 3.4 | done; the release workflow was rehearsed on `main` on 2026-12-17 (run 50087894228, nothing published) |
 | 4.1, 4.2, 4.4, 4.6 | done; the README is 14 KB, above the 12 KB aimed at, because nothing was dropped |
 | 0.1 | not needed: the work was cut from `main` |
 | 0.3, 0.6, 3.2 | left to the maintainer: branch protection, deletion of branches, tag and release |
