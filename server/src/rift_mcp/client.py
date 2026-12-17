@@ -24,6 +24,13 @@ M8 (reliability):
   reached the add-in. The server uses both to rediscover a restarted Revit within the same call,
   never sending twice a request that may already have run.
 
+Precision (pro-grade phase 8):
+
+- A busy pipe is waited for, at most :data:`BUSY_WAIT_S`, before ``TARGET_BUSY`` is answered; a
+  busy answer (``TARGET_BUSY``, ``REVIT_BUSY``, ``ACAD_BUSY``) carries ``retry_after_s``.
+- A call that fails again the way it already failed, with the same arguments, says so in its
+  error details (``same_failure``, :mod:`rift_mcp.repeats`).
+
 The synchronous pipe client (transport/pipe.py, proven by P-D3) is run in a worker thread
 so that the asynchronous MCP loop keeps serving stdio.
 """
@@ -45,6 +52,7 @@ from . import jobs as _jobs
 from .discovery import Instance
 from .errors import RiftError
 from .mode import HEIMDALL, HEIMDALL_RULES, ModeState
+from .repeats import FailureMemory, call_key
 from .transport import pipe
 
 CallFn = Callable[..., pipe.PipeResponse]
@@ -64,6 +72,29 @@ POLL_GAP_S = 0.05
 LOCK_WAIT_S = 330.0
 #: Ops that never become a job and are not shown on the board.
 _UNLISTED = frozenset({"lease", "job", "mode"})
+#: Longest time a request waits for the add-in's pipe before answering ``TARGET_BUSY``. The pipe
+#: has one instance: while another client (or another call) is being served, opening it fails,
+#: and nothing was written, so the request is simply tried again. Counted from the first try; a
+#: try already begun (at most 2 s in ``pipe._open``) is allowed to end.
+BUSY_WAIT_S = 6.0
+#: Pause between two tries for a busy pipe.
+BUSY_GAP_S = 0.25
+#: ``retry_after_s`` of a busy answer, by code: how long the caller should wait before sending
+#: the call again. ``TARGET_BUSY``: the pipe is held at most :data:`HOLD_S` seconds per exchange.
+#: ``REVIT_BUSY`` and ``ACAD_BUSY``: the host did not start the job (a dialog, a command in
+#: progress), which rarely clears by itself in less. ``SESSION_PENDING``: answered by add-ins
+#: older than ADR-037, while the user had not answered the session window. A value the add-in
+#: sends itself is kept.
+RETRY_AFTER_S = {"TARGET_BUSY": 2, "REVIT_BUSY": 10, "ACAD_BUSY": 10, "SESSION_PENDING": 5}
+
+
+def busy_details(code: str, details: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """``details`` with ``retry_after_s`` when ``code`` is a busy answer; unchanged otherwise."""
+    if code not in RETRY_AFTER_S:
+        return details
+    out = dict(details or {})
+    out.setdefault("retry_after_s", RETRY_AFTER_S[code])
+    return out
 
 
 def reload_from_disk(instance: Instance) -> tuple[Instance, bytes] | None:
@@ -97,6 +128,7 @@ class RevitClient:
         reload_fn: ReloadFn | None = reload_from_disk,
         clock: Callable[[], float] = time.monotonic,
         board: _jobs.JobBoard | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.instance = instance
         self._secret = secret
@@ -104,6 +136,10 @@ class RevitClient:
         self._alive_fn = alive_fn
         self._reload_fn = reload_fn
         self._clock = clock
+        self._sleep = sleep
+        #: The calls that failed because of what they ask, to say so when one is sent again
+        #: unchanged and fails the same way (``details.same_failure``).
+        self.failures = FailureMemory()
         self.client_name = client_name
         self.client_version = client_version
         self.client_id = f"{client_name}-{os.getpid()}-{int(time.time())}-{_secrets.token_hex(2)}"
@@ -183,7 +219,7 @@ class RevitClient:
             self.exchanges += 1
             code = str(exc)
             if code in ("TARGET_BUSY", "TARGET_CHANGED", "PAYLOAD_TOO_LARGE"):
-                raise RiftError(code) from exc
+                raise RiftError(code, details=busy_details(code)) from exc
             raise RiftError("TARGET_LOST", f"pipe error: {exc}") from exc
         except OSError as exc:
             self.exchanges += 1
@@ -193,23 +229,50 @@ class RevitClient:
             raise _StaleSecret("UNAUTHORIZED", str(resp.body["error"].get("message") or ""))
         return resp.body
 
+    def _send_when_free(self, body: dict[str, Any]) -> dict[str, Any]:
+        """:meth:`_send`, tried again while the pipe is busy, for at most :data:`BUSY_WAIT_S`.
+
+        Only a request that was never written is tried again (``TargetUnreached``): the add-in
+        cannot have run it. The time waited is the longer of the clock's and of the pauses made,
+        so that the wait ends whatever the clock does."""
+        started = self._clock()
+        paused = 0.0
+        while True:
+            try:
+                return self._send(body)
+            except TargetUnreached as exc:
+                if exc.code != "TARGET_BUSY":
+                    raise
+                waited = max(self._clock() - started, paused)
+                if waited >= BUSY_WAIT_S:
+                    raise TargetUnreached(
+                        "TARGET_BUSY",
+                        f"the add-in's pipe stayed busy for {waited:.0f} s (another client or "
+                        "another call is being served); nothing was sent: call again in a moment",
+                        busy_details("TARGET_BUSY", {"waited_s": round(waited, 1)}),
+                    ) from exc
+                self._sleep(BUSY_GAP_S)
+                paused += BUSY_GAP_S
+
     def _raw_call(self, body: dict[str, Any]) -> dict[str, Any]:
         """One signed exchange; after a rotation, one retry with the re-read secret. One exchange
-        at a time per client."""
+        at a time per client. A busy pipe is waited for (:meth:`_send_when_free`)."""
         if not self._pipe_lock.acquire(timeout=LOCK_WAIT_S):
             raise TargetUnreached(
-                "TARGET_BUSY", f"another call of this server held the pipe for {LOCK_WAIT_S:.0f} s"
+                "TARGET_BUSY",
+                f"another call of this server held the pipe for {LOCK_WAIT_S:.0f} s",
+                busy_details("TARGET_BUSY"),
             )
         try:
             self.verify_target()
             try:
-                return self._send(body)
+                return self._send_when_free(body)
             except _StaleSecret as stale:
                 if not self._reload_secret():
                     raise RiftError(stale.code, stale.message) from None
             # The add-in refused the frame before running anything: a fresh nonce makes it new.
             try:
-                return self._send({**body, "id": self._next_id()})
+                return self._send_when_free({**body, "id": self._next_id()})
             except _StaleSecret as stale:
                 raise RiftError(stale.code, stale.message) from None
         finally:
@@ -275,7 +338,8 @@ class RevitClient:
         elif code == "MODE_CHANGED" and self.modes is not None and self.modes.mode == HEIMDALL:
             # ADR-054: the rules of Heimdall arrive when Heimdall comes into force.
             details = {**(details or {}), "rules": HEIMDALL_RULES}
-        raise RiftError(code, str(err.get("message") or code), details)
+        # A busy answer says how long to wait before calling again.
+        raise RiftError(code, str(err.get("message") or code), busy_details(code, details))
 
     # -- lease ----------------------------------------------------------------------------
 
@@ -468,6 +532,11 @@ class RevitClient:
         except anyio.get_cancelled_exc_class():
             stop.set()
             raise
+        except RiftError as exc:
+            # The same call failing the same way again says so (details.same_failure).
+            self.failures.failed(call_key(tool, op, args, expected_document), exc)
+            raise
+        self.failures.succeeded(call_key(tool, op, args, expected_document))
         if self.modes is not None:
             self.modes.after(op, args, expected_document, response)
         return response

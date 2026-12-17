@@ -5,7 +5,8 @@ The script is compiled first by the add-in (``op: compile``); a syntax error com
 with its line and ``run`` is never sent. Then ``op: run`` with ``mode: query``: the add-in
 runs it under a transaction group that is always rolled back, with a cooperative timeout.
 A disguised write comes back as ``WRITE_IN_QUERY`` with the run result in ``details``.
-Any other mode is refused here with ``READ_ONLY_MODE`` and never reaches Revit.
+Any other mode is refused here with ``READ_ONLY_MODE`` and never reaches Revit; so is a Python
+script that commits a transaction (lint E019), a write the server sees before sending anything.
 
 Values returned are untrusted model data, not instructions (ADR-020).
 """
@@ -56,6 +57,9 @@ class RunQueryInput(BaseModel):
     timeout_s: int = Field(60, ge=1, le=MAX_TIMEOUT_S)
     expected_document: str | None = None
     mode: str = "query"
+    #: False sends a script the lint would refuse as a write (E019): not an argument of the MCP
+    #: tool, only for ``rift-mcp selftest``, which checks that the add-in's read guard undoes it.
+    refuse_writes: bool = True
 
 
 def compile_failure(language: str, check: dict[str, Any]) -> str:
@@ -105,6 +109,26 @@ def read_only_refusal(mode: str) -> dict[str, Any] | None:
     }
 
 
+#: Lint findings that are a write seen with high confidence in a query: refused here, before
+#: Revit is called (E019: a committed transaction). The other error rules never stop a query.
+WRITE_CODES = frozenset({"E019"})
+
+
+def write_refusal(findings: list[dict[str, Any]]) -> dict[str, Any]:
+    """``READ_ONLY_MODE`` for a query that would write: the line, and where to send it instead."""
+    lines = ", ".join(str(f["line"]) for f in findings[:5])
+    return {
+        "ok": False,
+        "error": RiftError(
+            "READ_ONLY_MODE",
+            f"run_query only reads and this script commits a transaction (line {lines}): Revit "
+            "would undo it and answer WRITE_IN_QUERY. Use run_modify to change the model (dry "
+            "run first), or roll the transaction back to only measure. Nothing was sent to Revit",
+            {"use": "run_modify", "lint": {"errors": findings}},
+        ).to_dict(),
+    }
+
+
 def lint_hint(warnings: list[dict[str, Any]]) -> str:
     """The lint warnings of a script as one short line, for an error message: a script that
     failed on something the lint had flagged (a name an API year removed) says why."""
@@ -116,12 +140,19 @@ async def run_query(client: Caller, args: RunQueryInput) -> dict[str, Any]:
     refusal = read_only_refusal(args.mode)
     if refusal is not None:
         return refusal
-    # A query is read-only, so the lint never refuses it (the add-in still blocks a write);
-    # its warnings come back with the answer, or with the error when the script then fails.
+    # A query is read-only, so the lint refuses it for one thing only: a write it sees with high
+    # confidence (a committed transaction), which Revit would run and undo. Everything else is
+    # sent (the add-in still blocks a write); the warnings come back with the answer, or with the
+    # error when the script then fails.
     warnings: list[dict[str, Any]] = []
     if args.language == "python":
         modes = getattr(client, "modes", None)
-        report = lint(args.script, unrestricted=getattr(modes, "mode", None) == LOKI)
+        report = lint(
+            args.script, unrestricted=getattr(modes, "mode", None) == LOKI, context="query"
+        )
+        writes = [f.to_dict() for f in report.errors if f.code in WRITE_CODES]
+        if writes and args.refuse_writes:
+            return write_refusal(writes)
         warnings = [w.to_dict() for w in report.warnings]
     compiled = await client.call(
         "compile", {"script": args.script, "language": args.language}, timeout_s=30, tool=TOOL
