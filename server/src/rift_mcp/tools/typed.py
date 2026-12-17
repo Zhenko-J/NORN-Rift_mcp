@@ -561,15 +561,13 @@ ARGS.update(_FRAGMENT_ARGS)
 #: Tools whose ``limit`` is a page (1-5000): M7's and every fragment's.
 PAGED = frozenset(M7_ARGS) | frozenset(_FRAGMENT_ARGS)
 
+#: The arguments every typed write shares. Their descriptions are a few words on purpose: they
+#: are repeated on every tool, and ``server.INSTRUCTIONS`` explains them once (the same holds
+#: for ``timeout_s`` and for ``expected_document`` on a read, in ``signature``). The last two
+#: are accepted and not published (``publish.HIDDEN``).
 WRITE_ARGS: list[tuple[str, Any, Any, str]] = [
-    ("expected_document", str, REQUIRED, "path or title of the document to change"),
-    (
-        "dry_run",
-        bool,
-        True,
-        "roll back and only return the change receipt (default); Heimdall keeps a change only "
-        "after the same dry run, Loki: pass false to keep it at once",
-    ),
+    ("expected_document", str, REQUIRED, "document to change"),
+    ("dry_run", bool, True, "false keeps the change"),
     ("policy", Literal["auto", "ask"], "auto", "ask: Keep/Discard in Revit (never needed)"),
     ("allow_reference", bool, False, "no effect since ADR-037 (kept for older clients)"),
 ]
@@ -600,9 +598,7 @@ def signature(name: str, writes: bool) -> inspect.Signature:
                 "expected_document",
                 inspect.Parameter.KEYWORD_ONLY,
                 default=None,
-                annotation=Annotated[
-                    str | None, Field(description="refuse unless this document is active")
-                ],
+                annotation=Annotated[str | None, Field(description="refused unless active")],
             )
         )
     params.append(
@@ -610,9 +606,7 @@ def signature(name: str, writes: bool) -> inspect.Signature:
             "timeout_s",
             inspect.Parameter.KEYWORD_ONLY,
             default=120,
-            annotation=Annotated[
-                int, Field(ge=1, le=MAX_TIMEOUT_S, description="script deadline, s")
-            ],
+            annotation=Annotated[int, Field(ge=1, le=MAX_TIMEOUT_S, description="deadline, s")],
         )
     )
     params.append(

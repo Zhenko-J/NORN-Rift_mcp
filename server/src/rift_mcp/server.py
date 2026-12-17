@@ -64,7 +64,10 @@ INSTRUCTIONS = (
     "the document shown; a SANDBOX copy only when the user asks; with several documents open, "
     "ask which. Every change names its document (expected_document: title, file name or full "
     "path), is one undo entry 'Agent: <title>' when kept and returns a change receipt; "
-    "record_change the reason. run_query runs IronPython 3.4 under a transaction group always "
+    "record_change the reason. dry_run (true by default) rolls a change back and returns only "
+    "its receipt. A read given expected_document is refused unless that document is active. "
+    "timeout_s is a call's deadline in seconds; pid sends one call to one instance. "
+    "run_query runs IronPython 3.4 under a transaction group always "
     "rolled back (assign `result`; a write is undone: WRITE_IN_QUERY). Heimdall limits what a "
     "script may use (PolicyError). A script may export in both modes "
     "(Document.Export; a dry run of run_modify cancels it: blocked export). Scripts and "
@@ -879,8 +882,14 @@ def build_server(
     # ADR-043 (domain know): the toolsets listed now, switched on and off during the session
     # (list_toolsets, enable_toolsets, disable_toolsets); --toolsets narrows the list at start-up,
     # --toolsets-on-demand starts with ALWAYS_SERVED only. The core is never hidden.
+    from . import publish as _publish
     from .domains import _know_toolsets
 
+    # One place rewrites the schemas a client is given (no titles, no null branches): before
+    # the toolsets are narrowed, so that a tool switched on later is published the same way.
+    # A call that carries a key its tool does not take is refused (BAD_REQUEST), not run.
+    _publish.publish(mcp)
+    _publish.refuse_unknown_keys(mcp)
     _know_toolsets.attach(mcp, ALWAYS_SERVED, toolsets or None, on_demand)
     return mcp
 
