@@ -8,7 +8,8 @@ written by hand.
 Risk levels (ADR-012): ``auto`` is reserved for fixed read operations listed in
 ``FIXED_READ_OPS``; ``ask`` covers bounded side effects (free code in read mode, files written,
 dry-run, open, target switch, UI changes); ``never_auto`` covers real writes, the document
-life cycle, free code in write mode and baked commands.
+life cycle, free code in write mode and baked commands. The client permission list allows the
+``auto`` tools and the ``ask`` tools marked ``client_allow`` (they touch only what RIFT made).
 
 ``origin`` traces where a tool's surface comes from (ADR-026 §3): ``pyrevit:<tool>`` for the
 pyRevit MCP extension (MIT, tool names only), ``rvt-mcp:<tool>`` for bimwright/rvt-mcp
@@ -1973,6 +1974,8 @@ def validate(tools: tuple[ToolSpec, ...] = TOOLS) -> None:
                 problems.append(f"{t.name}: auto must be read-only and non-destructive")
         if t.destructive and t.risk != "never_auto":
             problems.append(f"{t.name}: destructive tools are never_auto")
+        if t.client_allow and t.risk != "ask":
+            problems.append(f"{t.name}: client_allow is for an ask tool (auto is allowed anyway)")
         if t.remote_op == "run" and t.read_only:
             problems.append(f"{t.name}: free code is never read-only")
         if t.status == "implemented" and t.wave != CURRENT_WAVE and t.wave not in _done_waves():

@@ -55,12 +55,24 @@ def test_m1_to_m3_are_shipped_and_m4_in_part() -> None:
         ({"remote_op": "run"}, "not a fixed read op"),
         ({"read_only": False}, "must be read-only"),
         ({"risk": "ask", "destructive": True}, "never_auto"),
+        ({"client_allow": True}, "client_allow is for an ask tool"),
     ],
 )
 def test_adr012_rules_are_mechanical(change: dict[str, object], message: str) -> None:
     broken = dataclasses.replace(get("list_sheets"), **change)  # type: ignore[arg-type]
     with pytest.raises(RegistryError, match=message):
         validate((broken,))
+
+
+def test_client_allow_never_reaches_a_write() -> None:
+    # A tool the client permission list allows without being a fixed read is an `ask` tool:
+    # never a write (never_auto), hence never a destructive one.
+    for name in ("delete_elements", "run_modify", "close_document"):
+        broken = dataclasses.replace(get(name), client_allow=True)
+        with pytest.raises(RegistryError, match="client_allow is for an ask tool"):
+            validate((broken,))
+    marked = [t.name for t in TOOLS if t.client_allow]
+    assert marked == ["close_background_document"]
 
 
 def test_free_code_is_never_read_only() -> None:

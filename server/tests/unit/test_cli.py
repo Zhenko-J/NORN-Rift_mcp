@@ -29,10 +29,13 @@ def test_permissions_claude_allows_only_shipped_auto_tools(
         "mcp__rift__audit_template",
         "mcp__rift__get_change_records",
     ]
-    # every allowed tool is a fixed read; every typed write stays behind a confirmation
+    # every allowed tool is a fixed read, or an ask tool the registry marks client_allow (it
+    # touches only what RIFT made itself); every typed write stays behind a confirmation
     from rift_mcp.registry import get
 
-    assert all(get(r.removeprefix("mcp__rift__")).risk == "auto" for r in rules["allow"])
+    allowed = [get(r.removeprefix("mcp__rift__")) for r in rules["allow"]]
+    assert all(t.risk == "auto" or t.client_allow for t in allowed)
+    assert [t.name for t in allowed if t.risk != "auto"] == ["close_background_document"]
     assert "mcp__rift__delete_elements" in rules["ask"]
     assert "mcp__rift__list_sheets" in rules["allow"]
     assert "mcp__rift__audit_template_write" in rules["ask"]
