@@ -28,7 +28,7 @@ Expected: `All checks passed (-CheckOnly: nothing was changed).` with exit code 
 | Problem printed | What you do |
 |---|---|
 | `Revit is running` | ask the user to save and close Revit; wait; run the check again |
-| `.NET SDK 8.0.400 or later not found` | propose `winget install Microsoft.DotNet.SDK.8`; after a yes, run it, then use a **new** shell (PATH) |
+| `.NET SDK 8.0.400 or later not found` | propose `winget install Microsoft.DotNet.SDK.8`; after a yes, run it, then use a **new** shell (PATH). Or, when the user prefers to install nothing, propose `-FromRelease`: the add-in built by the latest release, checked against its `SHA256SUMS.txt`, no SDK (add it to both the check and the install command) |
 | `uv not found` | propose `winget install astral-sh.uv`; same as above |
 | `PowerShell … found; PowerShell 7 is needed` | propose `winget install Microsoft.PowerShell`; rerun with `pwsh` |
 | `No supported Revit version is installed`, `Revit <year> is not installed` | RIFT builds for Revit 2025, 2026 and 2027 (only 2026 has been exercised inside Revit): if the user has another of these years, rerun with `-Year <year>` (several: `-Year 2025,2026`; default: every supported year installed); otherwise stop and tell the user |
@@ -55,6 +55,7 @@ Expected end: `RIFT is installed.`, exit code 0. Known failures:
 | `the add-in did not build` | compiler error above it | report the first error line; check `dotnet --list-sdks` |
 | `install.ps1 failed: Revit is running` | Revit was reopened meanwhile | ask the user to close it; rerun |
 | `SHA256SUMS.txt does not match` | the staged build is incomplete or altered | rerun `setup.ps1` (it rebuilds); never pass `-SkipHashCheck` on your own |
+| `SHA-256 mismatch for rift-…zip` (`-FromRelease`) | a downloaded zip is not the one the release lists; nothing was unpacked or installed | rerun once; if it happens again, stop and report: never install those files another way |
 | `uv sync failed` | usually no network | report; rerun when online |
 | `claude mcp add failed` | a server named `rift` already exists at that scope | tell the user; after a yes, `claude mcp remove rift --scope <scope>` and rerun |
 

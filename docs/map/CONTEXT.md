@@ -17,7 +17,7 @@ When this page and the code disagree, the code wins: fix the page.
 | Shared contracts | `shared/schemas/` (pipe transport, signing test vectors) |
 | Plans and acceptance records | `docs/plans/<feature>/`, dated: history, not a specification |
 | Guides for an assistant | `AGENTS.md`, `agents/` |
-| Build and release scripts | `tools/`, `setup.ps1`, `install.ps1` |
+| Build and release scripts | `tools/`, `setup.ps1`, `install.ps1`; the release itself in `.github/workflows/release.yml` |
 
 Product names and code names: a *toolset* is a group of typed tools switched on together; a
 *domain* is the fragment file that declares several toolsets; a *typed tool* is an MCP tool whose
@@ -42,6 +42,9 @@ Hits are first order only. *Does not hit* names the neighbour people expect to m
 | The signing scheme | `shared/schemas/test-vectors/` (`tools/gen_hmac_vectors.py`), read by both test suites | — |
 | A supported Revit year | The list in `CONTRIBUTING.md` (build properties, package versions, solution configurations, CI matrix, `revit-api-years.json`); `test_revit_years.py` checks they agree | — |
 | A Python dependency | `server/pyproject.toml`, `server/uv.lock`, `THIRD_PARTY.md` | — |
+| The version | `<Version>` in `addin/Directory.Build.props` and `version` in `server/pyproject.toml`, together (`tools/release_check.py` refuses a tag when they differ), then `server/uv.lock` (`uv lock`); a release also needs a `## [<version>]` section in `CHANGELOG.md` | `PROTOCOL_VERSION`, which has its own number |
+| A job or an artifact name of `ci.yml` | `.github/workflows/release.yml` runs `ci.yml` as its build and downloads `rift-addin-<year>` and `rift-autocad-2026` | — |
+| The name or the layout of a release file | `tools/package_release.ps1` (writes it) and `tools/get_release.ps1` (reads it), `setup.ps1 -FromRelease`, `INSTALL.md`, `docs/REFERENCE.md` (Releases), `server/tests/unit/test_release.py` | `install.ps1`: it reads the unpacked folder, laid out like `addin/dist` |
 | Anything a user can see | A line under `Unreleased` in `CHANGELOG.md` | — |
 
 ## Check
