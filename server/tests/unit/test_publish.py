@@ -8,7 +8,7 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
-from test_tools import LEASE_OK, FakeAddin, _client
+from test_tools import COMPILE_OK, LEASE_OK, FakeAddin, _client
 
 from rift_mcp import catalog, publish
 from rift_mcp.domains import _know_toolsets
@@ -199,6 +199,68 @@ async def test_an_explicit_null_is_still_accepted() -> None:
     out = _payload(await _server(addin).call_tool("find_elements", {**args, "pid": None}))
     assert out["ok"] is True
     assert addin.calls[1]["args"]["inputs"] == {"category": "Walls", "limit": 500, "offset": 0}
+
+
+async def test_the_two_dead_write_arguments_are_not_published() -> None:
+    tools = await _server(FakeAddin()).list_tools()
+    for tool in tools:
+        assert not publish.HIDDEN & set(tool.inputSchema.get("properties", {})), tool.name
+        assert not publish.HIDDEN & set(tool.inputSchema.get("required", [])), tool.name
+    by_name = {t.name: t for t in tools}
+    # What a write still shows of the shared arguments.
+    assert list(by_name["create_sheet"].inputSchema["properties"])[-4:] == [
+        "expected_document",
+        "dry_run",
+        "timeout_s",
+        "pid",
+    ]
+    assert "dry_run" in by_name["run_modify"].inputSchema["properties"]
+    assert "dry_run" in by_name["run_baked_tool"].inputSchema["properties"]
+
+
+async def test_a_typed_write_called_with_both_hidden_keys_is_served_as_before() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    run = {"outcome": "rolled_back", "reason": "dry_run", "dry_run": True, "history_id": "h7"}
+    addin.answer(
+        "tool",
+        {"status": "ok", "result": {"tool": "create_sheet", "result": {"id": 9}, "run": run}},
+    )
+    out = _payload(
+        await _server(addin).call_tool(
+            "create_sheet",
+            {
+                "number": "A101",
+                "name": "Plans",
+                "expected_document": "PLAN_SANDBOX",
+                "policy": "ask",
+                "allow_reference": True,
+            },
+        )
+    )
+    assert out["ok"] is True and out["history_id"] == "h7"
+    sent = addin.calls[1]["args"]
+    assert (sent["policy"], sent["allow_reference"], sent["dry_run"]) == ("ask", True, True)
+    assert sent["inputs"] == {"number": "A101", "name": "Plans", "placeholder": False}
+
+
+async def test_run_modify_and_a_baked_command_take_both_hidden_keys_too() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("compile", COMPILE_OK)
+    addin.answer("run", {"status": "ok", "result": {"outcome": "rolled_back"}, "target": {}})
+    addin.answer("tool", {"status": "ok", "result": {"outcome": "rolled_back"}})
+    server = _server(addin)
+    hidden = {"policy": "auto", "allow_reference": True, "expected_document": "PLAN_SANDBOX"}
+    script = "t = Transaction(doc, 'x')\nt.Start()\nt.Commit()\nresult = 1\n"
+    out = _payload(await server.call_tool("run_modify", {"script": script, **hidden}))
+    assert out["ok"] is True, out
+    run = next(c for c in addin.calls if c["op"] == "run")
+    assert (run["args"]["policy"], run["args"]["allow_reference"]) == ("auto", True)
+    out = _payload(await server.call_tool("run_baked_tool", {"name": "tidy", **hidden}))
+    assert out["ok"] is True, out
+    baked = next(c for c in addin.calls if c["op"] == "tool")
+    assert (baked["args"]["policy"], baked["args"]["allow_reference"]) == ("auto", True)
 
 
 # -- argument keys ------------------------------------------------------------------------------

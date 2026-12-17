@@ -3,21 +3,27 @@
 
 FastMCP derives a tool's input schema from its signature with pydantic. The result is correct
 and heavy for a client that receives every schema at once: each property carries a ``title``
-nobody reads, and each optional argument is an ``anyOf`` with a ``null`` branch and a ``null``
-default.
+nobody reads, each optional argument is an ``anyOf`` with a ``null`` branch and a ``null``
+default, and two write arguments that no longer do anything sit on every write tool.
 
 ``publish`` rewrites the schema of each registered tool once, when the server is built. What
 ``tools/list`` sends, what ``describe_tool`` returns and what ``docs/pamphlet/schemas.json``
 shows are all that rewritten schema: one function, so they cannot disagree.
 
 Argument validation is not touched. It runs on the argument model FastMCP built from the
-signature, which still declares every argument: an explicit ``null`` is accepted exactly as
-before.
+signature, which still declares every argument: an explicit ``null`` and the two hidden keys
+are accepted exactly as before.
 """
 
 from __future__ import annotations
 
 from typing import Any
+
+#: Arguments still accepted and no longer published: ``allow_reference`` has had no effect since
+#: ADR-037, and ``policy`` (``ask``: the Keep/Discard dialog in Revit) is never needed. A call
+#: that carries them is served as before; ``fragment.RESERVED_ARGS`` keeps a fragment from
+#: giving either name to an argument of its own.
+HIDDEN = frozenset({"allow_reference", "policy"})
 
 #: JSON Schema keywords whose value holds schemas: a map of them, a list of them, or one. Every
 #: other value (``default``, ``enum``, ``const``, ``required``…) is data and is copied as it is;
@@ -98,6 +104,12 @@ def _rewrite(node: Any, *, collapse: bool) -> Any:
 def published_schema(schema: dict[str, Any]) -> dict[str, Any]:
     """The input schema a client is given for a tool whose signature yields ``schema``."""
     out: dict[str, Any] = lighter(schema)
+    properties = out.get("properties")
+    if isinstance(properties, dict):
+        out["properties"] = {k: v for k, v in properties.items() if k not in HIDDEN}
+    required = out.get("required")
+    if isinstance(required, list):
+        out["required"] = [k for k in required if k not in HIDDEN]
     return out
 
 
