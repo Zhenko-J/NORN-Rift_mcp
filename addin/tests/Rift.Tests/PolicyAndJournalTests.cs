@@ -75,6 +75,26 @@ public sealed class PolicyAndJournalTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null, "loki")]
+    [InlineData("\"loki\"", "loki")]
+    [InlineData("\"Heimdall \"", "heimdall")]
+    [InlineData("\"ask\"", null)]
+    [InlineData("\"odin\"", "loki")]
+    [InlineData("true", "loki")]
+    public void Config_default_mode_is_loki_unless_the_user_wrote_heimdall_or_ask(string? written, string? expected)
+    {
+        // ADR-054: a session starts in Loki; heimdall and ask are the user's own choice; a bad value keeps the default.
+        string path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, written is null ? "{}" : "{\"default_mode\": " + written + "}");
+        RiftConfig c = RiftConfig.Load(path);
+        Assert.Equal(expected, c.DefaultMode);
+
+        c.Save(path);
+        Assert.Equal(expected, RiftConfig.Load(path).DefaultMode);
+        Assert.Contains("\"default_mode\": \"" + (expected ?? RiftConfig.AskMode) + "\"", File.ReadAllText(path));
+    }
+
+    [Theory]
     [InlineData(null, DocumentClass.Unsaved)]
     [InlineData(@"C:\work\Project_SANDBOX_01.rvt", DocumentClass.Sandbox)]
     [InlineData(@"C:\SANDBOX\project.rvt", DocumentClass.Unmarked)]           // the folder does not count, only the file name

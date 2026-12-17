@@ -67,7 +67,7 @@ public sealed class Host : IDisposable, IUiHost
     private readonly ActivityLog _activity = new();
     private readonly BakedStore _baked = new(Path.Combine(s_root, "baked"));
     private RequestRouter? _router;
-    private readonly ModeGate _modes = new();
+    private ModeGate _modes = new();
     private IntPtr _mainWindow;
     private RiftConfig _config = RiftConfig.Default;
     private Lazy<IronPythonEngine>? _engine;
@@ -92,9 +92,17 @@ public sealed class Host : IDisposable, IUiHost
 
         _mainWindow = app.MainWindowHandle;
         _config = RiftConfig.Load(Path.Combine(s_root, "config.json"), _log);
+        // ADR-054: the session starts in config.json's default_mode (Loki unless the user wrote heimdall or ask); the
+        // ribbon switch and the chat change it for this Revit session only.
+        _modes = new ModeGate(_config.DefaultMode);
+        _log.Write("mode at start-up: " + WorkMode.Label(_modes.Mode) + " (config.json default_mode)");
         try
         {
             Ribbon.Build(app, bootstrapPath, _config.Developer, _log);
+            if (_modes.Mode is { } startMode)
+            {
+                Ribbon.SetMode(startMode);
+            }
         }
         catch (Exception ex)
         {

@@ -71,6 +71,81 @@ public sealed class ModeGateTests
         return _router.Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
     }
 
+    private static (RequestRouter Router, Echo Run, Echo Context) RouterOn(ModeGate modes)
+    {
+        var run = new Echo("run");
+        var context = new Echo("context");
+        var router = new RequestRouter(new IOperationHandler[] { run, context, new ModeOp(modes) }, new JobTable(TimeSpan.FromMinutes(1)),
+            new NoRunner(), () => new TargetInfo(1, 1, null), FileLog.Null, modes: modes);
+        return (router, run, context);
+    }
+
+    private static ResponseEnvelope SendTo(RequestRouter router, string op, string? mode)
+    {
+        var body = new JsonObject
+        {
+            ["v"] = "2.0", ["id"] = "m", ["op"] = op, ["timeout_s"] = 10, ["args"] = new JsonObject(),
+            ["client"] = new JsonObject { ["session_id"] = "s1", ["name"] = "claude", ["mode"] = mode },
+        };
+        return router.Handle(Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
+    }
+
+    [Fact]
+    public void A_gate_started_with_the_default_mode_holds_it_before_any_request()
+    {
+        // ADR-054: config.json's default_mode (Loki unless the user changed it) is in force from start-up.
+        var modes = new ModeGate(WorkMode.Loki);
+        Assert.Equal(WorkMode.Loki, modes.Mode);
+        Assert.Equal(ModeGate.DefaultSource, modes.Source);
+        (RequestRouter router, Echo run, Echo context) = RouterOn(modes);
+
+        ResponseEnvelope read = SendTo(router, "context", null);
+        Assert.Equal("ok", read.Status);
+        Assert.Equal(WorkMode.Loki, context.Seen);
+        Assert.Equal(WorkMode.Loki, read.Target!.Mode);
+
+        Assert.Equal("ok", SendTo(router, "run", WorkMode.Loki).Status);
+        Assert.Equal(WorkMode.Loki, run.Seen);
+    }
+
+    [Fact]
+    public void A_change_that_declares_no_mode_is_told_the_default_one_and_does_not_run()
+    {
+        var modes = new ModeGate(WorkMode.Loki);
+        (RequestRouter router, Echo run, _) = RouterOn(modes);
+
+        ResponseEnvelope r = SendTo(router, "run", null);
+        Assert.Equal(ResponseEnvelope.Refused, r.Status);
+        Assert.Equal(ErrorCodes.ModeChanged, r.Error!.Code);
+        Assert.Equal(WorkMode.Loki, r.Target!.Mode);
+        Assert.Null(run.Seen);
+    }
+
+    [Fact]
+    public void The_ribbon_switches_a_default_loki_to_heimdall_for_the_session()
+    {
+        var modes = new ModeGate(WorkMode.Loki);
+        (RequestRouter router, Echo run, _) = RouterOn(modes);
+
+        Assert.Equal(WorkMode.Heimdall, modes.Toggle("Revit"));
+        Assert.Equal("Revit", modes.Source);
+        Assert.Equal(ErrorCodes.ModeChanged, SendTo(router, "run", WorkMode.Loki).Error!.Code);
+        Assert.Equal("ok", SendTo(router, "run", WorkMode.Heimdall).Status);
+        Assert.Equal(WorkMode.Heimdall, run.Seen);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("ask")]
+    [InlineData("odin")]
+    public void A_gate_started_without_a_valid_default_holds_no_mode(string? written)
+    {
+        // default_mode "ask" reaches the gate as null: reads only until the user chooses (ADR-037).
+        var modes = new ModeGate(written);
+        Assert.Null(modes.Mode);
+        Assert.Null(modes.Source);
+    }
+
     [Fact]
     public void The_first_mode_a_client_declares_is_adopted()
     {

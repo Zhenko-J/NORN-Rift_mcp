@@ -54,7 +54,8 @@ internal static partial class Ribbon
     internal const string ModeTip = "the working mode of the assistant: Heimdall or Loki; click to switch";
     internal const string ModeLong =
         "Heimdall: every change is dry-run first, and the assistant asks you in the chat before deleting, closing or synchronising\n"
-        + "Loki: minimum guards, changes are kept at once; the assistant can also switch it when you ask in the chat";
+        + "Loki: minimum guards, changes are kept at once; the assistant can also switch it when you ask in the chat\n"
+        + "a session starts in the default_mode of config.json: Loki, unless you wrote heimdall or ask there";
     internal const string ProbeTip = "developer check of the embedded IronPython 3.4 engine";
     internal const string ProbeLong = "shown only with developer: true in config.json\nreads nothing from the model and changes nothing";
 
