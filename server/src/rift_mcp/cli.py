@@ -8,6 +8,7 @@
   table in ``docs/TOOLS.md`` and ``docs/pamphlet/tools.json``, the Claude Code permission rules
   (``docs/pamphlet/permissions.claude.json``), the input schemas of the shipped tools
   (``docs/pamphlet/schemas.json``). Each takes ``--check`` (CI) and ``--write``.
+  ``tools --weight [--format md|json]`` prints what the tool list costs a client, in bytes.
 - ``doctor`` — which Revit instance the server would talk to, and why the others are ignored.
 - ``selftest [--write] [--keep]`` — acceptance checks against the open Revit (reads; write
   tools as dry runs on a SANDBOX copy with ``--write``; one kept change with ``--keep``).
@@ -95,6 +96,12 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--check", action="store_true", help="fail when the committed file is stale")
         p.add_argument("--write", action="store_true", help="update the committed file in place")
         listings[name] = p
+    listings["tools"].add_argument(
+        "--weight",
+        action="store_true",
+        help="print what the tool list costs a client: bytes per toolset, for the core of "
+        "--toolsets-on-demand and in total, as tools/list sends them (--format md or json)",
+    )
     listings["permissions"].add_argument(
         "--install",
         action="store_true",
@@ -202,6 +209,11 @@ def main(argv: list[str] | None = None) -> int:
             profile=args.permission_profile,
         )
     if args.command == "tools":
+        if args.weight:
+            if args.check or args.write:
+                print("tools --weight only prints: no --check or --write", file=sys.stderr)
+                return 2
+            return weight_command(args.format or "md")
         return listing_command("tools", args.format or "md", check=args.check, write=args.write)
     if args.command == "permissions":
         fmt = args.format or "claude"
@@ -316,6 +328,24 @@ def listing_command(kind: str, fmt: str, *, check: bool, write: bool) -> int:
     except RegistryError as exc:
         print(f"registry: {exc}", file=sys.stderr)
         return 1
+    return 0
+
+
+def weight_command(fmt: str) -> int:
+    """Prints the weight of the tool list (``catalog.weight``); Revit is not called."""
+    from . import catalog
+    from .registry import RegistryError
+
+    if fmt not in ("md", "json"):
+        print("tools --weight: --format md or json", file=sys.stderr)
+        return 2
+    try:
+        doc = catalog.weight()
+    except RegistryError as exc:
+        print(f"registry: {exc}", file=sys.stderr)
+        return 1
+    render = catalog.render_weight_json if fmt == "json" else catalog.render_weight_markdown
+    sys.stdout.write(render(doc))
     return 0
 
 
