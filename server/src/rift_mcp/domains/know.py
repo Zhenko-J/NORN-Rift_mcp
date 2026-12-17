@@ -9,7 +9,8 @@
   index of the reference assembly shipped with the server (``_know_api_index.json.gz``);
 * ``import_parameters``: parameter values from a CSV or XLSX file, through the typed write path
   (``find_elements_by_key`` matches the rows);
-* toolsets switched on and off during a session, and ``describe_tool``.
+* toolsets switched on and off during a session, and ``describe_tool``;
+* ``read_many``: several read-only tools in one call (``_know_read_many``).
 """
 
 from __future__ import annotations
@@ -58,6 +59,12 @@ def _describe_tool(name: str) -> dict[str, Any]:
     from ._know_toolsets import describe_tool
 
     return describe_tool(name)
+
+
+async def _read_many(calls: list[dict[str, Any]]) -> dict[str, Any]:
+    from ._know_read_many import read_many
+
+    return await read_many(calls)
 
 
 async def _check_describe_api(ctx: SelftestContext) -> str:
@@ -162,6 +169,17 @@ FRAGMENT = Fragment(
             "session",
             "One tool's full contract: risk, toolset, annotations, input schema, whether it is "
             "listed now, and an example call.",
+            risk="auto",
+            read_only=True,
+        ),
+        served(
+            "read_many",
+            "session",
+            "Run up to ten read-only tools in one call, in order: calls [{tool, arguments}], one "
+            "result per call (the tool's own answer, or its error; a call that fails does not "
+            "stop the others). Only tools annotated read-only and listed now; each runs under "
+            "the same guards as a direct call. A tool that writes is refused: call it on its "
+            "own, or several in batch.",
             risk="auto",
             read_only=True,
         ),
@@ -271,6 +289,21 @@ FRAGMENT = Fragment(
         "describe_tool": Served(
             _describe_tool,
             [("name", str, REQUIRED, "the tool's name")],
+            revit=False,
+        ),
+        # revit=False: read_many holds no client itself; each call takes the guarded path of the
+        # tool it names, exactly as a direct call does.
+        "read_many": Served(
+            _read_many,
+            [
+                (
+                    "calls",
+                    list[dict[str, Any]],
+                    REQUIRED,
+                    "[{tool, arguments}]: read-only tools with their own arguments, run in "
+                    "order (at most 10)",
+                )
+            ],
             revit=False,
         ),
     },

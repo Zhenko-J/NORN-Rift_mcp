@@ -104,12 +104,15 @@ Example:
 | Command | What it does |
 |---|---|
 | `serve [--toolsets a,b] [--toolsets-on-demand]` | Runs the MCP server over stdio (what your MCP client launches). `--toolsets` serves only the core tools and those toolsets; `--toolsets-on-demand` starts with the core toolsets and lets the assistant switch the others on and off during the session (`list_toolsets`, `enable_toolsets`, `disable_toolsets`) |
+| `serve --profile NAME` | The same server with a named surface instead of toolset names (see [Serve profiles](#serve-profiles)): `read`, `document`, `model`, `mep`, `structure` or `autocad`. An unknown name is refused with the list. Adds to `--toolsets`; not with `--toolsets-on-demand`. Without it nothing changes: every tool is listed. |
 | `install claude [--scope user\|local\|project] [--print]` | Registers the server through `claude mcp add` (scope `user` by default) and prints the `mcpServers` block for other clients. It never writes a file itself. |
+| `install claude --with-permissions [--profile ask\|loki\|session]` | Also merges the permission rules of that profile into the Claude Code settings of the scope (see [Permission profiles](#permission-profiles)); `--permission-profile` is the same option. |
 | `doctor` | Lists the Revit instances found (pid, pipe, versions, generation, health), why any are ignored, which one would be used, and whether the `claude` CLI is on the PATH. Exits 1 when there is no usable target. |
 | `selftest [--write] [--keep] [--pid N]` | Acceptance checks against the open Revit, as a JSON report. Pure reads on any document, and, when no mode is in force (`default_mode` `ask`), a check that a change without a working mode is refused (`policy_refuses_without_mode`). The selftest keeps its own rule: the read-guard and timeout checks, and with `--write` the dry runs of the write tools (in Heimdall), run on a SANDBOX copy only. `--keep` keeps one change, to check its single undo entry. Exits 1 on any failure. |
 | `selftest --tools [--only a,b] [--pid N]` | Plays every typed tool once on the SANDBOX copy open in Revit (refused on any other document): reads once, writes as dry runs only (nothing is kept; a receipt that says committed fails the tool). Arguments come from a table and a read-only probe of the model; each tool is `ok`, `refused` (an expected refusal), `failed` or `skipped` with the reason (no element of that kind in the model, the tool changes the user's view, a second document needed…). |
 | `tools [--format md\|json] [--check\|--write]` | The tool catalogue (`docs/TOOLS.md` and `docs/pamphlet/tools.json`) |
 | `permissions [--format claude] [--check\|--write]` | The Claude Code permission rules (`docs/pamphlet/permissions.claude.json`) |
+| `permissions --profile ask\|loki\|session [--install [--scope user\|local\|project]]` | Prints the rules of a profile, or with `--install` merges them into the Claude Code settings of the scope (a backup first; every other rule is kept). `--check` and `--write` cover the generated file, which is the `ask` profile. |
 | `schemas [--check\|--write]` | The input schemas as the server advertises them (`docs/pamphlet/schemas.json`) |
 | `purge [--days N]` | Deletes run journals older than N days (all of them by default) |
 | `export-logs [--days N] [--out DIR]` | Zips the logs and journals of the last N days (default 7) for support: add-in logs, run journals, change receipts, `config.json` and the discovery records, user and machine names redacted, `.key` files left out. Written to the Desktop by default; prints the path. Also the `export_logs` tool, so an assistant without a shell can do it. Nothing in the data folder changes (ADR-040). |
@@ -118,3 +121,33 @@ Example:
 | `default-mode [MODE]` | Shows, or with `loki`, `heimdall` or `ask` writes, the `default_mode` key of the add-in's `config.json` (ADR-054): the working mode a session starts in. In force at the next start of Revit and of the server; every other key is kept. Revit is not called. |
 
 `pause` and `resume` exist only to say that pausing is a ribbon command (ADR-029); they exit with code 2.
+
+### Serve profiles
+
+A profile is a named start-up list for people who do not know toolset names. It is layered on the toolset mechanism: the core toolsets (context, session, targets, code, history, jobs, safety, ui, documents: 46 tools) are always listed, and the other toolsets stay one `enable_toolsets` away, `read` excepted.
+
+| Profile | Tools listed | Toolsets beside the core |
+|---|---|---|
+| *(none)* | 345 | every toolset, as before |
+| `read` | 113 | every toolset, and of each only the tools annotated read-only. The write tools of the core are not served either (`run_query`, `run_modify`, `batch`, `choose_mode`, `enable_toolsets`, `cancel_job`…), and nothing brings a write tool back in that session: the user restarts the server without the profile |
+| `document` | 157 | elements, views and sheets, sheets, view templates, filters and graphics, annotation, schedules, organisation, exports |
+| `model` | 141 | elements, model, families, rooms, materials, parameters, geometry |
+| `mep` | 111 | elements, mep, families, parameters, geometry |
+| `structure` | 149 | elements, structure, model, families, parameters, geometry |
+| `autocad` | 72 | autocad |
+
+In an MCP client's configuration the profile goes in the server's arguments: `"args": ["serve", "--profile", "document"]`. `list_toolsets` reports the profile of the session. A profile changes what is listed, not what is allowed: the working mode, the document policy and the permission list apply as before.
+
+`read_many {calls: [{tool, arguments}]}` (core) runs up to ten read-only tools in one call and returns one result per call: the tool's own answer, or its error; a failed call does not stop the others. Each call takes the path of a direct call (same arguments, target, document and read guards). It refuses, call by call, a tool that is not annotated read-only, a read the permission list asks about (`capture_view`, `get_file_info`), a tool that is not listed now, and itself.
+
+### Permission profiles
+
+How much Claude Code asks before a RIFT tool runs (`rift-mcp permissions --install --profile <name>`). The working mode (Heimdall or Loki) is another layer and applies in every profile.
+
+| Profile | Claude Code asks before |
+|---|---|
+| `ask` (default) | every script, write, history and job-control tool. Reads run without a prompt, and so does `close_background_document`, which closes only a document RIFT opened itself |
+| `loki` | what Revit cannot undo or what the user loses, and nothing else: `delete_elements`, `delete_view_template`, `unload_family`, `remove_parameter_binding`, `purge_unused`, `acad_erase_entities`, `acad_purge`, `close_document`, `acad_close_drawing`, `sync_with_central`, `enable_worksharing`, `worksharing_operation` |
+| `session` | nothing: the working mode alone governs changes |
+
+The `loki` list is written by hand in `server/src/rift_mcp/settings.py` (`LOKI_ASK`), beside the list of the other destructive tools it allows and why (`LOKI_ALLOW`: scripts and `batch`, saving, links and xrefs, printing, `answer_dialog`, tools that remove through an argument). A test derives from the registry every tool that deletes, is annotated destructive beyond a typed overwrite, or needs the user's agreement in Heimdall, and fails when one is in neither list. A rule is per tool: `run_modify` and `batch` are allowed whole, so a script that deletes is not asked about by the client in this profile.
