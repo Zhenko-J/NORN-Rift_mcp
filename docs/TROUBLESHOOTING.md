@@ -15,7 +15,7 @@ Start with `rift-mcp doctor`. Every failed call returns `{"ok": false, "error": 
 | `UNAUTHORIZED` | The signature was refused (wrong secret, clock outside ±120 s, replayed nonce) | Restart the MCP server. After ten failures the add-in rotates its secret, and the client re-reads it once. |
 | `PROTOCOL_MISMATCH` | Server and add-in speak different major protocol versions | Rebuild both from the same commit |
 | `REVIT_BUSY` | Revit did not start the job within `start_timeout_s`; the message names the modal dialog when there is one | Close the dialog and call again. The cancelled job never runs later. |
-| `MODE_REQUIRED` | No working mode is chosen yet; reads work, changes, saves, closes and syncs do not (ADR-037) | The assistant asks you, in the chat, Heimdall or Loki, and calls `choose_mode` with your answer |
+| `MODE_REQUIRED` | No working mode is in force (`default_mode` is `ask` and you have not chosen yet); reads work, changes, saves, closes and syncs do not (ADR-037) | The assistant asks you, in the chat, Heimdall or Loki, and calls `choose_mode` with your answer |
 | `DRY_RUN_FIRST` | Heimdall: a change was asked with `dry_run: false` without the same dry run in the last 30 minutes | Dry-run the call, read the receipt, then call again with the same arguments |
 | `CONFIRM_IN_CHAT` | Heimdall: the call deletes, closes or synchronises, and the client cannot show a form | The assistant asks you in the chat and, only on your yes, calls `confirm_change` with the token, then the call again |
 | `USER_DECLINED` | You declined the agreement form of a Heimdall call | Nothing was done. Ask again only if you change your mind. |

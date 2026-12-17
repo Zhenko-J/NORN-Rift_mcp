@@ -952,11 +952,13 @@ TOOLS: tuple[ToolSpec, ...] = (
         "choose_mode",
         "M4",
         "session",
-        "Set the working mode the user chose for this session (ADR-037): heimdall (almost full "
-        "auto: every change dry-run first, the user's agreement before deleting, closing or "
-        "synchronising) or loki (minimum guards: changes kept at once, scripts trusted). Ask the "
-        "user first and pass their own answer; when the client can show a form, the user picks "
-        "there. Until a mode is chosen, changes answer MODE_REQUIRED and reads go on.",
+        "Switch the working mode of this session (ADR-037, ADR-054). A session starts in "
+        "config.json's default_mode: Loki (minimum guards: changes kept at once, scripts "
+        "trusted) unless the user wrote heimdall or ask there. heimdall is the guarded mode "
+        "(every change dry-run first, the user's agreement before deleting, closing or "
+        "synchronising): the answer gives its rules. Call it only on the user's own request and "
+        "pass their own answer; when the client can show a form, the user picks there. With "
+        "default_mode ask, changes answer MODE_REQUIRED until a mode is chosen and reads go on.",
         status="implemented",
     ),
     _ask(

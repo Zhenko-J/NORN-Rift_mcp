@@ -68,7 +68,7 @@ uv run --directory server rift-mcp doctor
 
 Expected: one instance with `"problems": []` and a `target` with a pid. If the MCP client was already open during the installation, it may need a restart to see the new `rift` server.
 
-Then, through the MCP tools (`mcp__rift__get_context` in Claude Code), call `get_context`. Expected: `"ok": true`, the Revit version, the active document with its `class`, `policy.write_policy`, and `mode` (`mode.mode` is null until the user chooses Heimdall or Loki in the chat: do not choose it for them). On `TARGET_LOST` just after Revit started, call once more.
+Then, through the MCP tools (`mcp__rift__get_context` in Claude Code), call `get_context`. Expected: `"ok": true`, the Revit version, the active document with its `class`, `policy.write_policy`, and `mode` (`mode.mode` is `loki` unless the user set another `default_mode`; when it is null, the user chooses Heimdall or Loki in the chat: do not choose it for them). On `TARGET_LOST` just after Revit started, call once more.
 
 ### 4. Recommend the permission rules
 
@@ -86,7 +86,7 @@ Give the user a short report:
 
 - what was installed: add-in version (from `doctor` or `%APPDATA%\Autodesk\Revit\Addins\2026\rift\version.json`), server registration scope;
 - what you checked: `doctor`, `get_context`;
-- what is left to them: permission rules (if not merged), choosing the working mode (Heimdall or Loki) in the chat when an assistant first wants to change the model, the **server on** button in the RIFT panel that pauses RIFT at once;
+- what is left to them: permission rules (if not merged), the working mode (a session starts in Loki; "Heimdall" in the chat or the mode button for guard rails, `rift-mcp default-mode` to change the default), the **server on** button in the RIFT panel that pauses RIFT at once;
 - anything that failed, with the step and the message.
 
 ## Facts you can rely on
