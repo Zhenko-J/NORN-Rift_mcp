@@ -20,6 +20,8 @@
   pushes the new journals of this machine to a shared folder by itself (``share.py``).
 - ``field-report --from DIR [--days N] [--out FILE]`` — the runs of every machine of a shared
   folder, grouped by outcome, reason, error and Revit failure (``field.py``).
+- ``default-mode [loki|heimdall|ask]`` — the working mode a session starts in (ADR-054), kept in
+  the add-in's ``config.json``; no argument shows it (``mode.py``).
 - ``pause`` / ``resume`` — commanded from the Revit ribbon (ADR-029), not from here.
 """
 
@@ -163,6 +165,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--out", default=None, help="absolute .json or .md file (default: JSON on stdout)"
     )
 
+    default_mode = sub.add_parser(
+        "default-mode",
+        help="the working mode a session starts in (ADR-054); no argument: show it",
+    )
+    default_mode.add_argument(
+        "mode",
+        nargs="?",
+        choices=["loki", "heimdall", "ask"],
+        default=None,
+        help="loki (default), heimdall, or ask: no mode until the user chooses",
+    )
+
     sub.add_parser("pause")
     sub.add_parser("resume")
     return parser
@@ -217,8 +231,28 @@ def main(argv: list[str] | None = None) -> int:
         return share_command(args.dir, args.label, off=args.off, push_now=args.push)
     if args.command == "field-report":
         return field_report_command(args.source, args.days, args.out)
+    if args.command == "default-mode":
+        return default_mode_command(args.mode)
     print(NOT_FROM_CLI.format(name=args.command), file=sys.stderr)
     return 2
+
+
+def default_mode_command(mode: str | None) -> int:
+    """Shows or writes ``default_mode`` in the add-in's ``config.json`` (ADR-054). Revit is not
+    called: the add-in reads the key at its next start, the server at its next start."""
+    from . import mode as _mode
+    from .errors import RiftError
+
+    if mode is None:
+        print(f"default_mode: {_mode.default_mode() or _mode.ASK}")
+        return 0
+    try:
+        path = _mode.set_default_mode(mode)
+    except (RiftError, OSError) as exc:
+        print(f"default-mode: {exc}", file=sys.stderr)
+        return 1
+    print(f"default_mode: {mode} ({path}); in force at the next start of Revit and of the server")
+    return 0
 
 
 def install_command(

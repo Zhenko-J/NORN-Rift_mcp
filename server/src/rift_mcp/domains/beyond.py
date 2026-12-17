@@ -510,7 +510,8 @@ Reads only (the rule set may be saved to a file the user chose).
             "sheets, with a check of each step before the next.",
             """Model this brief in Revit: {scope}
 
-Before anything: get_context, ask the user Heimdall or Loki (choose_mode), confirm the document.
+Before anything: get_context (it shows the working mode; if none, ask the user Heimdall or Loki
+and choose_mode), confirm the document.
 Take snapshot_model of the empty state in a folder the user chose (to compare and revert later).
 Each step: dry run, read the receipt, keep (Heimdall), record_change the reason, then check:
 list_levels, get_view_elements or find_elements; if capture_view is available, look at a plan

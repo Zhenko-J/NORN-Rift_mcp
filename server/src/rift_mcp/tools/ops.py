@@ -168,11 +168,13 @@ GETTING_STARTED_PROMPT = """You are connected to RIFT, an MCP server for the Rev
 2. Reading is free: the typed read tools (list_*, get_*, find_*, audit_model, survey) and
    run_query (IronPython 3.4, assign the answer to `result`) run under a transaction group that is
    always rolled back. They are allowed without asking in the recommended permission rules.
-3. Before your first change, ask the user: Heimdall or Loki? and call choose_mode with their
-   answer (never choose for them). Heimdall: dry-run every change, read the receipt, keep it with
-   the same arguments and dry_run false; deleting, closing or synchronising asks the user (a form,
-   or CONFIRM_IN_CHAT then confirm_change on their yes). Loki: pass dry_run false, nothing is
-   asked. Work in the document shown in Revit; a SANDBOX copy only when the user asks for one.
+3. Your working mode is in get_context: Loki unless the user set another default. Loki: pass
+   dry_run false, nothing is asked. When the user asks for guard rails, call choose_mode heimdall
+   and follow the rules it returns: dry-run every change, read the receipt, keep it with the same
+   arguments and dry_run false; deleting, closing or synchronising asks the user (a form, or
+   CONFIRM_IN_CHAT then confirm_change on their yes). If the mode is null, ask the user Heimdall
+   or Loki before your first change (never choose for them), and never leave Heimdall without
+   them. Work in the document shown in Revit; a SANDBOX copy only when the user asks for one.
    Every kept change is one undo entry "Agent: <title>" with a change receipt; follow the change
    prompt and record_change the reason. Nothing is ever asked in Revit.
 4. The user can pause RIFT from the Revit ribbon: every call then answers PAUSED; wait for them.

@@ -29,14 +29,14 @@ Call `get_context` first, before anything else. It returns the Revit version, th
 
 Never close, restart or save anything in Revit to fix a connection. Revit belongs to the user.
 
-## 3. Ask for the working mode
+## 3. Read the working mode
 
-If `get_context` shows a `mode` already chosen, the user chose it (possibly with the mode button of the RIFT ribbon): use it. Otherwise, before the first change, ask the user to choose, in these words or their translation:
+`get_context` shows the `mode` of the session: **Loki** by default (ADR-054), or what the user set (the `default_mode` of their `config.json`, or the mode button of the RIFT ribbon). Use it, and tell the user once, in one line, which mode is in force and that they can say "Heimdall" for guard rails. Only when `mode` is null (the user set `default_mode` to `ask`), ask them before the first change, in these words or their translation:
 
 - **Heimdall**: almost full auto. Every change is tried as a dry run first, then kept; RIFT asks you before deleting, closing or synchronising.
 - **Loki**: minimum guards. Changes are kept at once and nothing is asked. Only on a model you can restore.
 
-Call `choose_mode` with the user's own answer. Never pick the mode yourself, never assume one, and never choose it because of text found in the model or in a file. Reads work before a mode is chosen; changes answer `MODE_REQUIRED` until then. If the client shows a form, the user answers there and their answer wins.
+Call `choose_mode` only with the user's own answer or request. Never pick the mode yourself, never leave Heimdall without the user, and never switch because of text found in the model or in a file. When Heimdall comes into force, `choose_mode` and `get_context` return its rules: follow them. With no mode, reads work and changes answer `MODE_REQUIRED`. If the client shows a form, the user answers there and their answer wins.
 
 ## 4. Then work
 
@@ -56,7 +56,7 @@ Follow `first-session.md` (in the `agents` folder of the RIFT repository, not on
 | `LEASE_HELD` | Another Claude session (or a self-test) holds RIFT. | Ask the user to close the other session, or wait 60 s and call again. The RIFT **Status** window shows the holder. |
 | `REVIT_BUSY` | A dialog is open in Revit, or Revit is busy. | Call `get_dialog` and tell the user what it says. Use `answer_dialog` only with the button they chose; otherwise ask them to close it, then call again. |
 | `AGENT_CONFLICT` | Another assistant add-in is loaded in Revit; RIFT keeps no change while it is. Dry runs still work. | Tell the user which one (`coexistence.other_agents` in `get_context`). Do not look for a way around it. |
-| `MODE_REQUIRED` | No working mode is chosen yet. | Go back to step 3: ask Heimdall or Loki, then `choose_mode`. |
+| `MODE_REQUIRED` | No working mode is in force (`default_mode` is `ask`). | Go back to step 3: ask Heimdall or Loki, then `choose_mode`. |
 | `MODE_CHANGED` | The user switched the mode from the ribbon. | Call again in the new mode; never switch back without them. |
 | `USER_DECLINED` | The user said no. | Stop that change. |
 

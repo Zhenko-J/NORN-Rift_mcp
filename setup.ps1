@@ -37,6 +37,10 @@
   With -WithPermissions: 'ask' (default) asks in Claude Code before scripts and writes; 'session' asks nothing in Claude
   Code and relies on the session window RIFT shows in Revit at the start of each assistant session (SANDBOX copies or the
   active project, full auto or supervised with Keep/Discard in Revit).
+.PARAMETER DefaultMode
+  Writes the working mode a session starts in (the default_mode key of the add-in's config.json, ADR-054): 'loki'
+  (what RIFT uses when the key is absent: minimum guards), 'heimdall' (dry run first, your agreement before deleting)
+  or 'ask' (no mode until you choose in the chat). Without this option the key is left as it is.
 .EXAMPLE
   pwsh -File setup.ps1
   pwsh -File setup.ps1 -CheckOnly
@@ -45,6 +49,7 @@
   pwsh -File setup.ps1 -SkipAddin -NoRegister
   pwsh -File setup.ps1 -SkipAcad
   pwsh -File setup.ps1 -WithPermissions -PermissionProfile session
+  pwsh -File setup.ps1 -DefaultMode heimdall
 #>
 [CmdletBinding()]
 param(
@@ -57,7 +62,8 @@ param(
     [switch]$SkipServer,
     [switch]$NoRegister,
     [switch]$WithPermissions,
-    [ValidateSet('ask', 'session')][string]$PermissionProfile = 'ask'
+    [ValidateSet('ask', 'session')][string]$PermissionProfile = 'ask',
+    [ValidateSet('loki', 'heimdall', 'ask')][string]$DefaultMode
 )
 
 $ErrorActionPreference = 'Stop'
@@ -256,6 +262,11 @@ else {
         & uv run --directory $server --quiet rift-mcp permissions --install --scope $Scope --profile $PermissionProfile
         if ($LASTEXITCODE -ne 0) { Stop-Setup 'the permission rules could not be merged.' 'Read the message above; the settings file was left as it was.' }
         Write-Ok 'permission rules merged (a backup of the previous settings file was kept)'
+    }
+    if ($DefaultMode) {
+        & uv run --directory $server --quiet rift-mcp default-mode $DefaultMode
+        if ($LASTEXITCODE -ne 0) { Stop-Setup 'the default working mode could not be written.' 'Read the message above; config.json was left as it was.' }
+        Write-Ok "sessions start in the working mode: $DefaultMode"
     }
 }
 
