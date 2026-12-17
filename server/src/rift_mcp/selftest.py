@@ -187,8 +187,11 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
             "t = Transaction(doc, 'selftest')\nt.Start()\nt.Commit()\nresult = 1\n"
         )
         try:
+            # The server lint refuses this script as a write (E019) before Revit is called: the
+            # check is of the add-in's read guard, so the script is sent all the same.
             await _run_query.run_query(
-                client, _run_query.RunQueryInput(script=script, title="selftest")
+                client,
+                _run_query.RunQueryInput(script=script, title="selftest", refuse_writes=False),
             )
         except RiftError as exc:
             assert exc.code == "WRITE_IN_QUERY", exc.code
