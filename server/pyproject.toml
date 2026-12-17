@@ -14,7 +14,7 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-  "mcp>=1.29,<2",
+  "mcp>=1.29,<3",
   "pydantic>=2.9",
   "psutil>=6.0",
   "parso>=0.8.4",
