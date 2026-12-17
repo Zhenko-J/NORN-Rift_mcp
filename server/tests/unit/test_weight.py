@@ -23,7 +23,7 @@ from rift_mcp.server import ALWAYS_SERVED, ClientPool, build_server
 #: schemas lost their titles, their null branches, two arguments that do nothing and the long
 #: descriptions of the arguments every tool shares.
 CEILING_TOTAL = 406_000
-CEILING_CORE = 43_500
+CEILING_CORE = 44_500
 CEILING_TOOL = 3_300
 
 HOW = "shorten the schema or the description, or raise the ceiling in this file knowingly"

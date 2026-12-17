@@ -5,7 +5,8 @@
 Claude Code settings file, only when asked: it adds the missing RIFT rules, moves a RIFT rule
 that sits in the wrong list, never touches anything else, writes a timestamped backup first and
 replaces the file atomically. ``audit`` tells ``doctor`` whether the tools that run code or
-change the model ask before running.
+change the model ask before running. ``--profile`` picks how much the client asks: ``ask`` (the
+generated file), ``loki`` (only what cannot be undone or is lost), ``session`` (nothing).
 """
 
 from __future__ import annotations
@@ -27,18 +28,78 @@ SCOPES = ("user", "project", "local")
 MUST_ASK = ("run_query", "run_modify", "batch")
 
 #: ``ask``: reads allowed, scripts and writes asked in Claude Code (the default).
+#: ``loki``: everything allowed but the tools of ``LOKI_ASK``: what Revit's undo does not bring
+#: back, or what the user loses.
 #: ``session``: every RIFT tool allowed in Claude Code; changes are governed by the working mode
-#: the user chooses in the chat at the start of each session (ADR-037: Heimdall or Loki).
-PROFILES = ("ask", "session")
+#: of the session (ADR-037, ADR-054: Heimdall or Loki).
+PROFILES = ("ask", "loki", "session")
+
+#: The tools the ``loki`` profile still asks for, with the reason: deleting, purging, closing a
+#: document or a drawing the user opened, synchronising with central, worksharing. A hand list: the
+#: registry says which tools are destructive and which ones Heimdall asks about, not which ones
+#: the user wants to be asked about once more by the client. ``test_settings.py`` derives from
+#: the registry every tool that needs a decision and fails when one is in neither list.
+LOKI_ASK: dict[str, str] = {
+    "delete_elements": "deletes elements of the model",
+    "delete_view_template": "deletes view templates",
+    "unload_family": "deletes a family, its types and its instances",
+    "remove_parameter_binding": "removes a parameter and its values from every element",
+    "purge_unused": "purges types, families and materials",
+    "acad_erase_entities": "erases entities of the drawing",
+    "acad_purge": "purges the drawing",
+    "close_document": "closes a document the user opened (unsaved changes are lost)",
+    "acad_close_drawing": "closes a drawing the user opened (unsaved changes are lost)",
+    "sync_with_central": "publishes to the central model: outside Revit's undo",
+    "enable_worksharing": "Revit cannot turn worksharing off again",
+    "worksharing_operation": "reload latest, borrow, relinquish, sync: outside Revit's undo",
+}
+
+#: The other tools that delete, overwrite beyond the undo or need the user's yes in Heimdall,
+#: which the ``loki`` profile allows, with the reason. A decision each, so that a new destructive
+#: tool cannot slip into ``allow`` unseen.
+LOKI_ALLOW: dict[str, str] = {
+    "run_modify": "assistant code, one undo entry; the rule is per tool and cannot read a script",
+    "batch": "typed writes in one undo entry; the rule is per tool and cannot read its items",
+    "run_baked_tool": "a script the user reviewed and accepted; one undo entry",
+    "accept_baked_tool": "freezes a script as a command: the model does not change",
+    "save_document": "saves the document, as the user does all day",
+    "save_document_as": "writes another file; replaces one only with overwrite",
+    "acad_save_drawing": "saves the drawing, as the user does all day",
+    "print_sheets": "paper or a file: the model does not change",
+    "answer_dialog": "presses, in a dialog Revit shows, the button the user chose",
+    "reload_link": "outside Revit's undo, but nothing is lost: the link is read from its file",
+    "unload_link": "outside Revit's undo, but nothing is lost: reload_link loads it again",
+    "acad_edit_xrefs": "outside AutoCAD's undo, but the referenced files stay and attach again",
+    "revert_to_snapshot": "values set back, added elements deleted on request: one undo entry",
+    "for_each_document": "files the user named: dry runs, saved only with save",
+    "import_parameters": "parameter values in one undo entry",
+    "convert_mep_placeholders": "placeholders become ducts or pipes: one undo entry",
+    "set_routing_preference": "adds or removes a routing rule: one undo entry",
+    "remove_schedule_field": "removes a column of a schedule: one undo entry",
+    "edit_curtain_grid": "may remove grid segments: one undo entry",
+    "set_mep_insulation": "may remove insulation: one undo entry",
+}
+
+
+def tool_of(rule: str) -> str:
+    """``mcp__rift__delete_elements`` → ``delete_elements``."""
+    return rule.removeprefix(PREFIX)
 
 
 def profile_rules(rules: dict[str, list[str]], profile: str) -> dict[str, list[str]]:
-    """The generated rules for ``profile``: ``session`` moves every ``ask`` rule to ``allow``."""
+    """The generated rules for ``profile``: ``session`` moves every ``ask`` rule to ``allow``,
+    ``loki`` every rule but those of ``LOKI_ASK``."""
     if profile not in PROFILES:
         raise ValueError(f"profile must be one of {', '.join(PROFILES)}")
     if profile == "ask":
         return {"allow": list(rules.get("allow", [])), "ask": list(rules.get("ask", []))}
-    return {"allow": [*rules.get("allow", []), *rules.get("ask", [])], "ask": []}
+    every = [*rules.get("allow", []), *rules.get("ask", [])]
+    if profile == "loki":
+        return {
+            "allow": [r for r in every if tool_of(r) not in LOKI_ASK],
+            "ask": [r for r in every if tool_of(r) in LOKI_ASK],
+        }
+    return {"allow": every, "ask": []}
 
 
 def settings_path(scope: str, home: Path | None = None, cwd: Path | None = None) -> Path:
@@ -187,8 +248,16 @@ def audit(paths: list[Path]) -> dict[str, Any]:
     allowed_anyway = [r for r in must if r in allowed]
     writes_ask = not missing and not allowed_anyway
     session = all(r in allowed and r not in asked for r in must)
+    loki = session and all(PREFIX + t in asked and PREFIX + t not in allowed for t in LOKI_ASK)
     if writes_ask:
         profile, hint = "ask", None
+    elif loki:
+        profile = "loki"
+        hint = (
+            "RIFT's tools run without a Claude Code prompt, except deleting, purging, closing, "
+            "synchronising and worksharing. To be asked before scripts and writes again: "
+            "rift-mcp permissions --install --profile ask"
+        )
     elif session:
         profile = "session"
         hint = (
@@ -201,8 +270,9 @@ def audit(paths: list[Path]) -> dict[str, Any]:
         hint = (
             "run_query, run_modify and batch run code or change the model without a "
             "confirmation in your Claude Code settings: rift-mcp permissions --install "
-            "(user scope by default), or --profile session to rely on the working mode chosen in "
-            "the chat"
+            "(user scope by default), --profile loki to be asked only before deleting, closing, "
+            "synchronising and worksharing, or --profile session to rely on the working mode "
+            "chosen in the chat"
         )
     return {
         "files": found,

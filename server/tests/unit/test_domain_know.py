@@ -18,6 +18,7 @@ from rift_mcp import cli, selftest
 from rift_mcp import fragment as fr
 from rift_mcp.domains import _know_import as imp
 from rift_mcp.domains import _know_lint as kl
+from rift_mcp.domains import _know_read_many as rm
 from rift_mcp.domains import _know_tables as tables
 from rift_mcp.domains import _know_toolsets as ts
 from rift_mcp.domains import know
@@ -622,6 +623,311 @@ def test_cli_serve_takes_toolsets_on_demand(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr("rift_mcp.server.main_serve", fake)
     assert cli.main(["serve", "--toolsets-on-demand"]) == 0
     assert seen == {"toolsets": None, "on_demand": True}
+
+
+# -- serve profiles (named surfaces) --------------------------------------------------------------
+
+
+async def test_the_read_profile_lists_only_tools_annotated_read_only() -> None:
+    server = _server(profile="read")
+    listed = await server.list_tools()
+    assert listed and all(t.annotations.readOnlyHint is True for t in listed)
+    reads = {t.name for t in TOOLS if t.read_only and t.status == "implemented"}
+    assert {t.name for t in listed} == reads
+    # the write tools of the core are not served either, the switches included
+    # (run_query too: free code is never annotated read-only, test_registry.py)
+    hidden = {"run_modify", "run_query", "batch", "choose_mode", "enable_toolsets"}
+    assert not hidden & {t.name for t in listed}
+    assert {"get_context", "survey", "list_toolsets", "describe_tool", "read_many"} <= reads
+    # nothing brings a write tool back in this session, and RIFT says why
+    overview = _json(await server.call_tool("list_toolsets", {}))
+    assert (overview["profile"], overview["mode"]) == ("read", "narrowed")
+    assert overview["tools_listed"] == len(reads) and "read-only" in overview["note"]
+    assert ts.current().enable({"model"}) == []
+    assert "create_wall" not in {t.name for t in await server.list_tools()}
+    found = _json(await server.call_tool("list_toolsets", {"query": "create wall"}))
+    assert "create_wall" in found["not_served"] and "to_enable" not in found
+    assert found["not_served_why"] == ts.NOT_SERVED_READ_ONLY
+    described = _json(await server.call_tool("describe_tool", {"name": "create_wall"}))
+    assert described["listed"] is False and described["hint"] == ts.NOT_SERVED_READ_ONLY
+    with pytest.raises(Exception, match="Unknown tool"):
+        await server.call_tool("create_wall", {})
+
+
+async def test_each_work_profile_lists_the_core_and_its_toolsets() -> None:
+    known = {t.toolset for t in TOOLS}
+    assert sorted(ts.SERVE_PROFILES) == ["autocad", "document", "mep", "model", "read", "structure"]
+    for name, profile in ts.SERVE_PROFILES.items():
+        assert profile.line.strip(), name
+        if profile.read_only:
+            assert name == "read" and profile.toolsets is None
+            continue
+        # every toolset named exists in the registry and is not already in the core
+        assert profile.toolsets and profile.toolsets <= known, (name, profile.toolsets - known)
+        assert not profile.toolsets & ALWAYS_SERVED, name
+        server = _server(profile=name)
+        listed = {t.name for t in await server.list_tools()}
+        keep = profile.toolsets | ALWAYS_SERVED
+        assert listed == {
+            t.name for t in TOOLS if t.toolset in keep and t.status == "implemented"
+        }, name
+        overview = _json(await server.call_tool("list_toolsets", {}))
+        assert (overview["profile"], overview["mode"]) == (name, "narrowed")
+        assert len(listed) < overview["tools_total"]
+    # the other toolsets stay one enable_toolsets away, as with --toolsets
+    server = _server(profile="autocad")
+    listed = {t.name for t in await server.list_tools()}
+    assert "acad_list_layers" in listed and "create_wall" not in listed
+    await server.call_tool("enable_toolsets", {"toolsets": ["model"]})
+    assert "create_wall" in {t.name for t in await server.list_tools()}
+
+
+async def test_a_profile_adds_to_the_start_up_toolsets() -> None:
+    server = _server(profile="autocad", toolsets=frozenset({"sheets"}))
+    listed = {t.name for t in await server.list_tools()}
+    assert {"acad_list_layers", "list_sheets"} <= listed and "create_wall" not in listed
+
+
+async def test_without_a_profile_every_tool_is_listed_as_before() -> None:
+    server = _server()
+    listed = {t.name for t in await server.list_tools()}
+    assert listed == {t.name for t in TOOLS if t.status == "implemented"}
+    overview = _json(await server.call_tool("list_toolsets", {}))
+    assert overview["mode"] == "all" and "profile" not in overview
+
+
+def test_an_unknown_serve_profile_is_refused_with_the_list_of_profiles(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(ValueError, match="unknown profile 'everything'") as refused:
+        _server(profile="everything")
+    for name in ts.SERVE_PROFILES:
+        assert name in str(refused.value)
+    started: list[Any] = []
+    monkeypatch.setattr("rift_mcp.server.main_serve", lambda *a, **k: started.append((a, k)) or 0)
+    assert cli.main(["serve", "--profile", "everything"]) == 2
+    err = capsys.readouterr().err
+    assert "unknown profile 'everything'" in err
+    assert "profiles: autocad, document, mep, model, read, structure" in err
+    # a profile and the core-only start both choose the first list: refused, not guessed
+    assert cli.main(["serve", "--profile", "read", "--toolsets-on-demand"]) == 2
+    assert "pick one" in capsys.readouterr().err
+    assert started == []
+
+
+def test_cli_serve_passes_the_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake(toolsets: Any = None, on_demand: bool = False, profile: Any = None) -> int:
+        seen.update(toolsets=toolsets, on_demand=on_demand, profile=profile)
+        return 0
+
+    monkeypatch.setattr("rift_mcp.server.main_serve", fake)
+    assert cli.main(["serve", "--profile", "Read"]) == 0
+    assert seen == {"toolsets": None, "on_demand": False, "profile": "read"}
+    assert cli.main(["serve", "--profile", "mep", "--toolsets", "sheets"]) == 0
+    assert seen == {"toolsets": frozenset({"sheets"}), "on_demand": False, "profile": "mep"}
+    # without the flag the call is the one made before profiles existed
+    assert cli.main(["serve"]) == 0
+    assert seen == {"toolsets": None, "on_demand": False, "profile": None}
+
+
+# -- read_many ------------------------------------------------------------------------------------
+
+
+def test_read_many_is_a_fixed_read_of_the_core() -> None:
+    spec = get("read_many")
+    assert (spec.toolset, spec.risk, spec.read_only, spec.remote_op) == (
+        "session",
+        "auto",
+        True,
+        "server.read_many",
+    )
+    assert spec.toolset in ALWAYS_SERVED and spec.remote_op in FIXED_READ_OPS
+    assert not know.FRAGMENT.served["read_many"].revit
+    assert "mcp__rift__read_many" in cli.permission_rules()["allow"]
+    assert rm.MAX_CALLS == 10
+
+
+async def test_read_many_runs_three_reads_in_order_with_one_result_each() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        _tool_answer("list_levels", {"levels": [{"name": "L1"}], "total": 1}),
+        _tool_answer("list_sheets", {"sheets": [], "total": 0}),
+        _tool_answer("get_warnings_summary", {"total": 3}),
+    )
+    server = _server(addin)
+    out = _json(
+        await server.call_tool(
+            "read_many",
+            {
+                "calls": [
+                    {"tool": "list_levels"},
+                    {"tool": "list_sheets", "arguments": {"expected_document": "a.rvt"}},
+                    {"tool": "get_warnings_summary", "arguments": {}},
+                ]
+            },
+        )
+    )
+    assert (out["ok"], out["calls"], out["failed"]) == (True, 3, 0)
+    assert [(r["tool"], r["ok"]) for r in out["results"]] == [
+        ("list_levels", True),
+        ("list_sheets", True),
+        ("get_warnings_summary", True),
+    ]
+    assert [r["result"] for r in out["results"]] == [
+        {"levels": [{"name": "L1"}], "total": 1},
+        {"sheets": [], "total": 0},
+        {"total": 3},
+    ]
+    # each read took the path of a direct call: its own request, named after its tool, with its
+    # document; one answer of a direct call is exactly one result
+    sent = [c for c in addin.calls if c["op"] == "tool"]
+    assert [c["client"]["tool"] for c in sent] == [
+        "list_levels",
+        "list_sheets",
+        "get_warnings_summary",
+    ]
+    assert sent[1]["expected_document"] == {"path": "a.rvt"}
+    addin.answer("tool", _tool_answer("list_levels", {"levels": [{"name": "L1"}], "total": 1}))
+    direct = _json(await server.call_tool("list_levels", {}))
+    assert {"tool": "list_levels", **direct} == out["results"][0]
+
+
+async def test_read_many_refuses_a_write_tool_and_still_answers_the_reads() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("tool", _tool_answer("list_levels", {"levels": [], "total": 0}))
+    server = _server(addin)
+    out = _json(
+        await server.call_tool(
+            "read_many",
+            {
+                "calls": [
+                    {"tool": "delete_elements", "arguments": {"element_ids": [1]}},
+                    {"tool": "run_modify", "arguments": {"script": "pass", "title": "x"}},
+                    {"tool": "enable_toolsets", "arguments": {"toolsets": ["model"]}},
+                    {"tool": "list_levels"},
+                ]
+            },
+        )
+    )
+    assert (out["calls"], out["failed"]) == (4, 3)
+    for refused in out["results"][:3]:
+        assert refused["ok"] is False and refused["error"]["code"] == "BAD_REQUEST"
+        assert "not a read-only tool" in refused["error"]["message"]
+    assert out["results"][3]["ok"] is True
+    # nothing of the refused calls reached the add-in
+    assert [c["client"]["tool"] for c in addin.calls if c["op"] == "tool"] == ["list_levels"]
+
+
+async def test_read_many_refuses_every_tool_that_is_not_annotated_read_only() -> None:
+    # Whatever the tool: a call that names one without readOnlyHint is refused before it runs.
+    addin = FakeAddin()
+    server = _server(addin)
+    writes = [t.name for t in TOOLS if not t.read_only and t.status == "implemented"]
+    assert len(writes) > 200
+    for start in range(0, len(writes), rm.MAX_CALLS):
+        chunk = writes[start : start + rm.MAX_CALLS]
+        out = _json(await server.call_tool("read_many", {"calls": [{"tool": n} for n in chunk]}))
+        assert out["failed"] == len(chunk), chunk
+        assert all("not a read-only tool" in r["error"]["message"] for r in out["results"])
+    assert addin.calls == []
+
+
+async def test_read_many_caps_the_number_of_calls() -> None:
+    addin = FakeAddin()
+    server = _server(addin)
+    one = {"tool": "list_toolsets", "arguments": {"query": "wall"}}
+    over = _json(await server.call_tool("read_many", {"calls": [one] * 11}))
+    assert over["ok"] is False and over["error"]["code"] == "BAD_REQUEST"
+    assert "at most 10" in over["error"]["message"] and "results" not in over
+    empty = _json(await server.call_tool("read_many", {"calls": []}))
+    assert empty["error"]["code"] == "BAD_REQUEST"
+    at_the_cap = _json(await server.call_tool("read_many", {"calls": [one] * 10}))
+    assert (at_the_cap["calls"], at_the_cap["failed"]) == (10, 0)
+    assert at_the_cap["results"][9]["tools"][0]["name"] == "attach_walls"
+    assert addin.calls == []
+
+
+async def test_read_many_is_no_way_round_the_tool_list_or_the_permission_list() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("tool", _tool_answer("list_sheets", {"sheets": [], "total": 0}))
+    server = _server(addin, on_demand=True)
+    calls: list[Any] = [
+        {"tool": "list_sheets"},  # a read of a toolset that is switched off
+        {"tool": "capture_view"},  # reads, but the client asks first (risk ask)
+        {"tool": "get_file_info", "arguments": {"path": "a.rvt"}},
+        {"tool": "read_many", "arguments": {"calls": [{"tool": "get_context"}]}},
+        {"tool": "make_coffee"},
+        {"name": "list_levels"},
+        {"tool": "list_levels", "args": {}},
+        {"tool": "list_levels", "arguments": ["a"]},
+    ]
+    out = _json(await server.call_tool("read_many", {"calls": calls}))
+    messages = [r["error"]["message"] for r in out["results"]]
+    assert out["failed"] == len(calls) and addin.calls == []
+    assert all(r["error"]["code"] == "BAD_REQUEST" for r in out["results"])
+    assert "switched off" in messages[0] and "enable_toolsets(['sheets'])" in messages[0]
+    assert "client may ask" in messages[1] and "client may ask" in messages[2]
+    assert "does not run itself" in messages[3]
+    assert "no tool 'make_coffee'" in messages[4]
+    assert "{tool, arguments}" in messages[5]
+    assert "unknown key 'args'" in messages[6]
+    assert "arguments is an object" in messages[7]
+    # once its toolset is listed, the same call runs
+    await server.call_tool("enable_toolsets", {"toolsets": ["sheets"]})
+    again = _json(await server.call_tool("read_many", {"calls": [{"tool": "list_sheets"}]}))
+    assert again["failed"] == 0 and again["results"][0]["result"] == {"sheets": [], "total": 0}
+
+
+async def test_a_read_that_fails_is_reported_and_does_not_stop_the_others() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK, LEASE_OK)  # a changed target gives the lease back
+    addin.answer(
+        "tool",
+        {"status": "error", "error": {"code": "TARGET_CHANGED", "message": "another document"}},
+        _tool_answer("list_levels", {"levels": [], "total": 0}),
+    )
+    server = _server(addin)
+    out = _json(
+        await server.call_tool(
+            "read_many",
+            {
+                "calls": [
+                    {"tool": "list_sheets", "arguments": {"expected_document": "b.rvt"}},
+                    {"tool": "list_levels", "arguments": {"timeout_s": 0}},
+                    {"tool": "list_levels"},
+                ]
+            },
+        )
+    )
+    assert (out["ok"], out["calls"], out["failed"]) == (True, 3, 2)
+    # the add-in's refusal of the first read is the one a direct call returns
+    assert out["results"][0]["ok"] is False
+    assert out["results"][0]["error"]["code"] == "TARGET_CHANGED"
+    # arguments that do not fit the tool's schema are named, and nothing is sent for that call
+    bad = out["results"][1]
+    assert bad["error"]["code"] == "BAD_REQUEST" and "timeout_s" in bad["error"]["message"]
+    assert out["results"][2]["ok"] is True
+    assert len([c for c in addin.calls if c["op"] == "tool"]) == 2
+
+
+async def test_read_many_in_the_read_profile_and_on_demand() -> None:
+    assert "read_many" in {t.name for t in await _server(on_demand=True).list_tools()}
+    server = _server(profile="read")
+    assert "read_many" in {t.name for t in await server.list_tools()}
+    out = _json(
+        await server.call_tool(
+            "read_many",
+            {"calls": [{"tool": "list_toolsets"}, {"tool": "create_wall"}]},
+        )
+    )
+    assert [r["ok"] for r in out["results"]] == [True, False]
+    assert out["results"][0]["profile"] == "read"
 
 
 # -- selftest ---------------------------------------------------------------------------------

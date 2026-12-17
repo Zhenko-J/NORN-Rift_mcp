@@ -48,6 +48,8 @@ def _tool(t: ToolSpec) -> dict[str, Any]:
         "wave": t.wave,
         "toolset": t.toolset,
         "risk": t.risk,
+        # What the generated client permission list does with the tool (the ``ask`` profile).
+        "permission": "allow" if t.risk == "auto" or t.client_allow else "ask",
         "status": t.status,
         "annotations": {
             "readOnlyHint": t.read_only,
@@ -160,14 +162,17 @@ def render_markdown(doc: dict[str, Any]) -> str:
 
 
 def render_permissions_claude(doc: dict[str, Any]) -> str:
-    """Claude Code permission rules for the shipped tools; ``never_auto`` is never allowed."""
+    """Claude Code permission rules for the shipped tools; ``never_auto`` is never allowed.
+
+    Allowed: the fixed reads (``auto``) and the ``ask`` tools the registry marks ``client_allow``
+    (they touch only what RIFT made itself)."""
     allow: list[str] = []
     ask: list[str] = []
     for t in doc["tools"]:
         if t["status"] != "implemented":
             continue
         rule = f"mcp__{SERVER_NAME}__{t['name']}"
-        (allow if t["risk"] == "auto" else ask).append(rule)
+        (allow if t["permission"] == "allow" else ask).append(rule)
     return json.dumps({"permissions": {"allow": allow, "ask": ask}}, indent=2) + "\n"
 
 

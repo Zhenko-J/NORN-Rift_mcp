@@ -31,6 +31,10 @@ class ToolSpec:
     status: Status = "designed"
     #: ADR-038: the hosts whose add-in serves this tool. ``acad_*`` tools are AutoCAD's only.
     hosts: tuple[str, ...] = ("revit",)
+    #: The generated client permission list allows this ``ask`` tool: its side effect touches only
+    #: what RIFT made itself, nothing the user opened or drew. The risk stays ``ask`` (ADR-012
+    #: keeps ``auto`` for fixed reads); ``registry.validate`` refuses the flag on any other risk.
+    client_allow: bool = False
 
 
 @dataclass(frozen=True)

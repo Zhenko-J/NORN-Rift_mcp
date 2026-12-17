@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/Zhenko-J/NORN-Rift_mcp)](https://github.com/Zhenko-J/NORN-Rift_mcp/releases)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 ![Revit](https://img.shields.io/badge/Revit-2025%20%7C%202026%20%7C%202027-informational)
-[![Tools](https://img.shields.io/badge/tools-344-informational)](docs/TOOLS.md)
+[![Tools](https://img.shields.io/badge/tools-345-informational)](docs/TOOLS.md)
 
 ## Quick start
 
@@ -30,7 +30,7 @@ Two habits from the first minute: **know your working mode** (a session starts i
 
 ## What it does
 
-RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio clients) to a running Revit session, and to AutoCAD, through a local, signed channel. <!--count:tools-->344<!--/count--> tools cover modelling, editing, annotation, views and sheets, schedules, settings, worksharing, MEP, structure, families, exports and checks. In Revit, RIFT is the `RIFT` panel of a ribbon tab named `NORN` (created if missing; no other add-in needed).
+RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio clients) to a running Revit session, and to AutoCAD, through a local, signed channel. <!--count:tools-->345<!--/count--> tools cover modelling, editing, annotation, views and sheets, schedules, settings, worksharing, MEP, structure, families, exports and checks. In Revit, RIFT is the `RIFT` panel of a ribbon tab named `NORN` (created if missing; no other add-in needed).
 
 - **Reads that cannot keep a change.** Every read runs in a transaction group that is always rolled back; a write attempt is reported as `WRITE_IN_QUERY` and undone.
 - **Guarded writes.** A working mode for every session, `expected_document` names the target, dry run by default, one undo entry `Agent: <title>`, a receipt and a per-document history.
@@ -44,11 +44,11 @@ The long version, with every highlight and the milestone table: [docs/OVERVIEW.m
 
 ### Tools
 
-<!--count:tools-->344<!--/count--> tools, <!--count:prompts-->23<!--/count--> prompts and one resource, shown in Claude Code as `mcp__rift__<tool>`. Full generated catalogue with risk and origin: [docs/TOOLS.md](docs/TOOLS.md).
+<!--count:tools-->345<!--/count--> tools, <!--count:prompts-->23<!--/count--> prompts and one resource, shown in Claude Code as `mcp__rift__<tool>`. Full generated catalogue with risk and origin: [docs/TOOLS.md](docs/TOOLS.md).
 
 | Domain (toolsets) | Tools | What for |
 |---|---|---|
-| Session, context, targets, jobs | 12 | Working mode, agreements, toolsets on demand, Revit/AutoCAD instances, long calls |
+| Session, context, targets, jobs | 13 | Working mode, agreements, toolsets on demand, Revit/AutoCAD instances, long calls |
 | Free code, baked commands | 8 | `run_query`, `run_modify` (IronPython or C#), `describe_api`; reviewed scripts kept as commands |
 | Safety and history | 10 | `survey`, `batch`, `result_ref`, change records, snapshots, compare, revert, user activity |
 | Checks, audits, geometry | 13 | Warnings, untagged elements, model and template audits, rules, purge, clashes, distances |
@@ -81,7 +81,7 @@ Full model and known limitations: [docs/SAFETY.md](docs/SAFETY.md); threat model
 
 ## Status
 
-**Pre-alpha.** v1.0.0 (M1 to M5) was released on 2026-10-19 and accepted inside Revit 2026.3 on a SANDBOX copy; the working modes (ADR-037) were accepted on 2026-10-27. M7 had a first pass in Revit that is not finished, and **M8 (<!--count:tools-->344<!--/count--> tools, AutoCAD writes) is code complete and tested outside Revit and AutoCAD, not yet played in Revit or AutoCAD**. Tested only on Revit 2026, AutoCAD 2026, Windows 11 and Claude Code. Read the [known limitations](docs/SAFETY.md#security-status-and-known-limitations) before you connect RIFT to a model you care about. Milestone details: [docs/OVERVIEW.md](docs/OVERVIEW.md#milestone-status); progress: [CHANGELOG.md](CHANGELOG.md).
+**Pre-alpha.** v1.0.0 (M1 to M5) was released on 2026-10-19 and accepted inside Revit 2026.3 on a SANDBOX copy; the working modes (ADR-037) were accepted on 2026-10-27. M7 had a first pass in Revit that is not finished, and **M8 (<!--count:tools-->345<!--/count--> tools, AutoCAD writes) is code complete and tested outside Revit and AutoCAD, not yet played in Revit or AutoCAD**. Tested only on Revit 2026, AutoCAD 2026, Windows 11 and Claude Code. Read the [known limitations](docs/SAFETY.md#security-status-and-known-limitations) before you connect RIFT to a model you care about. Milestone details: [docs/OVERVIEW.md](docs/OVERVIEW.md#milestone-status); progress: [CHANGELOG.md](CHANGELOG.md).
 
 Next: play the M8 acceptance in Revit 2026 and AutoCAD 2026, then Revit 2025 and 2027. Later: code signing (ADR-022). Full roadmap: [docs/ROADMAP.md](docs/ROADMAP.md).
 
