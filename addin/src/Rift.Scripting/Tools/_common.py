@@ -1,7 +1,8 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 # RIFT typed tools (M3, ADR-032): prelude prepended to every tool script. Lengths are millimetres, categories are their
 # displayed names (or OST_ names), elements are referred to by id or by name. A tool reads its arguments from `inputs`,
-# assigns its answer to `result`, and raises ValueError with a clear message when an argument does not resolve.
+# assigns its answer to `result`, and raises ValueError with a clear message when an argument does not resolve: a
+# refusal says its kind (refusal() below), a real failure is a plain ValueError.
 import json, re, math
 import System
 from Autodesk.Revit.DB import *
@@ -42,10 +43,116 @@ def name_of(el):
             return None
 
 
+# ---- refusals: a tool that refuses says why ----------------------------------------------------------------------
+# A refusal is a ValueError that carries `rift_refusal`; the add-in copies it into the details of SCRIPT_ERROR. kind is
+# bad_argument (with argument), not_found or ambiguous (with candidates: at most five {id, name, type}) or api_limit
+# (with alternative: what to do instead). A real failure (Revit refused, a rollback) stays a plain ValueError: no kind.
+
+def refusal(kind, message, **fields):
+    e = ValueError(message)
+    e.rift_refusal = dict([(k, v) for k, v in fields.items() if v is not None], kind=kind)
+    return e
+
+
+def refusal_kind(e):
+    return (getattr(e, "rift_refusal", None) or {}).get("kind")
+
+
+def reworded(e, message):
+    """The refusal `e` said with another sentence: its kind and what goes with it are kept."""
+    out = ValueError(message)
+    if getattr(e, "rift_refusal", None):
+        out.rift_refusal = e.rift_refusal
+    return out
+
+
+def bad_argument(message, argument=None):
+    return refusal("bad_argument", message, argument=argument)
+
+
+def api_limit(message, alternative):
+    """What Revit's API cannot do: `message` says it, `alternative` what to do instead (both reach the assistant)."""
+    return refusal("api_limit", "%s: %s" % (message, alternative), alternative=alternative)
+
+
+def name_key(text):
+    """A name reduced for comparison: lower case, every run of punctuation or spaces as one space."""
+    return re.sub(r"[\W_]+", " ", str(text or "").lower()).strip()
+
+
+def closeness(a, b):
+    """How close two names are, from 0 to 1: the share of letter pairs they have in common, case and punctuation
+    ignored; at least 0.8 when one holds the other whole."""
+    a, b = name_key(a), name_key(b)
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    pa = set(a[i:i + 2] for i in range(len(a) - 1)) or set([a])
+    pb = set(b[i:i + 2] for i in range(len(b) - 1)) or set([b])
+    score = 2.0 * len(pa & pb) / (len(pa) + len(pb))
+    if min(len(a), len(b)) >= 2 and (a in b or b in a):
+        score = max(score, 0.8)
+    return score
+
+
+def close_names(items, text, name=None, limit=5):
+    """At most `limit` of `items` whose name is close to `text`, the closest first (then by name); all of them, in that
+    order, when there are no more than `limit`."""
+    name = name or name_of
+    items = list(items)
+    scored = []
+    for i, e in enumerate(items):
+        n = name(e)
+        score = closeness(n, text)
+        if len(items) <= limit or score >= 0.3:
+            scored.append((-score, str(n or ""), i))
+    return [items[i] for _, _, i in sorted(scored)[:limit]]
+
+
+def candidate_rows(items, name=None, limit=5):
+    """[{id, name, type}] of a refusal: the first `limit` items, with what tells two of the same name apart when they
+    have it (a view's type, a type's family). id is None for a thing that is not an element."""
+    name = name or name_of
+    out = []
+    for e in list(items)[:limit]:
+        row = {"id": safe(lambda: iid(e.Id)), "name": name(e)}
+        hint = safe(lambda: str(e.ViewType)) or safe(lambda: e.FamilyName)
+        if hint:
+            row["type"] = str(hint)
+        out.append(row)
+    return out
+
+
+def rows_said(rows):
+    """Candidates as the end of a sentence: 'A' (id 12), 'B' (id 15, FloorPlan)."""
+    out = []
+    for r in rows:
+        extra = ", ".join(str(x) for x in (("id %s" % r["id"]) if r.get("id") is not None else None, r.get("type")) if x)
+        out.append("'%s'%s" % (str(r.get("name") or "")[:60], (" (%s)" % extra) if extra else ""))
+    return ", ".join(out)
+
+
+def not_found(what, text, items=None, name=None, hint=""):
+    """The refusal of a name that matches nothing in `items`: it names up to five close names with their ids."""
+    rows = candidate_rows(close_names(items or [], text, name), name)
+    return refusal("not_found", "%s '%s' not found%s%s" % (what, text, hint, ("; close names: " + rows_said(rows)) if rows else ""),
+                   candidates=rows)
+
+
+def ambiguous(what, text, items, name=None):
+    """The refusal of a name several of `items` share: it lists the ids that tie (five at most)."""
+    items = list(items)
+    rows = candidate_rows(items, name)
+    ids = ", ".join("%s%s" % (r["id"], (" " + r["type"]) if r.get("type") else "") for r in rows if r.get("id") is not None)
+    return refusal("ambiguous", "%s '%s' is ambiguous (%d elements share the name; pass the id%s)"
+                   % (what, text, len(items), (": " + ids) if ids else ""), candidates=rows)
+
+
 def arg(key, default=None, required=False):
     v = inputs.get(key, default) if inputs is not None else default
     if required and (v is None or v == "" or v == []):
-        raise ValueError("argument '%s' is required" % key)
+        raise bad_argument("argument '%s' is required" % key, key)
     return v
 
 
@@ -58,9 +165,10 @@ def is_id(ref):
 
 
 def find_one(items, ref, what):
-    """An element of `items` by id or exact name (then case-insensitive name); ValueError when none or several."""
+    """An element of `items` by id or exact name (then case-insensitive name). The one resolver of names: a miss is
+    refused with up to five close names and their ids (not_found), a tie with the ids that tie (ambiguous)."""
     if ref is None or ref == "":
-        raise ValueError("%s is required" % what)
+        raise bad_argument("%s is required" % what)
     items = list(items)
     if is_id(ref):
         want = int(ref)
@@ -72,23 +180,23 @@ def find_one(items, ref, what):
     if len(exact) == 1:
         return exact[0]
     if len(exact) > 1:
-        raise ValueError("%s '%s' is ambiguous (%d elements share the name; pass the id)" % (what, text, len(exact)))
+        raise ambiguous(what, text, exact)
     loose = [e for e in items if (name_of(e) or "").lower() == text.lower()]
     if len(loose) == 1:
         return loose[0]
-    raise ValueError("%s '%s' not found" % (what, text))
+    raise not_found(what, text, items)
 
 
 def element(ref, what="element"):
     el = doc.GetElement(to_id(ref)) if is_id(ref) else None
     if el is None:
-        raise ValueError("%s %s not found" % (what, ref))
+        raise refusal("not_found", "%s %s not found" % (what, ref))
     return el
 
 
 def category(ref):
     if ref is None or ref == "":
-        raise ValueError("category is required")
+        raise bad_argument("category is required")
     text = str(ref)
     if text.startswith("OST_"):
         try:
@@ -100,7 +208,7 @@ def category(ref):
     for c in doc.Settings.Categories:
         if c.Name == text or c.Name.lower() == text.lower():
             return c
-    raise ValueError("category '%s' not found" % text)
+    raise not_found("category", text, doc.Settings.Categories, lambda c: c.Name)
 
 
 def category_or_sub(ref):
@@ -116,7 +224,7 @@ def category_or_sub(ref):
                 for s in c.SubCategories:
                     if s.Name == sub or s.Name.lower() == sub.lower():
                         return s
-                raise ValueError("subcategory '%s' of '%s' not found" % (sub, c.Name))
+                raise not_found("subcategory", sub, c.SubCategories, lambda x: x.Name, " in '%s'" % c.Name)
         raise
 
 
@@ -144,7 +252,7 @@ def view(ref=None):
     if ref is None or ref == "":
         v = doc.ActiveView
         if v is None:
-            raise ValueError("no active view; pass a view")
+            raise bad_argument("no active view; pass a view")
         return v
     return find_one(views(False), ref, "view")
 
@@ -159,8 +267,15 @@ def view_or_template(ref=None):
         return view()
     try:
         return view(ref)
-    except ValueError:
-        return template(ref)
+    except ValueError as first:
+        try:
+            return template(ref)
+        except ValueError as second:
+            # A tie among the views, or among the templates, is said as it is; a miss names the close ones of both.
+            for e in (first, second):
+                if refusal_kind(e) == "ambiguous":
+                    raise e
+            raise not_found("view or view template", ref, views(False) + views(True))
 
 
 def governing_template(v):
@@ -222,8 +337,10 @@ def schedule_field(vs, ref):
         if len(found) == 1:
             return found[0]
         if len(found) > 1:
-            raise ValueError("field '%s' is ambiguous in schedule '%s'" % (text, vs.Name))
-    raise ValueError("field '%s' is not in schedule '%s' (add_schedule_field first)" % (text, vs.Name))
+            raise refusal("ambiguous", "field '%s' is ambiguous in schedule '%s'" % (text, vs.Name))
+    close = [{"id": None, "name": f.GetName()} for f in close_names(fields, text, lambda f: f.GetName())]
+    raise refusal("not_found", "field '%s' is not in schedule '%s' (add_schedule_field first)%s"
+                  % (text, vs.Name, ("; close names: " + rows_said(close)) if close else ""), candidates=close)
 
 
 def cat_name(el):
@@ -299,7 +416,7 @@ def parameters(el):
 
 def find_param(el, name):
     if name is None or name == "":
-        raise ValueError("parameter name is required")
+        raise bad_argument("parameter name is required")
     text = str(name)
     if text.startswith("BIP:") or (text.isupper() and "_" in text):
         try:
@@ -310,7 +427,8 @@ def find_param(el, name):
             pass
     p = el.LookupParameter(text)
     if p is None:
-        raise ValueError("parameter '%s' not found on element %d" % (text, iid(el.Id)))
+        # no candidates here: callers look parameters up in loops over many elements and catch the miss
+        raise refusal("not_found", "parameter '%s' not found on element %d" % (text, iid(el.Id)))
     return p
 
 
@@ -402,7 +520,7 @@ def color(value):
     if isinstance(value, str):
         h = value.lstrip("#")
         if len(h) != 6:
-            raise ValueError("colour must be #RRGGBB or [r, g, b]")
+            raise bad_argument("colour must be #RRGGBB or [r, g, b]")
         return Color(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
     r, g, b = value
     return Color(int(r), int(g), int(b))
@@ -450,12 +568,12 @@ class tx(object):
 def pt(v, z=0.0):
     """[x, y] or [x, y, z] in mm -> XYZ in feet (z defaults to `z` mm)."""
     if v is None:
-        raise ValueError("a point [x, y] or [x, y, z] in mm is required")
+        raise bad_argument("a point [x, y] or [x, y, z] in mm is required")
     v = list(v)
     if len(v) == 2:
         v = v + [z]
     if len(v) != 3:
-        raise ValueError("a point is [x, y] or [x, y, z] in mm, not %r" % (v,))
+        raise bad_argument("a point is [x, y] or [x, y, z] in mm, not %r" % (v,))
     return XYZ(float(v[0]) / MM, float(v[1]) / MM, float(v[2]) / MM)
 
 
@@ -474,12 +592,12 @@ def lines(points, closed=False):
     """Straight segments through XYZ points; a closed polyline also joins the last point to the first."""
     n = len(points)
     if n < 2:
-        raise ValueError("at least two points are needed")
+        raise bad_argument("at least two points are needed")
     out = []
     for i in range(n if closed else n - 1):
         a, b = points[i], points[(i + 1) % n]
         if a.DistanceTo(b) < 1e-6:
-            raise ValueError("points %d and %d coincide" % (i + 1, (i + 1) % n + 1))
+            raise bad_argument("points %d and %d coincide" % (i + 1, (i + 1) % n + 1))
         out.append(Line.CreateBound(a, b))
     return out
 
@@ -490,7 +608,7 @@ def curve_loop(points):
     if len(points) > 3 and points[0].DistanceTo(points[-1]) < 1e-6:
         points = points[:-1]
     if len(points) < 3:
-        raise ValueError("a closed boundary needs at least three points")
+        raise bad_argument("a closed boundary needs at least three points")
     loop = CurveLoop()
     for c in lines(points, True):
         loop.Append(c)
@@ -510,7 +628,7 @@ def level(ref=None, z_mm=None):
     if not ordered:
         raise ValueError("the document has no level")
     if z_mm is None:
-        raise ValueError("level is required")
+        raise bad_argument("level is required", "level")
     below = [l for l in ordered if l.ProjectElevation * MM <= float(z_mm) + 0.5]
     return below[-1] if below else ordered[0]
 
@@ -538,6 +656,12 @@ def family_of(t):
         return None
 
 
+def family_name(t):
+    """The family name of a type: its Family's name, or FamilyName for a system type."""
+    f = family_of(t)
+    return name_of(f) if f is not None else safe(lambda: t.FamilyName)
+
+
 def type_of(ref, family=None, cat=None, cls=None, what="type"):
     """An element type by id or name, narrowed by family (name or id), category and class."""
     if is_id(ref):
@@ -558,7 +682,14 @@ def type_of(ref, family=None, cat=None, cls=None, what="type"):
                 return t.FamilyName == str(family)
             except Exception:
                 return False
-        items = [t for t in items if in_family(t)]
+        narrowed = [t for t in items if in_family(t)]
+        if not narrowed and not is_id(family):
+            # no type of that family here: name the close families rather than "type not found"
+            names = sorted(set(str(n) for n in (family_name(t) for t in items) if n))
+            close = [{"id": None, "name": n} for n in close_names(names, family, lambda n: n)]
+            raise refusal("not_found", "family '%s' not found among the %ss%s"
+                          % (family, what, ("; close names: " + rows_said(close)) if close else ""), candidates=close)
+        items = narrowed
     return find_one(items, ref, what)
 
 
@@ -566,7 +697,7 @@ def default_type(group):
     """The document's default type of an ElementTypeGroup member name (WallType, FloorType, CeilingType…)."""
     tid = doc.GetDefaultElementTypeId(getattr(ElementTypeGroup, group))
     if tid is None or iid(tid) <= 0:
-        raise ValueError("the document has no default %s: pass type" % group)
+        raise bad_argument("the document has no default %s: pass type" % group, "type")
     return doc.GetElement(tid)
 
 
@@ -595,7 +726,7 @@ def page(items, key=None, order="id", name="items"):
     limit = max(1, min(int(arg("limit", 500) or 500), 5000))
     offset = int(arg("offset", 0) or 0)
     if offset < 0:
-        raise ValueError("offset must be 0 or more")
+        raise bad_argument("offset must be 0 or more", "offset")
     items = list(items)
     if key is None and items and isinstance(items[0], dict) and "id" in items[0]:
         key = lambda d: d["id"]
@@ -648,7 +779,7 @@ def require_document_view(v=None):
     """The view a tool draws in must belong to the document it changes."""
     v = view(v)
     if v.IsTemplate:
-        raise ValueError("view '%s' is a view template" % v.Name)
+        raise bad_argument("view '%s' is a view template" % v.Name)
     return v
 
 
@@ -702,7 +833,7 @@ def safe(f, default=None):
 def elements_of(values):
     """The elements of element_ids (ids or names), each once, in their order (M8)."""
     if not values:
-        raise ValueError("element_ids is required")
+        raise bad_argument("element_ids is required", "element_ids")
     out, seen = [], set()
     for v in values:
         el = element(v)

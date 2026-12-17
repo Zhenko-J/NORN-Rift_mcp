@@ -27,7 +27,7 @@ if not found:
 if not found:
     raise ValueError("parameter '%s' is not bound in this model (list_project_parameters)" % ref)
 if len(found) > 1:
-    raise ValueError("parameter '%s' is ambiguous (%d bindings share the name; pass the GUID)" % (ref, len(found)))
+    raise refusal("ambiguous", "parameter '%s' is ambiguous (%d bindings share the name; pass the GUID)" % (ref, len(found)))
 dfn, binding = found[0]
 guid = guids.get(iid(dfn.Id))
 kind = "type" if isinstance(binding, TypeBinding) else "instance"

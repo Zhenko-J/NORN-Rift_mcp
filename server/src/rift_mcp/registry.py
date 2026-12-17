@@ -360,7 +360,10 @@ TOOLS: tuple[ToolSpec, ...] = (
         "named by expected_document; the working mode governs (Heimdall: keep only after the "
         "same dry run; Loki: dry_run false keeps at once). Lint before sending, one undo entry "
         "when kept, change receipt and history id on every run. language csharp runs a C# "
-        "method body under the same guard.",
+        "method body under the same guard. Revit script contract: the run holds a transaction "
+        "group only: start and commit a Transaction(doc, 'name') around every write (one left "
+        "open undoes the run). Call fdoc.LoadFamily(doc) or fdoc.Close() with no transaction "
+        "open. Never close doc.",
         "run",
         destructive=True,
         origin=("pyrevit:execute_revit_code", "rvt-mcp:revit_send_code_to_revit"),
@@ -719,14 +722,19 @@ TOOLS: tuple[ToolSpec, ...] = (
         "M3",
         "families",
         "Create a loadable family from a template, build it with a script (rift_family), flex it, "
-        "save it to a declared path, load it and place it (ADR-041).",
+        "save it to a declared path, load it and place it (ADR-041). Body contract: the tool holds "
+        "one transaction on fdoc while the body runs: never start or commit a transaction on "
+        "fdoc, never call fdoc.LoadFamily(project) or fdoc.Close(). The tool flexes, saves and "
+        "loads; the run closes fdoc.",
     ),
     _write(
         "edit_family",
         "M3",
         "families",
         "Edit a family of the model or a .rfa with a script, flex it, save it and reload it: "
-        "placed instances follow (ADR-041).",
+        "placed instances follow (ADR-041). Body contract, as create_family: the tool holds the "
+        "transaction on fdoc: never start or commit one, never call fdoc.LoadFamily(project) or "
+        "fdoc.Close(); the tool reloads, the run closes fdoc.",
     ),
     _write(
         "set_type_layers",

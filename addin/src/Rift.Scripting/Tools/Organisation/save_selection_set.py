@@ -4,7 +4,7 @@
 name = clean_text(arg("name", required=True), 200)
 name = (name or "").strip()
 if not name:
-    raise ValueError("argument 'name' is required")
+    raise bad_argument("argument 'name' is required", "name")
 overwrite = bool(arg("overwrite", False))
 given = arg("element_ids")
 if given is None:
@@ -32,7 +32,7 @@ for v in wanted:
     else:
         ids.append(v)
 if missing:
-    raise ValueError("elements not found: %s" % ", ".join(str(m) for m in missing[:20]))
+    raise refusal("not_found", "elements not found: %s" % ", ".join(str(m) for m in missing[:20]))
 if types:
     raise ValueError("a saved selection holds elements, not types: %s" % ", ".join(str(t) for t in types[:20]))
 if not ids:

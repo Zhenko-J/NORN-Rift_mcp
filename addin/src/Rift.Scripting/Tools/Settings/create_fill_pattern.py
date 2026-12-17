@@ -23,9 +23,9 @@ spacing2 = arg("spacing2_mm")
 grid_items = arg("grids") or []
 overwrite = bool(arg("overwrite", False))
 if kind in ("lines", "crosshatch") and (spacing is None or float(spacing) <= 0):
-    raise ValueError("spacing_mm (positive) is required for kind %s" % kind)
+    raise bad_argument("spacing_mm (positive) is required for kind %s" % kind)
 if kind == "grids" and not grid_items:
-    raise ValueError("grids is required for kind grids: [{angle_deg, origin_mm, shift_mm, offset_mm, segments_mm}]")
+    raise bad_argument("grids is required for kind grids: [{angle_deg, origin_mm, shift_mm, offset_mm, segments_mm}]")
 grids = List[FillGrid]()
 for g in grid_items:
     if not isinstance(g, dict) or g.get("offset_mm") is None or float(g["offset_mm"]) == 0:

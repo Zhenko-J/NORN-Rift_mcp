@@ -15,7 +15,7 @@ if not on_sheet:
 def viewport(r):
     """A viewport of this sheet by its id, or by the id or name of the view it shows."""
     if r is None or r == "":
-        raise ValueError("a viewport or view is required")
+        raise bad_argument("a viewport or view is required")
     if is_id(r):
         for vp in on_sheet:
             if iid(vp.Id) == int(r) or iid(vp.ViewId) == int(r):

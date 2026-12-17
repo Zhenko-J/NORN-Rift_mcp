@@ -26,7 +26,7 @@ if target is None:
     text = str(ref)
     match = [w for w in worksets if w.Name == text] or [w for w in worksets if w.Name.lower() == text.lower()]
     if len(match) != 1:
-        raise ValueError("user workset '%s' not found (worksets: %s)" % (text, ", ".join(sorted(w.Name for w in worksets))))
+        raise refusal("not_found", "user workset '%s' not found (worksets: %s)" % (text, ", ".join(sorted(w.Name for w in worksets))))
     target = match[0]
 target_int = ws_int(target.Id)
 warnings = []

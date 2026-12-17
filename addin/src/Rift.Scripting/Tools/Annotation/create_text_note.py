@@ -10,7 +10,7 @@ def view_point(value, what):
     """[x, y] in the view's plane (model x, y for a plan, drafting view or sheet; right, up from the view origin for a
     section or elevation), or [x, y, z] model coordinates, all in mm."""
     if value is None:
-        raise ValueError("%s is required" % what)
+        raise bad_argument("%s is required" % what)
     value = list(value)
     if len(value) == 3:
         return pt(value)

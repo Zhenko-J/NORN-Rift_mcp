@@ -14,8 +14,8 @@ KINDS = {
 }
 kind = str(arg("view_type", required=True))
 if kind == "legend":
-    raise ValueError("Revit's API cannot create a legend: duplicate an existing legend with run_modify "
-                     "(legend.Duplicate(ViewDuplicateOption.Duplicate)), or create the first one in Revit")
+    raise api_limit("Revit's API cannot create a legend", "duplicate an existing legend with run_modify "
+                    "(legend.Duplicate(ViewDuplicateOption.Duplicate)), or create the first one in Revit")
 if kind not in KINDS:
     raise ValueError("view_type '%s' unknown (%s)" % (kind, ", ".join(sorted(KINDS))))
 family, vtype = KINDS[kind]
@@ -62,7 +62,7 @@ if kind == "area_plan":
     elif len(schemes) == 1:
         scheme = schemes[0]
     else:
-        raise ValueError("scheme is required: the document has %d area schemes (%s)" % (len(schemes), ", ".join(sorted(name_of(s) for s in schemes))))
+        raise bad_argument("scheme is required: the document has %d area schemes (%s)" % (len(schemes), ", ".join(sorted(name_of(s) for s in schemes))))
 
 box = None
 if kind == "section":

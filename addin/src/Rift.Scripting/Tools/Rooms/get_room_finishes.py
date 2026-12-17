@@ -31,8 +31,9 @@ def room_ref(ref):
         if len(found) == 1:
             return found[0]
         if len(found) > 1:
-            raise ValueError("room '%s' is ambiguous (%d rooms match; pass the id)" % (text, len(found)))
-    raise ValueError("room '%s' not found" % text)
+            raise refusal("ambiguous", "room '%s' is ambiguous (%d rooms match; pass the id)" % (text, len(found)),
+                          candidates=candidate_rows(found))
+    raise refusal("not_found", "room '%s' not found" % text)
 
 
 if refs:
