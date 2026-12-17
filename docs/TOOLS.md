@@ -3,7 +3,7 @@
 The complete tool catalogue. The [README](../README.md#tools) has a short overview by domain.
 
 
-All 344 shipped tools appear in Claude Code as `mcp__rift__<tool>` (by wave: M1 4, M2 4, M3 68, M4 24, M6 6, M7 90, M8 148), with 23 prompts and one resource. Each tool takes an optional `pid` to pick a Revit or AutoCAD instance when several are running. Write tools take `expected_document` (required: the document's title, file name or full path), `dry_run` (default `true`), `policy` (`auto` or `ask`) and `allow_reference` (no effect since ADR-037, kept for older clients). With `serve --toolsets-on-demand` the server starts with the core toolsets and the assistant brings in the others (`list_toolsets`, `enable_toolsets`).
+All <!--count:tools-->344<!--/count--> shipped tools appear in Claude Code as `mcp__rift__<tool>` (by wave: M1 4, M2 4, M3 68, M4 24, M6 6, M7 90, M8 148), with 23 prompts and one resource. Each tool takes an optional `pid` to pick a Revit or AutoCAD instance when several are running. Write tools take `expected_document` (required: the document's title, file name or full path), `dry_run` (default `true`), `policy` (`auto` or `ask`) and `allow_reference` (no effect since ADR-037, kept for older clients). With `serve --toolsets-on-demand` the server starts with the core toolsets and the assistant brings in the others (`list_toolsets`, `enable_toolsets`).
 
 The table below is the core of M1 to M3; the complete, generated list follows it.
 
