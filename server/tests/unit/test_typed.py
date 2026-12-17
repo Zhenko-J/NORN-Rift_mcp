@@ -190,7 +190,8 @@ async def test_the_tools_that_delete_keep_the_requested_policy() -> None:
         t = tools[name]
         assert t.annotations.destructiveHint is True, name
         assert t.annotations.readOnlyHint is False, name
-        assert t.inputSchema["properties"]["policy"]["default"] == "auto", name
+        # policy is accepted and no longer published (test_publish.py); auto is still sent.
+        assert "policy" not in t.inputSchema["properties"], name
         assert t.inputSchema["properties"]["dry_run"]["default"] is True, name
     assert set(tools["remove_parameter_binding"].inputSchema["required"]) == {
         "parameter",
