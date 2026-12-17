@@ -2104,7 +2104,7 @@ RESOURCES: tuple[ResourceSpec, ...] = (
 )
 
 #: Counterparts in the other servers that RIFT deliberately does not take over, with the reason.
-#: Families excluded wholesale are in ADR-027 §4 and docs/plans/tool-catalogue/.
+#: Families excluded wholesale are in ADR-027 §4 and docs/dev/plans/tool-catalogue/.
 EXCLUDED: dict[str, str] = {
     # ADR-042 §9: rvt-mcp tools without a safe or meaningful counterpart.
     "rvt-mcp:revit_publish_coordinates_to_link": "writes the linked file on disk outside any "

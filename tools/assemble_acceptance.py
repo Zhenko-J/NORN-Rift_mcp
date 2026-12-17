@@ -1,9 +1,9 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 """Assemble the per-domain files of M8 (ADR-043) into the shared ones. Integrator only.
 
-Each M8 domain writes ``docs/plans/m8-everything/acceptance/<domain>.md`` and
-``docs/plans/m8-everything/changelog/<domain>.md``, and may declare ``to_check_in_revit`` notes in
-its fragment. This script builds ``docs/plans/m8-everything/05-acceptance.md`` from them (domains in
+Each M8 domain writes ``docs/dev/plans/m8-everything/acceptance/<domain>.md`` and
+``docs/dev/plans/m8-everything/changelog/<domain>.md``, and may declare ``to_check_in_revit`` notes in
+its fragment. This script builds ``docs/dev/plans/m8-everything/05-acceptance.md`` from them (domains in
 fragment order) and, on request, puts the changelog lines under ``## [Unreleased]`` / ``### Added``
 of ``CHANGELOG.md``. Domain branches never run it: they would all change the same files.
 
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN = ROOT / "docs" / "plans" / "m8-everything"
+PLAN = ROOT / "docs" / "dev" / "plans" / "m8-everything"
 ACCEPTANCE = PLAN / "05-acceptance.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 
@@ -42,7 +42,7 @@ and after the wave. A point that has been run is ticked here with the date and t
 4. `rift-mcp selftest --tools` on the SANDBOX copy: each typed tool run once, writes as dry
    runs; read the `failed` ones, then the `skipped` ones for lack of an element (add the element
    to the copy and run again with `--only`).
-5. `prototypes/model_recette.py` (M7): the 3 steps still to pass.
+5. `tools/prototypes/model_recette.py` (M7): the 3 steps still to pass.
 6. The M8 points where wrong behaviour would make the tool dangerous or useless, in this
    order:
    1. a stairs dry run (`create_stairs`) leaves nothing in the model;
