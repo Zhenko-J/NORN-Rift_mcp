@@ -18,12 +18,13 @@ from rift_mcp import catalog
 from rift_mcp.cli import main
 from rift_mcp.server import ALWAYS_SERVED, ClientPool, build_server
 
-#: Bytes, as ``tools/list`` sends them. Measured on 2026-12-17: 433,208 in total, 43,560 for the
-#: core, 3,383 for the heaviest tool (``create_stairs``); 608,025, 55,196 and 4,659 before the
-#: schemas lost their titles, their null branches and two arguments that do nothing.
-CEILING_TOTAL = 435_000
-CEILING_CORE = 43_800
-CEILING_TOOL = 3_450
+#: Bytes, as ``tools/list`` sends them. Measured on 2026-12-17: 404,255 in total, 43,232 for the
+#: core, 3,233 for the heaviest tool (``create_stairs``); 608,025, 55,196 and 4,659 before the
+#: schemas lost their titles, their null branches, two arguments that do nothing and the long
+#: descriptions of the arguments every tool shares.
+CEILING_TOTAL = 406_000
+CEILING_CORE = 43_500
+CEILING_TOOL = 3_300
 
 HOW = "shorten the schema or the description, or raise the ceiling in this file knowingly"
 

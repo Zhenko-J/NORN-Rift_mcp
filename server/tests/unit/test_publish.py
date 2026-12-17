@@ -218,6 +218,54 @@ async def test_the_two_dead_write_arguments_are_not_published() -> None:
     assert "dry_run" in by_name["run_baked_tool"].inputSchema["properties"]
 
 
+async def test_the_shared_arguments_say_little_and_the_instructions_explain_them_once() -> None:
+    from rift_mcp.server import INSTRUCTIONS
+    from rift_mcp.tools import operations, typed
+
+    tools = {t.name: t for t in await _server(FakeAddin()).list_tools()}
+    write = tools["create_sheet"].inputSchema["properties"]
+    assert write["expected_document"] == {"description": "document to change", "type": "string"}
+    assert write["dry_run"] == {
+        "default": True,
+        "description": "false keeps the change",
+        "type": "boolean",
+    }
+    assert write["timeout_s"] == {
+        "default": 120,
+        "description": "deadline, s",
+        "maximum": 3600,
+        "minimum": 1,
+        "type": "integer",
+    }
+    assert write["pid"] == {"type": "integer"}
+    read = tools["find_elements"].inputSchema["properties"]
+    assert read["expected_document"] == {"description": "refused unless active", "type": "string"}
+    # On every typed tool and every add-in operation, the shared arguments stay a few words.
+    for name in typed.ARGS:
+        props = tools[name].inputSchema["properties"]
+        assert {"timeout_s", "pid"} <= set(props), name
+        for key in ("expected_document", "dry_run", "timeout_s", "pid"):
+            assert len(props.get(key, {}).get("description", "")) <= 24, (name, key)
+    for name in operations.OPS:
+        props = tools[name].inputSchema["properties"]
+        assert {"timeout_s", "pid"} <= set(props), name
+        for key in ("expected_document", "timeout_s", "pid"):
+            assert len(props.get(key, {}).get("description", "")) <= 24, (name, key)
+    # The long form is said once, to every session.
+    for sentence in (
+        "expected_document: title, file name or full path",
+        "dry_run (true by default) rolls a change back and returns only its receipt",
+        "dry_run false keeps a change at once",
+        "A read given expected_document is refused unless that document is active",
+        "timeout_s is a call's deadline in seconds",
+        "pid sends one call to one instance",
+        "switch_target pins one",
+    ):
+        assert sentence in INSTRUCTIONS, sentence
+        assert INSTRUCTIONS.count(sentence) == 1, sentence
+    assert len(INSTRUCTIONS) < 5000
+
+
 async def test_a_typed_write_called_with_both_hidden_keys_is_served_as_before() -> None:
     addin = FakeAddin()
     addin.answer("lease", LEASE_OK)
