@@ -34,6 +34,8 @@ Start with `rift-mcp doctor`. Every failed call returns `{"ok": false, "error": 
 | `WRITE_FAILED` | `audit_template_write` could not write to `write_to` | Check the folder and your rights |
 | `install.ps1`: "Revit is running" | The installer never touches a running Revit | Close Revit and run it again |
 | `install.ps1`: SHA256SUMS mismatch | The staged folder differs from its sums | Rebuild. `-SkipHashCheck` exists but defeats the check. |
+| `setup.ps1 -FromRelease`: "SHA-256 mismatch" | A downloaded zip differs from the line of the release's `SHA256SUMS.txt`: the download is incomplete, or the file was changed. Nothing was unpacked or installed. | Run it again. If it happens twice, do not install the files and open an issue. |
+| `setup.ps1 -FromRelease`: "was not found in release" | That release carries no built files (v1.0.0), or none for that Revit year | Pick another version, or build from the clone (`setup.ps1` without `-FromRelease`) |
 | `install claude` fails | The `claude` CLI is missing, or a server named `rift` is already registered | Run `claude mcp remove rift` and retry, or paste the printed config block |
 | No `NORN` tab in Revit | The add-in did not load | Check `%APPDATA%\Autodesk\Revit\Addins\2026\rift.addin` and the log under `%LOCALAPPDATA%\rift\logs\` |
 
