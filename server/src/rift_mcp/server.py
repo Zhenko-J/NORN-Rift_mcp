@@ -887,7 +887,9 @@ def build_server(
 
     # One place rewrites the schemas a client is given (no titles, no null branches): before
     # the toolsets are narrowed, so that a tool switched on later is published the same way.
+    # A call that carries a key its tool does not take is refused (BAD_REQUEST), not run.
     _publish.publish(mcp)
+    _publish.refuse_unknown_keys(mcp)
     _know_toolsets.attach(mcp, ALWAYS_SERVED, toolsets or None, on_demand)
     return mcp
 

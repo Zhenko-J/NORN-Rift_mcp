@@ -248,12 +248,12 @@ async def test_an_acad_operation_goes_to_autocad_and_never_to_revit() -> None:
 
 async def test_a_revit_operation_goes_to_revit_and_never_to_autocad() -> None:
     server, revit, acad = _two_hosts()
-    await server.call_tool("save_document", {"expected_document": "Tower"})
+    # save_document names its document with `document`; it never took expected_document, which
+    # this test used to pass and the server used to drop without a word (test_publish.py).
+    await server.call_tool("save_document", {"document": "Tower"})
     assert _ops_sent(acad) == []
     assert _ops_sent(revit) != []
-    refused = _answer(
-        await server.call_tool("save_document", {"expected_document": "Tower", "pid": 20})
-    )
+    refused = _answer(await server.call_tool("save_document", {"document": "Tower", "pid": 20}))
     assert refused["error"]["code"] == "WRONG_HOST"
     assert _ops_sent(acad) == []
 

@@ -1,5 +1,5 @@
 # Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
-"""What the server publishes of its tools' schemas.
+"""What the server publishes of its tools' schemas, and the argument keys a call may carry.
 
 FastMCP derives a tool's input schema from its signature with pydantic. The result is correct
 and heavy for a client that receives every schema at once: each property carries a ``title``
@@ -13,11 +13,19 @@ shows are all that rewritten schema: one function, so they cannot disagree.
 Argument validation is not touched. It runs on the argument model FastMCP built from the
 signature, which still declares every argument: an explicit ``null`` and the two hidden keys
 are accepted exactly as before.
+
+One thing is added in front of that validation (``refuse_unknown_keys``): a call that carries a
+key the tool does not take is refused with ``BAD_REQUEST``, naming the key and the keys the tool
+takes. The argument model used to drop such a key silently, and the call ran with a default the
+caller had not chosen.
 """
 
 from __future__ import annotations
 
+import difflib
 from typing import Any
+
+from .errors import RiftError
 
 #: Arguments still accepted and no longer published: ``allow_reference`` has had no effect since
 #: ADR-037, and ``policy`` (``ask``: the Keep/Discard dialog in Revit) is never needed. A call
@@ -124,3 +132,58 @@ def publish(mcp: Any) -> None:
         if meta.output_schema is not None:
             meta.output_schema = without_titles(meta.output_schema)
             tool.__dict__.pop("output_schema", None)  # a cached property of the tool
+
+
+# -- argument keys ----------------------------------------------------------------------------
+
+
+def accepted_keys(tool: Any) -> list[str]:
+    """The argument keys a call of ``tool`` may carry, in the order of its signature and as a
+    client writes them (FastMCP renames a field that would shadow a pydantic attribute and keeps
+    the argument's name as its alias)."""
+    fields = tool.fn_metadata.arg_model.model_fields
+    return [field.alias or name for name, field in fields.items()]
+
+
+def unknown_keys(tool: Any, arguments: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The refusal a call of ``tool`` gets when it carries a key the tool does not take, or
+    None. The argument model drops such a key without a word, so a misspelt argument used to
+    run with its default; the keys of ``HIDDEN`` are taken by every tool, as they always were.
+    """
+    accepted = accepted_keys(tool)
+    unknown = [k for k in arguments or {} if k not in accepted and k not in HIDDEN]
+    if not unknown:
+        return None
+    shown = [k for k in accepted if k not in HIDDEN]
+    hints = []
+    for key in unknown:
+        close = difflib.get_close_matches(str(key), shown, n=1)
+        if close:
+            hints.append(f"{key!r}: did you mean {close[0]!r}?")
+    error = RiftError(
+        "BAD_REQUEST",
+        f"{tool.name}: unknown argument {', '.join(repr(k) for k in unknown)}"
+        + (f" ({' '.join(hints)})" if hints else "")
+        + f"; it takes {', '.join(shown) or 'no argument'}. Nothing was run.",
+        {"unknown": unknown, "accepted": shown},
+    )
+    return {"ok": False, "error": error.to_dict()}
+
+
+def refuse_unknown_keys(mcp: Any) -> None:
+    """Makes every tool of ``mcp`` answer ``BAD_REQUEST`` to a call that carries an unknown key,
+    before anything is validated or sent (called once by ``server.build_server``). The check
+    sits where calls arrive, so it also covers a tool switched on later."""
+    manager = mcp._tool_manager
+    call = manager.call_tool
+
+    async def call_tool(
+        name: str, arguments: dict[str, Any], context: Any = None, convert_result: bool = False
+    ) -> Any:
+        tool = manager.get_tool(name)
+        refusal = unknown_keys(tool, arguments) if tool is not None else None
+        if refusal is None:
+            return await call(name, arguments, context=context, convert_result=convert_result)
+        return tool.fn_metadata.convert_result(refusal) if convert_result else refusal
+
+    manager.call_tool = call_tool
