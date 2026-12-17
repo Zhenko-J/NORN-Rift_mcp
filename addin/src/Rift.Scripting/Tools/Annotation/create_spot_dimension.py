@@ -1,22 +1,23 @@
 # rift-tool: write
 # Place spot elevations or spot coordinates on elements' faces in a plan, section, elevation or locked 3D view
 # (Creation.Document.NewSpotElevation / NewSpotCoordinate). The face is the element's face nearest to each point (or
-# its top or bottom face); spot slopes are refused: Revit's API has no call that creates one (M8, ADR-043).
+# its top or bottom face); spot slopes are refused first, as an API limit (kind api_limit): Revit's API has no call
+# that creates one (M8, ADR-043).
 # inputs: view, kind (elevation, coordinate, slope), element, at_mm (one point or a list), face=auto, leader=true,
 # leader_mm=[5, 5], shoulder_mm=5, type
 MAX_SPOTS = 200
 
+kind = str(arg("kind", "elevation") or "elevation")
+if kind == "slope":
+    raise api_limit("Revit's API cannot create a spot slope (Creation.Document has NewSpotElevation and "
+                    "NewSpotCoordinate only)", "place spot slopes in Revit; spot elevations and coordinates are available")
+if kind not in ("elevation", "coordinate"):
+    raise bad_argument("kind must be elevation, coordinate or slope, not '%s'" % kind, "kind")
 v = require_document_view(arg("view", required=True))
 if v.ViewType in (ViewType.DrawingSheet, ViewType.Schedule, ViewType.Legend, ViewType.DraftingView, ViewType.ProjectBrowser):
     raise ValueError("view '%s' is a %s: spots go in a plan, section, elevation or locked 3D view" % (v.Name, v.ViewType))
 if isinstance(v, View3D) and (v.IsPerspective or not v.IsLocked):
     raise ValueError("3D view '%s' is not locked (or is a perspective): lock it (set_3d_view lock) or use a plan" % v.Name)
-kind = str(arg("kind", "elevation") or "elevation")
-if kind == "slope":
-    raise ValueError("Revit's API cannot create a spot slope (Creation.Document has NewSpotElevation and "
-                     "NewSpotCoordinate only): place spot slopes in Revit; spot elevations and coordinates are available")
-if kind not in ("elevation", "coordinate"):
-    raise ValueError("kind must be elevation, coordinate or slope, not '%s'" % kind)
 el = element(arg("element", required=True))
 raw = arg("at_mm", required=True)
 raw = list(raw)

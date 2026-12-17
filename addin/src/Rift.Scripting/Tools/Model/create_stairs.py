@@ -90,7 +90,7 @@ if kind == "sketched":
     for i, l in enumerate(arg("landings") or []):
         loop = curve_loop([XYZ(p.X, p.Y, 0.0) for p in pts(l.get("boundary_mm"))])
         if l.get("base_offset_mm") is None:
-            raise ValueError("landing %d: base_offset_mm (height above the stairs base) is required" % (i + 1))
+            raise bad_argument("landing %d: base_offset_mm (height above the stairs base) is required" % (i + 1))
         sketch_landings.append((float(l["base_offset_mm"]) / MM, loop))
 
 with_railings = bool(arg("railings", False))

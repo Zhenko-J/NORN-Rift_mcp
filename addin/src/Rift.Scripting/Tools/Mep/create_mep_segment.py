@@ -109,7 +109,7 @@ from_pt, from_conn = arg("from_mm"), arg("from_connector")
 if from_pt is not None and from_conn is not None:
     raise ValueError("pass from_mm or from_connector, not both")
 if from_pt is None and from_conn is None:
-    raise ValueError("from_mm or from_connector is required")
+    raise bad_argument("from_mm or from_connector is required")
 end = pt(arg("to_mm", required=True))
 diameter, width, height = positive("diameter_mm"), positive("width_mm"), positive("height_mm")
 want_connect = bool(arg("connect", True))

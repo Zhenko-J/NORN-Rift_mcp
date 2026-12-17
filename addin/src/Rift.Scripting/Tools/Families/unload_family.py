@@ -12,7 +12,7 @@ if arg("category"):
 try:
     f = find_one(families, arg("family", required=True), "family")
 except ValueError as e:
-    raise ValueError("%s (loadable families only: system families such as walls or floors cannot be unloaded)" % e)
+    raise reworded(e, "%s (loadable families only: system families such as walls or floors cannot be unloaded)" % e)
 if f.IsInPlace:
     raise ValueError("'%s' is an in-place family: it is part of the model, delete its element instead" % f.Name)
 symbols = [doc.GetElement(s) for s in f.GetFamilySymbolIds()]

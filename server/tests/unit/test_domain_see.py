@@ -145,6 +145,58 @@ async def test_capture_view_errors_come_back_as_answers() -> None:
     assert json.loads(items[0].text)["error"]["code"] == "BAD_REQUEST"
 
 
+async def test_a_view_that_does_not_resolve_comes_back_with_its_candidates() -> None:
+    """Refusal kinds (PROTOCOL.md): the add-in says why in the details, the server passes it on."""
+    close = [{"id": 311, "name": "Level 1", "type": "FloorPlan"}]
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {
+            "status": "refused",
+            "error": {"code": "BAD_REQUEST", "message": "view or sheet 'Level1' not found"},
+            "result": {"kind": "not_found", "candidates": close},
+        },
+    )
+    server = build_server(ClientPool(lambda _pid: _client(addin)))
+    result = await server.call_tool("capture_view", {"view": "Level1"})
+    items = result if isinstance(result, list) else result[0]
+    error = json.loads(items[0].text)["error"]
+    assert error["code"] == "BAD_REQUEST"
+    assert error["details"] == {"kind": "not_found", "candidates": close}
+
+
+async def test_a_typed_tool_that_refuses_says_why_beside_its_sentence() -> None:
+    tied = [
+        {"id": 101, "name": "Level 1", "type": "FloorPlan"},
+        {"id": 102, "name": "Level 1", "type": "CeilingPlan"},
+    ]
+    sentence = "ValueError: view 'Level 1' is ambiguous (2 elements share the name; pass the id)"
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {
+            "status": "error",
+            "error": {"code": "SCRIPT_ERROR", "message": "ValueError at line 12"},
+            "result": {
+                "outcome": "error",
+                "reason": "script_error",
+                "error": {"type": "ValueError", "message": sentence, "line": 12},
+                "kind": "ambiguous",
+                "candidates": tied,
+            },
+        },
+    )
+    server = build_server(ClientPool(lambda _pid: _client(addin)))
+    result = await server.call_tool("get_view_settings", {"view": "Level 1"})
+    items = result if isinstance(result, list) else result[0]
+    error = json.loads(items[0].text)["error"]
+    assert error["code"] == "SCRIPT_ERROR" and error["message"].startswith(sentence)
+    assert error["details"]["kind"] == "ambiguous"
+    assert error["details"]["candidates"] == tied
+
+
 async def test_get_dialog_reads_without_a_document() -> None:
     addin = FakeAddin()
     _tool_answer(addin, DIALOG)

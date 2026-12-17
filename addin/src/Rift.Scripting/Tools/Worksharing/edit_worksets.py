@@ -23,7 +23,7 @@ def workset(ref):
     for w in user:
         if w.Name.lower() == text.lower():
             return w
-    raise ValueError("user workset '%s' not found (list_worksets)" % text)
+    raise refusal("not_found", "user workset '%s' not found (list_worksets)" % text)
 
 
 names = []
