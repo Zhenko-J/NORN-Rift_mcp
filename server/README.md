@@ -1,6 +1,6 @@
 # rift-mcp (server)
 
-The CPython side of [RIFT](../README.md): an MCP server over stdio that talks to the RIFT Revit add-in through a local, authenticated channel. See the repository README for the overall design and `docs/DECISIONS.md` for the architecture decisions.
+The CPython side of [RIFT](https://github.com/Zhenko-J/NORN-Rift_mcp#readme): an MCP server over stdio that talks to the RIFT Revit add-in through a local, authenticated channel. See the repository README for the overall design and `docs/DECISIONS.md` for the architecture decisions.
 
 ```powershell
 uv sync --all-extras
