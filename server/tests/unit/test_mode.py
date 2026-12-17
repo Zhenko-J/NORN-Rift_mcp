@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -509,3 +510,148 @@ async def test_choose_mode_sets_the_mode_on_the_revit_add_in() -> None:
     out = _payload(await server.call_tool("choose_mode", {"mode": "loki"}))
     assert out["ok"] is True and out["revit"] == "set"
     assert addin.calls[-1]["op"] == "mode" and addin.calls[-1]["args"] == {"mode": "loki"}
+
+
+# -- ADR-054: the mode a session starts in ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("written", "expected"),
+    [
+        (None, "loki"),
+        ('{"activity_card": true}', "loki"),
+        ('{"default_mode": "loki"}', "loki"),
+        ('{"default_mode": " Heimdall "}', "heimdall"),
+        ('{"default_mode": "ask"}', None),
+        ('{"default_mode": "odin"}', "loki"),
+        ('{"default_mode": true}', "loki"),
+        ("not json", "loki"),
+        ("[1, 2]", "loki"),
+    ],
+)
+def test_a_session_starts_in_loki_unless_the_user_wrote_heimdall_or_ask(
+    tmp_path: Path, written: str | None, expected: str | None
+) -> None:
+    if written is not None:
+        (tmp_path / "config.json").write_text(written, encoding="utf-8")
+    assert m.default_mode(tmp_path) == expected
+    state = m.ModeState.starting(tmp_path)
+    assert state.mode == expected
+    assert state.chosen_by == ("default" if expected else None)
+
+
+def test_the_default_mode_is_written_beside_the_other_keys_of_the_config(tmp_path: Path) -> None:
+    config = tmp_path / "config.json"
+    config.write_text('{"activity_card": false, "sandbox_markers": ["BAC"]}', encoding="utf-8")
+    assert m.set_default_mode("Heimdall", tmp_path) == config
+    written = json.loads(config.read_text(encoding="utf-8"))
+    assert written == {
+        "activity_card": False,
+        "sandbox_markers": ["BAC"],
+        "default_mode": "heimdall",
+    }
+    m.set_default_mode("ask", tmp_path)
+    assert m.default_mode(tmp_path) is None
+    with pytest.raises(RiftError) as bad:
+        m.set_default_mode("odin", tmp_path)
+    assert bad.value.code == "BAD_REQUEST"
+    assert m.default_mode(tmp_path) is None
+
+
+def test_a_config_that_is_not_json_is_never_overwritten_by_the_default_mode(
+    tmp_path: Path,
+) -> None:
+    config = tmp_path / "config.json"
+    config.write_text("{ broken", encoding="utf-8")
+    with pytest.raises(RiftError):
+        m.set_default_mode("heimdall", tmp_path)
+    assert config.read_text(encoding="utf-8") == "{ broken"
+
+
+def test_the_default_mode_command_shows_and_writes_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from rift_mcp.cli import main
+
+    monkeypatch.setenv("RIFT_HOME", str(tmp_path))
+    assert main(["default-mode"]) == 0
+    assert capsys.readouterr().out.strip() == "default_mode: loki"
+    assert main(["default-mode", "heimdall"]) == 0
+    assert "default_mode: heimdall" in capsys.readouterr().out
+    assert m.default_mode(tmp_path) == "heimdall"
+    assert main(["default-mode", "ask"]) == 0
+    capsys.readouterr()
+    assert main(["default-mode"]) == 0
+    assert capsys.readouterr().out.strip() == "default_mode: ask"
+
+
+def test_the_rules_of_heimdall_travel_with_heimdall_only() -> None:
+    loki = m.ModeState(mode=m.LOKI, chosen_by="default").describe()
+    assert "rules" not in loki and "choose_mode heimdall" in loki["switch"]
+    heimdall = m.ModeState(mode=m.HEIMDALL, chosen_by="chat").describe()
+    assert heimdall["rules"] == m.HEIMDALL_RULES and "switch" not in heimdall
+    # The safety sentences that left the server instructions are in the rules.
+    for sentence in (
+        "confirm_change with the token only on their yes",
+        "a worksharing operation, printing, answering a dialog or a change over several files",
+        "DRY_RUN_FIRST",
+        "PolicyError",
+        "Never switch back to Loki unless the user asks",
+    ):
+        assert sentence in m.HEIMDALL_RULES, sentence
+
+
+async def test_choose_mode_heimdall_answers_with_the_rules() -> None:
+    pool = ClientPool(lambda _pid: _client(FakeAddin()), modes=m.ModeState(m.LOKI, "default"))
+    server = build_server(pool)
+    out = _payload(await server.call_tool("choose_mode", {"mode": "heimdall"}))
+    assert out["ok"] is True and out["mode"] == "heimdall"
+    assert out["rules"] == m.HEIMDALL_RULES
+    assert pool.modes.chosen_by == "chat"
+
+
+async def test_a_switch_to_heimdall_in_revit_brings_the_rules_with_mode_changed() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {
+            "status": "refused",
+            "error": {"code": "MODE_CHANGED", "message": "the working mode is Heimdall"},
+            "result": {"mode": "heimdall"},
+            "target": {"pid": 1, "generation": 1, "mode": "heimdall"},
+        },
+    )
+    client = _client_in(addin, m.LOKI)
+    with pytest.raises(RiftError) as changed:
+        await client.call("tool", _tool("rename_family_type", False, type=5), expected_document=DOC)
+    assert changed.value.details == {"mode": "heimdall", "rules": m.HEIMDALL_RULES}
+
+
+async def test_a_switch_to_loki_in_revit_brings_no_rules() -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer(
+        "tool",
+        {
+            "status": "refused",
+            "error": {"code": "MODE_CHANGED", "message": "the working mode is Loki"},
+            "result": {"mode": "loki"},
+            "target": {"pid": 1, "generation": 1, "mode": "loki"},
+        },
+    )
+    client = _client_in(addin, m.HEIMDALL)
+    with pytest.raises(RiftError) as changed:
+        await client.call("tool", _tool("rename_family_type", True, type=5), expected_document=DOC)
+    assert changed.value.code == "MODE_CHANGED"
+    assert changed.value.details == {"mode": "loki"}
+
+
+async def test_a_default_loki_session_sends_the_mode_from_its_first_request(tmp_path: Path) -> None:
+    addin = FakeAddin()
+    addin.answer("lease", LEASE_OK)
+    addin.answer("context", {"status": "ok", "result": {}})
+    client = _client(addin)
+    client.modes = m.ModeState.starting(tmp_path)
+    await client.call("context", {})
+    assert addin.calls[-1]["client"]["mode"] == "loki"

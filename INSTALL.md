@@ -64,7 +64,7 @@ Running `setup.ps1` again is safe: it rebuilds, reinstalls and registers again.
 
    It lists the Revit instances it found and which one the server will use.
 
-4. In Claude Code, ask: *"Use rift: get_context"*. The answer names the active document, its class (`sandbox`, `reference`, `unsaved` or `unmarked`, for information only) and the working mode of the session (none until you choose one). A small card appears in the corner of Revit for each call.
+4. In Claude Code, ask: *"Use rift: get_context"*. The answer names the active document, its class (`sandbox`, `reference`, `unsaved` or `unmarked`, for information only) and the working mode of the session (Loki unless you set another default). A small card appears in the corner of Revit for each call.
 
 ## 4. Recommended settings
 
@@ -76,7 +76,7 @@ uv run --directory server rift-mcp permissions --install
 
 `--install` adds RIFT's rules to `~/.claude/settings.json` (`--scope project` or `--scope local` for `.claude/settings.json` or `.claude/settings.local.json` in the current folder), moves a RIFT rule that sits in the wrong list, keeps every other rule, and writes a backup of the file first. `setup.ps1 -WithPermissions` does the same during installation. `rift-mcp doctor` reports, under `permissions`, whether scripts and writes ask first.
 
-**Or decide once per session, in the chat.** Before the first change of each session the assistant asks you which working mode you want: **Heimdall** (almost full auto: every change is dry-run first, then kept; RIFT asks you before deleting, closing or synchronising) or **Loki** (minimum guards: changes kept at once, nothing asked, assistant scripts trusted; only on a model you can restore). Nothing is asked in Revit. If that is the confirmation you want, let Claude Code stop asking for each RIFT tool:
+**Or rely on the working mode.** A session starts in **Loki** (minimum guards: changes kept at once, nothing asked, assistant scripts trusted; only on a model you can restore). Say "Heimdall" in the chat, or click the mode button of the RIFT panel, for **Heimdall** (almost full auto: every change is dry-run first, then kept; RIFT asks you before deleting, closing or synchronising). `rift-mcp default-mode heimdall` makes Heimdall the mode every session starts in; `rift-mcp default-mode ask` makes the assistant ask you at each session (`setup.ps1 -DefaultMode heimdall` or `ask` writes the same key during installation). Nothing is asked in Revit. If that is the confirmation you want, let Claude Code stop asking for each RIFT tool:
 
 ```powershell
 uv run --directory server rift-mcp permissions --install --profile session
@@ -92,12 +92,12 @@ uv run --directory server rift-mcp permissions --install --profile session
 
 Ask your assistant, for example:
 
-- "With RIFT, tell me which document is active and which working mode is set." (Before the first change the assistant asks you: Heimdall or Loki.)
+- "With RIFT, tell me which document is active and which working mode is set." (Loki unless you set another default; say "Heimdall" when you want guard rails.)
 - "List the view templates and the views that use each one."
 - "Run the RIFT model audit prompt." (In Claude Code, MCP prompts are slash commands such as `/mcp__rift__model_audit`.)
 - "Duplicate the view template *Floor Plan 1:100* as *Floor Plan 1:100 - draft*. Dry run first and show me the receipt, then keep it."
 
-To check the whole installation, run `uv run --directory server rift-mcp selftest`. It only reads (and checks that a change without a working mode is refused), unless the active document is a SANDBOX copy and you add `--write` (write tools as dry runs). The selftest keeps this SANDBOX-only rule of its own.
+To check the whole installation, run `uv run --directory server rift-mcp selftest`. It only reads (and, when `default_mode` is `ask`, checks that a change without a working mode is refused), unless the active document is a SANDBOX copy and you add `--write` (write tools as dry runs). The selftest keeps this SANDBOX-only rule of its own.
 
 ## 6. Update
 
@@ -149,7 +149,7 @@ uv run --directory server rift-mcp install claude
 | `TARGET_LOST` once after restarting Revit | the server remembered the previous Revit | ask again: the second call finds the new instance |
 | `LEASE_HELD` | another assistant session holds RIFT | wait about a minute, or close the other session |
 | `PAUSED` | you paused RIFT in Revit | click the button again in the RIFT panel |
-| `MODE_REQUIRED` | no working mode is chosen yet | tell the assistant Heimdall or Loki; it calls `choose_mode` with your answer |
+| `MODE_REQUIRED` | `default_mode` is `ask` and no working mode is chosen yet | tell the assistant Heimdall or Loki; it calls `choose_mode` with your answer |
 | `CONFIRM_IN_CHAT` | Heimdall: the assistant wants to delete, close or synchronise | answer yes or no in the chat; the assistant goes on only on your yes |
 | `AGENT_CONFLICT` | another assistant add-in is loaded in Revit; RIFT does not keep changes while it is | unload it, or set `"coexist_with_other_agents": true` in `%LOCALAPPDATA%\rift\config.json` and restart Revit |
 | `REVIT_BUSY` | a Revit dialog is open | close the dialog and ask again |

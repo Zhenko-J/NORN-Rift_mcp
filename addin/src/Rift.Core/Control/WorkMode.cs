@@ -47,13 +47,32 @@ public static class WorkMode
 /// <c>choose_mode</c>) and so does the user from the ribbon switch; the last choice wins. A request that declares another
 /// mode is refused with <c>MODE_CHANGED</c> (reads that only describe the session are let through) and the response's
 /// <c>target.mode</c> tells the server the current one, so the server's Heimdall guards always follow the user's choice.
-/// It is never remembered between Revit sessions.
+/// A choice made in the chat or on the ribbon is never remembered between Revit sessions: every session starts in the
+/// <c>default_mode</c> of <c>config.json</c> (ADR-054: Loki unless the user wrote <c>heimdall</c> or <c>ask</c> there),
+/// set by the host at start-up with the source <see cref="DefaultSource"/>.
 /// </summary>
 public sealed class ModeGate
 {
+    /// <summary>Who set a mode that comes from <c>default_mode</c> in <c>config.json</c> (ADR-054).</summary>
+    public const string DefaultSource = "default";
+
     private readonly object _gate = new();
     private string? _mode;
     private string? _source;
+
+    public ModeGate()
+    {
+    }
+
+    /// <summary>A gate that starts in <paramref name="defaultMode"/> (null or unknown: no mode), without raising <see cref="Changed"/>.</summary>
+    public ModeGate(string? defaultMode)
+    {
+        if (WorkMode.Parse(defaultMode) is { } valid)
+        {
+            _mode = valid;
+            _source = DefaultSource;
+        }
+    }
 
     /// <summary>Raised when the mode changes (mode, who set it: "Revit" or the client's name).</summary>
     public event System.Action<string, string>? Changed;

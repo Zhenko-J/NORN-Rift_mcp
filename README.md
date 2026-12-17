@@ -2,7 +2,7 @@
 
 **An MCP server for Autodesk Revit (and AutoCAD) that lets an AI assistant read, model, document and check the open model, behind guard rails that live in Revit itself.**
 
-RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio clients) to a running Revit session, and to AutoCAD, through a local, signed channel. Reads are always rolled back. Writes are refused until you choose a working mode (Heimdall or Loki), must name the document they change, run as a dry run by default, and when kept become one named undo entry with a change receipt. 344 tools cover modelling, editing, annotation, views and sheets, schedules, settings, worksharing, MEP, structure, families, exports and checks. The guard rails are enforced by the Revit add-in and the server, not by a hook in your MCP client, so they hold whichever client connects.
+RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio clients) to a running Revit session, and to AutoCAD, through a local, signed channel. Reads are always rolled back. Writes run in a working mode (Loki by default: minimum guards; Heimdall when you want guard rails: dry run first, your agreement before deleting), must name the document they change, run as a dry run by default, and when kept become one named undo entry with a change receipt. 344 tools cover modelling, editing, annotation, views and sheets, schedules, settings, worksharing, MEP, structure, families, exports and checks. The guard rails are enforced by the Revit add-in and the server, not by a hook in your MCP client, so they hold whichever client connects.
 
 In Revit, RIFT is the `RIFT` panel of a ribbon tab named `NORN` (created if missing; no other add-in needed).
 
@@ -18,7 +18,7 @@ RIFT is **not** a sandbox (scripts run inside Revit with your Windows rights; se
 ## Highlights
 
 - **Reads that cannot keep a change.** Every read runs in a transaction group that is always rolled back; a write attempt is reported as `WRITE_IN_QUERY` and undone.
-- **Guarded writes.** Working mode first (`MODE_REQUIRED` otherwise), `expected_document` names the target, dry run by default, one undo entry `Agent: <title>`, a receipt and a per-document history.
+- **Guarded writes.** A working mode for every session (Loki by default, Heimdall on request, `MODE_REQUIRED` when you set `default_mode` to `ask`), `expected_document` names the target, dry run by default, one undo entry `Agent: <title>`, a receipt and a per-document history.
 - **Families built, not dictated.** `create_family` builds a loadable family from any family template with the `rift_family` helpers, flexes every type, saves, loads and places it.
 - **Eyes and API knowledge.** `capture_view` returns a view as an image, `get_dialog` / `answer_dialog` handle a blocking dialog, `describe_api` reads the API of the running Revit (2025–2027).
 - **Snapshots, rules, several files.** `snapshot_model`, `compare_snapshots`, `revert_to_snapshot`, `check_rules`, and `for_each_document` to run one tool over files you named.
@@ -65,7 +65,7 @@ pwsh -File setup.ps1
 
 Then start Revit, answer **Always Load** once (the add-in is not code-signed yet), open the `NORN` tab, and ask your assistant: *"Use rift: get_context"*.
 
-Two habits from the first minute: **choose the working mode yourself** when the assistant asks (Heimdall unless the model can be restored), and install the **permission rules** (`uv run --directory server rift-mcp permissions --format claude`) so reads run freely and every write asks first. The assistant works in the document shown in Revit; ask it for a SANDBOX copy if you want one. The **server on** button in the RIFT panel pauses RIFT at once.
+Two habits from the first minute: **know your working mode** (a session starts in Loki, minimum guards: say "Heimdall" in the chat or click the mode button of the RIFT panel when you want a dry run before every change and a question before deleting; `rift-mcp default-mode heimdall` makes it the default), and install the **permission rules** (`uv run --directory server rift-mcp permissions --format claude`) so reads run freely and every write asks first. The assistant works in the document shown in Revit; ask it for a SANDBOX copy if you want one. The **server on** button in the RIFT panel pauses RIFT at once.
 
 | Guide | For |
 |---|---|
@@ -130,7 +130,7 @@ Prompts, resources, configuration and the CLI: [docs/REFERENCE.md](docs/REFERENC
 
 The guarantees are enforced inside Revit by the add-in, whatever the client; the server adds lint and checks; your client's permission prompts are a third layer.
 
-- **Working mode, chosen by you in the chat.** Until then, reads work and every change answers `MODE_REQUIRED`.
+- **Working mode.** A session starts in the `default_mode` of `config.json`: Loki unless you wrote `heimdall` or `ask` there (ADR-054). You switch in the chat or on the ribbon, for the current Revit session. With `ask`, reads work and every change answers `MODE_REQUIRED` until you choose.
   - **Heimdall** (almost full auto): dry run first, then the same call kept (`DRY_RUN_FIRST` otherwise); deleting, closing, syncing, worksharing, printing, answering a dialog or a change over several files need your agreement (`CONFIRM_IN_CHAT`); a script policy limits assistant scripts.
   - **Loki** (minimum guards): changes kept at once, nothing asked, scripts unrestricted. Only on a model you can restore.
 - **Dry run by default**: a write reports what it would change and is rolled back unless `dry_run: false`.

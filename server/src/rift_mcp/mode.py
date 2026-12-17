@@ -26,8 +26,10 @@ import secrets
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
+from .discovery import data_root
 from .errors import RiftError
 from .fragment import load_fragments
 
@@ -80,6 +82,75 @@ MODE_TEXT = {
     "trusted. Use it on a model you can restore.",
 }
 
+#: ADR-054: what the assistant follows in Heimdall. Sent when Heimdall is in force (the answers of
+#: choose_mode and get_context, the details of MODE_CHANGED), no longer to every session.
+HEIMDALL_RULES = (
+    "Dry-run every change, read the receipt, then keep it with the same arguments and dry_run "
+    "false (DRY_RUN_FIRST otherwise). Before deleting, closing, synchronising, a worksharing "
+    "operation, printing, answering a dialog or a change over several files, before an "
+    "overwrite and before keeping over 1000 elements, RIFT asks the user: a form, or "
+    "CONFIRM_IN_CHAT (ask in the chat, confirm_change with the token only on their yes). A "
+    "script's System is limited to value types, maths, dates, collections, LINQ, text and "
+    "regex: no open(), event, PostCommand, updater, opening of documents, reflection or dunder "
+    "internals (PolicyError; use open_document and the export tools). Never switch back to "
+    "Loki unless the user asks."
+)
+
+#: What get_context says in Loki about the other mode.
+LOKI_SWITCH = (
+    "Heimdall (dry run first, the user's agreement before deleting) when the user asks for "
+    "guard rails: choose_mode heimdall, or the RIFT ribbon"
+)
+
+#: ADR-054: the mode a session starts in, and the value of default_mode that starts in none.
+DEFAULT_MODE = LOKI
+ASK = "ask"
+#: ``chosen_by`` of a mode that comes from config.json's default_mode.
+DEFAULT_SOURCE = "default"
+
+
+def default_mode(root: Path | None = None) -> str | None:
+    """The mode a session starts in (ADR-054): ``default_mode`` of the add-in's ``config.json``
+    (``loki``, ``heimdall``, or ``ask`` for none), Loki when the file or the key is missing or
+    unreadable. The add-in reads the same key at start-up; when the two differ, the add-in's
+    mode wins on the first answer (``target.mode``)."""
+    try:
+        data = json.loads(((root or data_root()) / "config.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return DEFAULT_MODE
+    value = data.get("default_mode") if isinstance(data, dict) else None
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text == ASK:
+            return None
+        if text in MODES:
+            return text
+    return DEFAULT_MODE
+
+
+def set_default_mode(mode: str, root: Path | None = None) -> Path:
+    """Writes ``default_mode`` (``loki``, ``heimdall`` or ``ask``) to ``config.json`` and keeps
+    every other key; read by the add-in at the next Revit start and by the next server."""
+    text = mode.strip().lower()
+    if text != ASK and text not in MODES:
+        raise RiftError("BAD_REQUEST", f"default mode must be one of {', '.join(MODES)}, {ASK}")
+    path = (root or data_root()) / "config.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError) as exc:
+        raise RiftError("BAD_REQUEST", f"{path.name} cannot be read as JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RiftError("BAD_REQUEST", f"{path.name} is not a JSON object")
+    data["default_mode"] = text
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
 #: Asks the user a question through the MCP client (elicitation): the accepted form (an instance of
 #: the schema), False when the user declined, None when the client cannot show forms or the form
 #: was cancelled (then the question goes to the chat).
@@ -98,7 +169,8 @@ class ModeState:
     """The mode of this server process and the Heimdall bookkeeping. One per MCP session."""
 
     mode: str | None = None
-    #: How the mode was chosen: "form" (the user answered the client's form) or "chat".
+    #: How the mode was chosen: "form" (the user answered the client's form), "chat", "revit"
+    #: (the ribbon, or another client) or "default" (config.json's default_mode, ADR-054).
     chosen_by: str | None = None
     ask: Asker | None = None
     clock: Callable[[], float] = time.monotonic
@@ -111,6 +183,13 @@ class ModeState:
     _large: dict[str, int] = field(default_factory=dict)
 
     # -- the choice ---------------------------------------------------------------------------
+
+    @classmethod
+    def starting(cls, root: Path | None = None) -> ModeState:
+        """The state of a new session (ADR-054): config.json's default_mode, Loki unless the
+        user wrote heimdall or ask there."""
+        mode = default_mode(root)
+        return cls(mode=mode, chosen_by=DEFAULT_SOURCE if mode else None)
 
     def choose(self, mode: str, chosen_by: str) -> None:
         if mode not in MODES:
@@ -132,7 +211,13 @@ class ModeState:
                 "mode": None,
                 "hint": "ask the user: Heimdall or Loki? then call choose_mode with their answer",
             }
-        return {"mode": self.mode, "chosen_by": self.chosen_by, "meaning": MODE_TEXT[self.mode]}
+        out = {"mode": self.mode, "chosen_by": self.chosen_by, "meaning": MODE_TEXT[self.mode]}
+        # ADR-054: Heimdall's rules travel with Heimdall; Loki only says how to reach it.
+        if self.mode == HEIMDALL:
+            out["rules"] = HEIMDALL_RULES
+        else:
+            out["switch"] = LOKI_SWITCH
+        return out
 
     # -- the guards ----------------------------------------------------------------------------
 

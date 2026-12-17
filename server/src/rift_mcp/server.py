@@ -51,26 +51,22 @@ from .tools import served as _served
 from .tools import typed as _typed
 
 INSTRUCTIONS = (
-    "RIFT connects to the Revit (or AutoCAD) document open on this machine. Before the first "
-    "change of a session, ask the user which working mode they want, Heimdall or Loki, and "
-    "call choose_mode with their own answer (never pick it for them; a client that shows "
-    "forms asks them there). Heimdall: dry-run every change, read the receipt, then keep it "
-    "with the same arguments and dry_run false (DRY_RUN_FIRST otherwise); before deleting, "
-    "closing, synchronising, a worksharing operation, printing, answering a dialog or a "
-    "change over several files RIFT asks the user (a form, or CONFIRM_IN_CHAT: ask in the "
-    "chat, confirm_change with the token only on their yes). Loki: minimum guards; dry_run "
-    "false keeps a change at once. The RIFT ribbon can switch the mode: get_context shows it; "
-    "a call made in the old mode answers MODE_CHANGED (call again; never switch back without "
-    "the user). Until a mode is chosen, reads work and changes answer MODE_REQUIRED. Work in "
+    "RIFT connects to the Revit (or AutoCAD) document open on this machine. A session starts "
+    "in the working mode of config.json (default_mode: Loki unless the user wrote heimdall or "
+    "ask); get_context shows it. Loki: minimum guards; dry_run false keeps a change at once, "
+    "scripts are unrestricted (clr, subprocess, System.Diagnostics, C#). Heimdall is the "
+    "guarded mode (dry run first, the user's agreement before deleting): switch to it when the "
+    "user asks for guard rails (choose_mode heimdall, or the RIFT ribbon) and follow the rules "
+    "choose_mode and get_context then return; never leave Heimdall without the user. A call "
+    "made in the old mode answers MODE_CHANGED (call again). With no mode (default_mode ask) "
+    "reads work and changes answer MODE_REQUIRED: ask the user, Heimdall or Loki, and call "
+    "choose_mode with their own answer (never pick it for them). Work in "
     "the document shown; a SANDBOX copy only when the user asks; with several documents open, "
     "ask which. Every change names its document (expected_document: title, file name or full "
     "path), is one undo entry 'Agent: <title>' when kept and returns a change receipt; "
     "record_change the reason. run_query runs IronPython 3.4 under a transaction group always "
-    "rolled back (assign `result`; a write is undone: WRITE_IN_QUERY). In Heimdall a script's "
-    "System is limited to value types, maths, dates, collections, LINQ, text and regex; no "
-    "open(), event, PostCommand, updater, opening of documents, reflection or dunder "
-    "internals (PolicyError; use open_document and the export tools); Loki lifts these limits "
-    "(clr, subprocess, System.Diagnostics, C#). A script may export in both modes "
+    "rolled back (assign `result`; a write is undone: WRITE_IN_QUERY). Heimdall limits what a "
+    "script may use (PolicyError). A script may export in both modes "
     "(Document.Export; a dry run of run_modify cancels it: blocked export). Scripts and "
     "audit_template also take language "
     "csharp (a method body; doc, uidoc, uiapp, app, inputs, print, report_progress). "
@@ -81,7 +77,7 @@ INSTRUCTIONS = (
     "a loadable family from an IronPython body (F = rift_family: ref_plane, param, label_dim, "
     "extrusion, sweep, blend, nest...); edit_family reloads one; set_type_layers, "
     "duplicate_family_type, set_type_parameters cover types. A dry run loads nothing and "
-    "writes no file; Heimdall asks before an overwrite. In run_modify a script may create or "
+    "writes no file. In run_modify a script may create or "
     "open documents: the run saves them only to paths in writes and closes them. Typed tools "
     "model, edit (reshape_elements, align_elements, array_elements, copy_elements_between), "
     "annotate and document (stairs: prompt stairs; create_assembly kept before "
@@ -91,7 +87,7 @@ INSTRUCTIONS = (
     "save_document_as, open_document_with_options, print_sheets) and exports; "
     "import_parameters writes values from a CSV or XLSX the user named. Lengths mm, points "
     "[x, y, z] mm. Long lists answer one page (next_offset); costly reads take budget_s. "
-    "Keeping over 1000 elements asks in Heimdall. Revit's API cannot create in-place "
+    "Revit's API cannot create in-place "
     "families, masses, a system family, ramps, design options, nor close the document shown: "
     "say so. capture_view returns a view, sheet or region as an image (the model does not "
     "change). On REVIT_BUSY from a dialog, get_dialog reads it; answer_dialog presses only "
@@ -952,7 +948,8 @@ def annotations(spec: ToolSpec) -> ToolAnnotations:
 def main_serve(toolsets: frozenset[str] | None = None, on_demand: bool = False) -> int:
     from .share import start_background
 
-    pool = ClientPool()
+    # ADR-054: the session starts in config.json's default_mode (Loki unless the user changed it).
+    pool = ClientPool(modes=ModeState.starting())
     start_background()  # ADR-047: the field share, when this machine has one; never raises
     try:
         build_server(pool, toolsets, on_demand).run(transport="stdio")

@@ -44,7 +44,7 @@ from . import discovery as _discovery
 from . import jobs as _jobs
 from .discovery import Instance
 from .errors import RiftError
-from .mode import ModeState
+from .mode import HEIMDALL, HEIMDALL_RULES, ModeState
 from .transport import pipe
 
 CallFn = Callable[..., pipe.PipeResponse]
@@ -272,6 +272,9 @@ class RevitClient:
             # No retry and no automatic re-lease: the next tool call leases again and gets
             # PAUSED again while the pause holds.
             self._lease_until = None
+        elif code == "MODE_CHANGED" and self.modes is not None and self.modes.mode == HEIMDALL:
+            # ADR-054: the rules of Heimdall arrive when Heimdall comes into force.
+            details = {**(details or {}), "rules": HEIMDALL_RULES}
         raise RiftError(code, str(err.get("message") or code), details)
 
     # -- lease ----------------------------------------------------------------------------

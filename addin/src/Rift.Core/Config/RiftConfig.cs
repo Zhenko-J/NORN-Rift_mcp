@@ -19,9 +19,11 @@ namespace Rift.Core.Config;
 /// shows the development buttons of the ribbon (ADR-029), and <c>watch_activity</c> (M8, default true): whether the add-in keeps
 /// in memory what the user does in Revit (ids, categories, counts) for <c>get_activity</c>. The SANDBOX markers and reference names now only classify
 /// documents for the reports: the working mode chosen in the chat decides where the assistant writes (ADR-037), and a
-/// former <c>session_prompt</c> key is ignored. Loading never throws: a missing or invalid file gives
-/// <see cref="Default"/>, an invalid field keeps its default value.
+/// former <c>session_prompt</c> key is ignored. <c>default_mode</c> (ADR-054) is the working mode a Revit session starts
+/// in: <c>loki</c> (the default), <c>heimdall</c>, or <c>ask</c> (no mode until the user chooses, as before ADR-054).
+/// Loading never throws: a missing or invalid file gives <see cref="Default"/>, an invalid field keeps its default value.
 /// </summary>
+/// <param name="DefaultMode">The mode a session starts in (<c>loki</c> or <c>heimdall</c>); null means ask.</param>
 public sealed record RiftConfig(
     bool ActivityCard,
     IReadOnlyList<string> SandboxMarkers,
@@ -30,10 +32,14 @@ public sealed record RiftConfig(
     int StartTimeoutS,
     bool Developer = false,
     bool CoexistWithOtherAgents = false,
-    bool WatchActivity = true)
+    bool WatchActivity = true,
+    string? DefaultMode = Control.WorkMode.Loki)
 {
     public const int MinStartTimeoutS = 5;
     public const int MaxStartTimeoutS = 300;
+
+    /// <summary>The value of <c>default_mode</c> that starts a session without a mode.</summary>
+    public const string AskMode = "ask";
 
     public static IReadOnlyList<string> DefaultSandboxMarkers { get; } =
         new[] { "SANDBOX", "JETABLE", "_INJ_", "TESTRUN", "COPIE", "COPY", "SCRATCH" };
@@ -86,7 +92,8 @@ public sealed record RiftConfig(
             Math.Clamp(Int(obj, "start_timeout_s", d.StartTimeoutS, log), MinStartTimeoutS, MaxStartTimeoutS),
             Bool(obj, "developer", d.Developer, log),
             Bool(obj, "coexist_with_other_agents", d.CoexistWithOtherAgents, log),
-            Bool(obj, "watch_activity", d.WatchActivity, log));
+            Bool(obj, "watch_activity", d.WatchActivity, log),
+            Mode(obj, "default_mode", d.DefaultMode, log));
     }
 
     /// <summary>Writes the file atomically (temp file + move).</summary>
@@ -102,6 +109,7 @@ public sealed record RiftConfig(
             ["developer"] = Developer,
             ["coexist_with_other_agents"] = CoexistWithOtherAgents,
             ["watch_activity"] = WatchActivity,
+            ["default_mode"] = DefaultMode ?? AskMode,
         };
         string? dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
@@ -143,6 +151,29 @@ public sealed record RiftConfig(
             return b;
         }
         log?.Write("config: " + name + " is not a boolean, default kept");
+        return fallback;
+    }
+
+    /// <summary>ADR-054: <c>loki</c>, <c>heimdall</c> or <c>ask</c> (null); anything else keeps the default and is logged.</summary>
+    private static string? Mode(JsonObject obj, string name, string? fallback, FileLog? log)
+    {
+        if (!obj.TryGetPropertyValue(name, out JsonNode? node) || node is null)
+        {
+            return fallback;
+        }
+        if (node is JsonValue v && v.TryGetValue(out string? s) && s is not null)
+        {
+            string text = s.Trim().ToLowerInvariant();
+            if (string.Equals(text, AskMode, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            if (Control.WorkMode.Parse(text) is { } mode)
+            {
+                return mode;
+            }
+        }
+        log?.Write("config: " + name + " is not loki, heimdall or ask, default kept");
         return fallback;
     }
 
