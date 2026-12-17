@@ -64,7 +64,7 @@ from workshop scripts written before the current script contract (already noted 
 
 ### Phase 6: Loki by default, Heimdall on request
 
-**Status (2026-12-17): implemented on branch `pro-grade/default-mode`, ADR-054. Not played in Revit.** What was built differs from the table below on four points, after the maintainer's decision on point 1 of section 5:
+**Status (2026-12-17): implemented, ADR-054. Played in Revit 2026.3 on 2026-12-17 (add-in 1.1.0+3edb4f0): a session starts in Loki, nothing is asked.** What was built differs from the table below on four points, after the maintainer's decision on point 1 of section 5:
 
 | Row | Planned | Built |
 |---|---|---|
@@ -98,7 +98,7 @@ Expected: about 102 questions become at most 49 (minus 52 %): 21 mode questions 
 
 ### Phase 8: precision
 
-**Status (2026-12-17): done (ADR-057), not played in Revit.** Differences with the table: 8.2 adds a `kind` field, no new
+**Status (2026-12-17): done (ADR-057). Played in Revit 2026.3 the same day on a throw-away project from the stock metric template (four walls, a room, a sheet, a schedule, a 3D view): `selftest --tools` passes 191 tools, skips 72 (AutoCAD, MEP, structure and worksharing content the model lacks) and reports 14 refusals, each a sentence about that model. Of the 36 tool scripts changed, 25 pass, 9 are skipped and 2 refuse with a sentence (`set_filter_overrides`, `remove_parameter_binding`). Refusals read in Revit: `kind: ambiguous` with its candidates, `kind: api_limit` with its alternative. Still open: `remove_parameter_binding` refuses a parameter Revit will not unbind without a `kind`; the 9 skipped scripts need a richer model.** Differences with the table: 8.2 adds a `kind` field, no new
 error code (point 4); 8.4 keeps the arguments and states the limit; 8.6 for `run_modify` says the script opens its own
 transactions (the run holds only a group); 8.7 is warnings only (point 5), and writing outside a transaction has no rule.
 About 1,300 refusals written directly in tool scripts still have no `kind`. The failure rate after the change is not
