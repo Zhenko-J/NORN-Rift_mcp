@@ -521,6 +521,14 @@ public sealed class RunQueryOp : IOperationHandler
             result["outcome"] = "error";
             result["reason"] = "script_error";
             code = ErrorCodes.ScriptError;
+            if (run.Error.Refusal is { } refusal)
+            {
+                // A typed refusal (ToolRefusal): kind, and argument, candidates or alternative, beside the error.
+                foreach (KeyValuePair<string, JsonNode?> field in refusal)
+                {
+                    result[field.Key] = field.Value?.DeepClone();
+                }
+            }
             message = Sanitizer.Sanitize(run.Error.Type, 64) + (run.Error.Line is int line ? " at line " + line.ToString(CultureInfo.InvariantCulture) : string.Empty)
                 + (modify is null ? string.Empty : "; everything was rolled back");
         }

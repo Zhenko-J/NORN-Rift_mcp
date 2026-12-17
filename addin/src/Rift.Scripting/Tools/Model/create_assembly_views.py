@@ -14,7 +14,8 @@ found = [a for a in instances if is_id(ref) and iid(a.Id) == int(ref)]
 if not found:
     found = [a for a in instances if a.AssemblyTypeName == str(ref)]
 if len(found) != 1:
-    raise ValueError("assembly '%s' %s: pass the instance id (list_assemblies)" % (ref, "is ambiguous" if found else "not found"))
+    raise refusal("ambiguous" if found else "not_found", "assembly '%s' %s: pass the instance id (list_assemblies)"
+                  % (ref, "is ambiguous" if found else "not found"), candidates=candidate_rows(found) if found else None)
 assembly = found[0]
 if not assembly.AllowsAssemblyViewCreation():
     raise ValueError("assembly %d does not allow views yet: keep create_assembly first (dry_run false), then call again"

@@ -15,7 +15,7 @@ at = arg("at_mm")
 if all_enclosed and at is not None:
     raise ValueError("pass either at_mm (one %s) or all_enclosed (one per enclosed circuit), not both" % kind)
 if not all_enclosed and at is None:
-    raise ValueError("at_mm is required (or pass all_enclosed true)")
+    raise bad_argument("at_mm is required (or pass all_enclosed true)")
 name = clean_text(arg("name"), 200) if arg("name") else None
 number = clean_text(arg("number"), 100) if arg("number") else None
 if all_enclosed and number:

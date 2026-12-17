@@ -16,7 +16,7 @@ specs = list(Units.GetModifiableSpecs())
 def forge(ref, cls, candidates, what):
     text = str(ref or "").strip()
     if not text:
-        raise ValueError("%s is required" % what)
+        raise bad_argument("%s is required" % what)
     try:
         f = getattr(cls, text)
         if isinstance(f, ForgeTypeId):
@@ -34,7 +34,7 @@ def forge(ref, cls, candidates, what):
             pass
         if c.TypeId == text or (label or "").lower() == text.lower() or c.TypeId.split(":")[-1].split("-")[0] == text.lower():
             return c
-    raise ValueError("%s '%s' not found here (get_project_standards kind units lists the specs)" % (what, text))
+    raise refusal("not_found", "%s '%s' not found here (get_project_standards kind units lists the specs)" % (what, text))
 
 
 units = doc.GetUnits()

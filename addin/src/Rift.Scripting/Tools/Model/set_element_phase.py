@@ -55,7 +55,7 @@ for el in els:
         continue
     plan.append((el, pc, pd, old_c, old_d, new_c, new_d))
 if not plan and not skipped:
-    raise ValueError("element_ids is required")
+    raise bad_argument("element_ids is required")
 
 with tx("set_element_phase"):
     for el, pc, pd, old_c, old_d, new_c, new_d in plan:

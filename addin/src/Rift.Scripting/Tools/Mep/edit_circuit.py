@@ -35,8 +35,9 @@ def find_circuit(ref):
     if len(found) == 1:
         return found[0]
     if len(found) > 1:
-        raise ValueError("circuit '%s' is ambiguous (%d circuits): pass its id" % (text, len(found)))
-    raise ValueError("circuit '%s' not found" % text)
+        raise refusal("ambiguous", "circuit '%s' is ambiguous (%d circuits): pass its id" % (text, len(found)),
+                      candidates=candidate_rows(found))
+    raise refusal("not_found", "circuit '%s' not found" % text)
 
 
 es = find_circuit(arg("circuit", required=True))

@@ -18,10 +18,10 @@ if rev is None:
     text = str(rev_ref)
     match = [r for r in revs if r.RevisionNumber == text or r.Description == text]
     if len(match) > 1:
-        raise ValueError("revision '%s' is ambiguous: pass its id" % text)
+        raise refusal("ambiguous", "revision '%s' is ambiguous: pass its id" % text, candidates=candidate_rows(match))
     rev = match[0] if match else None
 if rev is None:
-    raise ValueError("revision '%s' not found (id, sequence number, revision number or description; list_revisions)" % rev_ref)
+    raise refusal("not_found", "revision '%s' not found (id, sequence number, revision number or description; list_revisions)" % rev_ref)
 if rev.Issued:
     raise ValueError("revision %s is issued: Revit does not add clouds to an issued revision (un-issue it first)"
                      % rev.RevisionNumber)
