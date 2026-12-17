@@ -1,14 +1,34 @@
 # Pro grade: audit and improvement plan
 
-Opened 2026-12-17. **Proposal, nothing here is decided.** A point becomes a decision only when it is written as
-an ADR in `docs/DECISIONS.md`. Nothing was changed in the code, the configuration or the GitHub settings while
-writing this file.
+Opened 2026-12-17. Sections 1 to 7 are the audit as written that day, before any change; section 0 says what was
+done since. A point becomes a decision only when it is written as an ADR in `docs/DECISIONS.md`.
 
 Scope: the RIFT repository as a product (context cost of the tool catalogue, repository hygiene, distribution,
 README and docs, proof of use). Out of scope: new Revit features, the ribbon, the other add-ins of the suite.
 
 Inputs reused: `docs/benchmark/2026-12-17-github-survey.md` (field survey),
 `docs/benchmark/2026-10-16-comparison.md`, `docs/plans/tool-catalogue/00-status.md`, ADR-042 and ADR-043.
+
+## 0. Status (2026-12-17)
+
+Carried out on branch `pro-grade/phases-1-8`, outside Revit only. Decisions: ADR-055 to ADR-058.
+
+| Rows | State |
+|---|---|
+| 0.2 | topics added; homepage and social image not set |
+| 0.4, 0.5 | done; PR #1 closed, `main` already locked a newer version |
+| 1.1 to 1.5 | done: 608,025 to about 406,000 bytes (the 566,363 below left out the output schemas). S3 confirmed: an unknown key was ignored |
+| 2.4, 2.5 | done |
+| 3.1, 3.3, 3.4 | written; the release workflow has never run |
+| 4.1, 4.2, 4.4, 4.6 | done; the README is 14 KB, above the 12 KB aimed at, because nothing was dropped |
+| 0.1 | not needed: the work was cut from `main` |
+| 0.3, 0.6, 3.2 | left to the maintainer: branch protection, deletion of branches, tag and release |
+| 2.1, 2.2, 2.6 | open: needs a measurement in each client |
+| 2.3 | not done: a generic `call_tool` would carry every write past the client's permission list (ADR-056) |
+| 3.5 | open: maturity wording (point 5) |
+| 3.6 | open: after the first PyPI release |
+| 4.3, 5.1 to 5.4 | open: need Revit sessions |
+| 4.5 | not done: moves about 90 files and their links while other branches are open |
 
 ## 1. Measurements
 

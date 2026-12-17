@@ -78,7 +78,7 @@ uv run --directory server ruff check .
 uv run --directory server rift-mcp tools --check
 ```
 
-At HEAD there are 3,845 xUnit tests and 812 pytest tests. The xUnit tests compile every embedded script under IronPython 3.4 with the allowed imports only, check that reads open no transaction and writes do, check every script against the Revit API names that differ between 2025, 2026 and 2027 (`ScriptApiYearsTests`), and check routing. On the server, `test_fragments.py` walks every M8 fragment and `test_fragments_integration.py` checks what no single fragment can (names and lint codes declared once, routing between Revit and AutoCAD, the instructions' budget). The pytest suite includes end-to-end runs of the real CPython client against the real pipe listener in `Rift.PipeHost`. Behaviour inside Revit is checked with `rift-mcp selftest` on a SANDBOX copy and recorded in the milestone status files.
+On 2026-12-17 there were 4,082 xUnit tests and 1,050 pytest tests. The xUnit tests compile every embedded script under IronPython 3.4 with the allowed imports only, check that reads open no transaction and writes do, check every script against the Revit API names that differ between 2025, 2026 and 2027 (`ScriptApiYearsTests`), and check routing. On the server, `test_fragments.py` walks every M8 fragment and `test_fragments_integration.py` checks what no single fragment can (names and lint codes declared once, routing between Revit and AutoCAD, the instructions' budget). The pytest suite includes end-to-end runs of the real CPython client against the real pipe listener in `Rift.PipeHost`. Behaviour inside Revit is checked with `rift-mcp selftest` on a SANDBOX copy and recorded in the milestone status files.
 
 **CI** (`.github/workflows/ci.yml`) runs four jobs:
 

@@ -16,7 +16,7 @@ Since M8 (ADR-043) a domain of tools is one server module, `server/src/rift_mcp/
 
 In Revit, a non-modal **activity card** shows when a client connects and when each call ends. It shows the MCP tool name and the error code the client received, never script text or model data. You can turn it off from **status**. The **history** button lists every call of the session (tool, result, error code, duration and, for a write, what it added, modified or deleted). The RIFT panel has four buttons: **server on**, **status**, **mode** (switches Heimdall / Loki; the chat can switch it too, the last choice wins) and **history**; the tool catalogue opens from **status**. Baked commands are reviewed in the chat: the assistant shows you the script, and accepts it (`accept_baked_tool`) or rejects it only on your answer.
 
-The wire protocol is documented in [docs/PROTOCOL.md](PROTOCOL.md), with a normative pipe description in [shared/schemas/transport-pipe.md](../shared/schemas/transport-pipe.md). The architecture decisions (ADR-001 to ADR-044) are in [docs/DECISIONS.md](DECISIONS.md).
+The wire protocol is documented in [docs/PROTOCOL.md](PROTOCOL.md), with a normative pipe description in [shared/schemas/transport-pipe.md](../shared/schemas/transport-pipe.md). The architecture decisions (ADR-001 to ADR-058) are in [docs/DECISIONS.md](DECISIONS.md).
 
 ## Requirements in detail
 

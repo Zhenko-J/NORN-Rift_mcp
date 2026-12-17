@@ -1,7 +1,7 @@
 # Pro grade: default mode, confirmations, precision
 
-Opened 2026-12-17. **A proposal: phases 7 and 8 are not decided and none of their code is written.** Phase 6 was
-decided and implemented the same day (point 1 of section 5, ADR-054; see its status below). Complements
+Opened 2026-12-17. Phases 6, 7 and 8 were carried out the same day, outside Revit only (ADR-054, ADR-056,
+ADR-057); each phase has its status below. Complements
 `01-audit-and-plan.md` (phases 0 to 5); the actions below are numbered 6.x to 8.x so both files can be read
 together.
 
@@ -84,6 +84,9 @@ from workshop scripts written before the current script contract (already noted 
 
 ### Phase 7: fewer questions
 
+**Status (2026-12-17): 7.1 and 7.2 done (ADR-056), 7.3 not done** (no reliable signal from the client). The `loki`
+profile asks before 12 tools. The expected drop in questions is not measured yet.
+
 | # | Action | Element touched | Finding | Expected effect | How to verify | Effort | Risk |
 |---|---|---|---|---|---|---|---|
 | 7.1 | Generated permission list: `close_background_document` moves from "ask" to "allow" in every profile (it cannot close a document the user opened) | registry risk of the tool, `permissions --write` | C1 | minus 23 questions in 14 days | `permissions --check`; the tool still refuses a foreign handle (existing test) | S | low |
@@ -94,6 +97,12 @@ Expected: about 102 questions become at most 49 (minus 52 %): 21 mode questions 
 20 deletions and closings, 3 worksharing operations and 26 scripts that delete stay, by choice.
 
 ### Phase 8: precision
+
+**Status (2026-12-17): done (ADR-057), not played in Revit.** Differences with the table: 8.2 adds a `kind` field, no new
+error code (point 4); 8.4 keeps the arguments and states the limit; 8.6 for `run_modify` says the script opens its own
+transactions (the run holds only a group); 8.7 is warnings only (point 5), and writing outside a transaction has no rule.
+About 1,300 refusals written directly in tool scripts still have no `kind`. The failure rate after the change is not
+measured: run `field-report` after two weeks of use.
 
 | # | Action | Element touched | Finding | Expected effect | How to verify | Effort | Risk |
 |---|---|---|---|---|---|---|---|

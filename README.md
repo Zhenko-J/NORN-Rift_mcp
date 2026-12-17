@@ -147,6 +147,7 @@ The add-in publishes a discovery record and a secret under `%LOCALAPPDATA%\rift\
 | [docs/REFERENCE.md](docs/REFERENCE.md) | How it works in detail, Revit years, prompts and resources, configuration, CLI |
 | [docs/SAFETY.md](docs/SAFETY.md) | Full safety model, security status and known limitations |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error codes and fixes, logs for support |
+| [docs/CONTEXT-COST.md](docs/CONTEXT-COST.md) | What the tool list costs a client, and how to start with fewer tools |
 | [docs/COMPARISON.md](docs/COMPARISON.md) | Benchmark against other Revit MCP servers |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Done, pending acceptance, next, later |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Rules, privacy, workflow, repository layout, build and test, CI |

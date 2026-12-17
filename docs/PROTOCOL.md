@@ -128,6 +128,15 @@ Additive: no new code, no new `op`, no protocol version. A typed tool that refus
 
 `capture.view` refuses a `view` it cannot resolve with `BAD_REQUEST`, as before, and now puts `kind` (`not_found` or `ambiguous`) and `candidates` in the error's `details`.
 
+## Details added by the server (ADR-057)
+
+The server adds these keys to the `details` of an error it passes on to the client; they never travel on the pipe, except a `retry_after_s` the add-in sent itself, which is kept.
+
+| Key | On | Content |
+|---|---|---|
+| `retry_after_s` | `TARGET_BUSY`, `REVIT_BUSY`, `ACAD_BUSY` | seconds to wait before calling again. For a busy pipe the server has already waited up to 6 s, and sends again only a request that was never written |
+| `same_failure` | an identical call that failed the same way before | `times`, `run_id` when there is one, `note`: change the approach, do not resend |
+
 ## Error codes
 
 Add-in: `BAD_REQUEST, INTERNAL, UNAUTHORIZED, PROTOCOL_MISMATCH, PAYLOAD_TOO_LARGE, RATE_LIMITED, LEASE_HELD, PAUSED, REVIT_BUSY, ACAD_BUSY, LISTENER_DEAD, AGENT_CONFLICT, MODE_REQUIRED, MODE_CHANGED, FILE_EXISTS, HASH_MISMATCH, EXPORT_FAILED, EXPORTER_UNAVAILABLE, NO_DOCUMENT, DOCUMENT_MISMATCH, EXPECTED_DOCUMENT_REQUIRED, CONFIRM_TITLE_MISMATCH, SCRIPT_ERROR, TIMEOUT, CANCELLED, TIMEOUT_UNAVAILABLE, JOB_NOT_FOUND, NO_DIALOG, DIALOG_CHANGED, DIALOG_REFUSED` (the last three: M8, `dialog.answer`). Rollback reasons returned as codes with the whole run result: `WRITE_IN_QUERY` (`mode: query`, ADR-025), `OTHER_DOCUMENT_WRITE` (`mode: modify`: the script wrote into another open document of the user, `reason: other_document_write`, or a document it owned could not be closed, `reason: owned_document_left_open`; nothing is kept, F-R15/F-R14 as narrowed by ADR-041).
