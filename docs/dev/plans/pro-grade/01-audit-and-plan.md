@@ -27,7 +27,7 @@ Carried out outside Revit only, merged into `main` on 2026-12-17 (b07a6b9). Deci
 | 2.3 | not done: a generic `call_tool` would carry every write past the client's permission list (ADR-056) |
 | 3.5 | open: maturity wording (point 5) |
 | 3.6 | open: after the first PyPI release |
-| 4.3, 5.1 to 5.4 | open: need Revit sessions |
+| 4.3, 5.1 to 5.4 | open: need Revit sessions (the changed tool scripts were played on 2026-12-17, see the status of phase 8 in `02-default-mode-confirmations-precision.md`) |
 | 4.5 | done: `plans`, `handoff` and `map` are under `docs/dev/`, `prototypes/` under `tools/`; `docs/benchmark/` stays, `docs/COMPARISON.md` quotes it |
 
 Correction: finding P1 below is wrong. It repeated a stale sentence of the README; M8 had a second acceptance in Revit
