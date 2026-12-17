@@ -282,9 +282,12 @@ def operation(
     destructive: bool = False,
     hosts: tuple[str, ...] = ("revit",),
     status: Status = "implemented",
+    client_allow: bool = False,
 ) -> ToolSpec:
     """An add-in operation (``op: tool {name: <op>}``) outside the script guards; declare its
-    arguments in ``Fragment.ops[name]``. ``risk="auto"`` only for a fixed read (``read_only``)."""
+    arguments in ``Fragment.ops[name]``. ``risk="auto"`` only for a fixed read (``read_only``).
+    ``client_allow``: an ``ask`` operation the generated client permission list allows, because
+    it touches only what RIFT made itself."""
     return ToolSpec(
         name,
         WAVE,
@@ -298,6 +301,7 @@ def operation(
         origin=origin or ("rift",),
         status=status,
         hosts=hosts,
+        client_allow=client_allow,
     )
 
 

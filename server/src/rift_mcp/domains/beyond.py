@@ -189,6 +189,9 @@ FRAGMENT = Fragment(
             "any other document, one shown in Revit, or one with unsaved changes unless "
             "discard_changes.",
             "fleet.close",
+            # It closes nothing the user opened (the add-in refuses any other handle): the
+            # generated permission list allows it, in every profile.
+            client_allow=True,
         ),
         operation(
             "get_activity",

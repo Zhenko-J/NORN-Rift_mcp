@@ -10,12 +10,85 @@ the assistant lists the others (``list_toolsets``) and switches them on (``enabl
 What this never does: hide a toolset of the core (the safety tools stay listed), change a risk or
 an annotation, or touch the permission list (generated from the registry, it still covers every
 tool). A tool switched off is not served until it is switched on again.
+
+``serve --profile <name>`` (``SERVE_PROFILES``) names such a start-up list for people who do not
+know toolset names: the core and the toolsets of one kind of work, the others one
+``enable_toolsets`` away. The ``read`` profile is of another kind: every toolset, and of each only
+the tools annotated read-only; what it leaves out (the write tools of the core included) is not
+served at all in that session.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 from typing import Any
+
+
+@dataclass(frozen=True)
+class ServeProfile:
+    """A named start-up surface: ``toolsets`` beside the core (None: every toolset), and whether
+    only the tools annotated read-only are served."""
+
+    line: str
+    toolsets: frozenset[str] | None = None
+    read_only: bool = False
+
+
+#: ``rift-mcp serve --profile``. The names of toolsets are checked against the registry by
+#: ``test_domain_know.py``; ``elements`` is in every Revit profile (find and read come first).
+SERVE_PROFILES: dict[str, ServeProfile] = {
+    "read": ServeProfile(
+        "read-only tools of every toolset; no tool that changes anything is served",
+        read_only=True,
+    ),
+    "document": ServeProfile(
+        "drawings and issue: views, sheets, view templates, filters, annotation, schedules, "
+        "revisions, exports",
+        frozenset(
+            {
+                "elements",
+                "views and sheets",
+                "sheets",
+                "view templates",
+                "filters and graphics",
+                "annotation",
+                "schedules",
+                "organisation",
+                "exports",
+            }
+        ),
+    ),
+    "model": ServeProfile(
+        "architectural modelling: levels, grids, walls, floors, roofs, stairs, rooms, families, "
+        "materials, parameters",
+        frozenset(
+            {"elements", "model", "families", "rooms", "materials", "parameters", "geometry"}
+        ),
+    ),
+    "mep": ServeProfile(
+        "MEP: systems, segments, fittings, circuits, sizes, with families, parameters and clashes",
+        frozenset({"elements", "mep", "families", "parameters", "geometry"}),
+    ),
+    "structure": ServeProfile(
+        "structure: framing, foundations, rebar, loads, with levels, grids, walls and floors",
+        frozenset({"elements", "structure", "model", "families", "parameters", "geometry"}),
+    ),
+    "autocad": ServeProfile(
+        "AutoCAD drawings: the acad_ tools beside the core", frozenset({"autocad"})
+    ),
+}
+
+
+def serve_profile(name: str) -> ServeProfile:
+    """The profile ``name`` (case ignored), or ValueError with the list of profiles."""
+    profile = SERVE_PROFILES.get(str(name).strip().lower())
+    if profile is None:
+        raise ValueError(
+            f"unknown profile {name!r} (profiles: {', '.join(sorted(SERVE_PROFILES))})"
+        )
+    return profile
+
 
 #: One line per toolset; a toolset without one is described by its first tools.
 LINES: dict[str, str] = {
@@ -55,20 +128,37 @@ LINES: dict[str, str] = {
 class SessionToolsets:
     """The toolsets a server lists now; tools switched off are kept to be listed again."""
 
-    def __init__(self, mcp: Any, always: frozenset[str], initial: frozenset[str] | None) -> None:
+    def __init__(
+        self,
+        mcp: Any,
+        always: frozenset[str],
+        initial: frozenset[str] | None,
+        read_only: bool = False,
+    ) -> None:
         from ..registry import TOOLS
 
         self.mcp = mcp
         self.always = always
-        self.mode = "all" if initial is None else "narrowed"
+        self.mode = "all" if initial is None and not read_only else "narrowed"
+        #: The name of the ``serve --profile`` this session started with, if any.
+        self.profile: str | None = None
         served = {t.name for t in mcp._tool_manager.list_tools()}
         #: tool name -> toolset, for every tool this server serves (listed or not).
         self.toolset_of: dict[str, str] = {t.name: t.toolset for t in TOOLS if t.name in served}
         self.hidden: dict[str, Any] = {}
+        #: Tools a read-only profile left out: hidden for the whole session, the core's included.
+        self.locked: frozenset[str] = frozenset()
         if initial is not None:
             keep = initial | always
             for name, toolset in self.toolset_of.items():
                 if toolset not in keep:
+                    self.hidden[name] = mcp._tool_manager.get_tool(name)
+                    mcp.remove_tool(name)
+        if read_only:
+            reads = {t.name for t in TOOLS if t.read_only}
+            self.locked = frozenset(n for n in self.toolset_of if n not in reads)
+            for name in self.locked:
+                if name not in self.hidden:
                     self.hidden[name] = mcp._tool_manager.get_tool(name)
                     mcp.remove_tool(name)
 
@@ -93,7 +183,7 @@ class SessionToolsets:
                     "line": line,
                 }
             )
-        return {
+        out: dict[str, Any] = {
             "ok": True,
             "mode": self.mode,
             "toolsets": rows,
@@ -101,6 +191,15 @@ class SessionToolsets:
             "tools_total": len(self.toolset_of),
             "note": "enable_toolsets lists more tools; the core toolsets are always listed",
         }
+        if self.profile:
+            out["profile"] = self.profile
+        if self.locked:
+            out["note"] = (
+                "read-only surface (serve --profile read): only tools annotated read-only are "
+                "served in this session; to change the model the user restarts the server "
+                "without that profile"
+            )
+        return out
 
     def _check(self, toolsets: list[str]) -> list[str]:
         from ..errors import RiftError
@@ -123,7 +222,7 @@ class SessionToolsets:
         names = set(self._check(toolsets))
         added = []
         for name, toolset in self.toolset_of.items():
-            if toolset in names and name in self.hidden:
+            if toolset in names and name in self.hidden and name not in self.locked:
                 self.mcp._tool_manager._tools[name] = self.hidden.pop(name)
                 added.append(name)
         return sorted(added)
@@ -158,15 +257,31 @@ _SESSION: SessionToolsets | None = None
 
 
 def attach(
-    mcp: Any, always: frozenset[str], toolsets: frozenset[str] | None, on_demand: bool
+    mcp: Any,
+    always: frozenset[str],
+    toolsets: frozenset[str] | None,
+    on_demand: bool,
+    profile: str | None = None,
 ) -> SessionToolsets:
     """Called by ``server.build_server`` once every tool is registered: narrows the list (start-up
-    ``--toolsets``, or the core only with ``on_demand``) and announces ``tools.listChanged``."""
+    ``--toolsets``, a ``--profile``, or the core only with ``on_demand``) and announces
+    ``tools.listChanged``. A profile's toolsets add to ``toolsets``; an unknown profile is a
+    ValueError that names the profiles."""
     from mcp.server.lowlevel.server import NotificationOptions
 
     global _SESSION
+    chosen = serve_profile(profile) if profile else None
+    if chosen is not None and chosen.toolsets is not None:
+        toolsets = chosen.toolsets | (toolsets or frozenset())
     initial = frozenset() if on_demand else toolsets
-    session = SessionToolsets(mcp, always, initial if (on_demand or toolsets) else None)
+    session = SessionToolsets(
+        mcp,
+        always,
+        initial if (on_demand or toolsets) else None,
+        read_only=bool(chosen and chosen.read_only),
+    )
+    if chosen is not None:
+        session.profile = str(profile).strip().lower()
     if on_demand:
         session.mode = "on_demand"
     low = mcp._mcp_server
@@ -199,6 +314,12 @@ async def _notify() -> bool:
         return False
     return True
 
+
+#: What a tool left out by a read-only profile answers, wherever it is named.
+NOT_SERVED_READ_ONLY = (
+    "not served in this session: serve --profile read serves read-only tools only (the user "
+    "restarts the server without that profile to change the model)"
+)
 
 #: A search answers at most this many tools; the rest is counted, not listed.
 SEARCH_LIMIT = 25
@@ -259,7 +380,10 @@ def search_tools(query: str) -> dict[str, Any]:
         )
     rows.sort(key=lambda r: (r[0], r[1]))
     tools = [r[2] for r in rows[:SEARCH_LIMIT]]
-    to_enable = sorted({t["toolset"] for t in tools if not t["listed"]})
+    locked = [t["name"] for t in tools if t["name"] in session.locked]
+    to_enable = sorted(
+        {t["toolset"] for t in tools if not t["listed"] and t["name"] not in session.locked}
+    )
     out: dict[str, Any] = {
         "ok": True,
         "query": query.strip(),
@@ -280,6 +404,9 @@ def search_tools(query: str) -> dict[str, Any]:
     if to_enable:
         out["to_enable"] = to_enable
         out["hint"] = "enable_toolsets lists the tools not listed now; describe_tool gives a schema"
+    if locked:
+        out["not_served"] = locked
+        out["not_served_why"] = NOT_SERVED_READ_ONLY
     return out
 
 
@@ -374,7 +501,9 @@ def describe_tool(name: str) -> dict[str, Any]:
         out["example"] = {"tool": spec.name, "arguments": _example(schema)}
     listed = session is None or spec.name not in session.hidden
     out["listed"] = listed and tool is not None
-    if session is not None and spec.name in session.hidden:
+    if session is not None and spec.name in session.locked:
+        out["hint"] = NOT_SERVED_READ_ONLY
+    elif session is not None and spec.name in session.hidden:
         out["hint"] = f"switched off: enable_toolsets(['{spec.toolset}']) lists it again"
     elif tool is None:
         out["hint"] = "not served by this server (status or start-up --toolsets)"
