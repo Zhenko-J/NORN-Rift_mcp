@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
 ### Added
 - **Weight of the tool list** (2026-12-17, ADR-055): `rift-mcp tools --weight [--format md|json]` gives the bytes of the tool list as `tools/list` sends it, per toolset, for the always-served core and in total; a test holds ceilings. [docs/CONTEXT-COST.md](docs/CONTEXT-COST.md) says how to choose a smaller surface.
 - **Serve profiles** (2026-12-17, ADR-056): `rift-mcp serve --profile read|document|model|mep|structure|autocad` serves a named part of the catalogue; `read` serves only read-only tools. Without the flag every tool is listed, as before.
