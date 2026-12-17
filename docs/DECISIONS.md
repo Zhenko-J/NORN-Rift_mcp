@@ -657,3 +657,59 @@ Status: accepted 2026-12-17 (maintainer's decision). Revises ADR-037 on two poin
 5. **Heimdall's rules travel with Heimdall.** They leave the server instructions and are returned as `rules` by `choose_mode` and `get_context` when Heimdall is in force, and in the details of `MODE_CHANGED` when the user switches to Heimdall in Revit. Each Heimdall refusal (`DRY_RUN_FIRST`, `CONFIRM_IN_CHAT`, `PolicyError`) already says what to do next.
 
 **Consequences.** An existing installation changes behaviour at its next start: no question, changes kept at once, assistant scripts unrestricted. `CHANGELOG.md`, `README.md`, `SECURITY.md` and `docs/SAFETY.md` say so and give the one command that restores the question or makes Heimdall the default. The claim "writes are refused until you choose a mode" is no longer true by default and was removed from the docs; what holds in every mode is unchanged: reads are rolled back, a write names its document, a kept change is one undo entry with a receipt, the pipe is signed. `selftest`'s `policy_refuses_without_mode` runs only when no mode is in force. Not chosen: remembering the last choice of the ribbon (a switch made for one risky task would silently become the default), and a server-only default (the ribbon would show "no mode" until the first write). Tests: `ModeGateTests`, `PolicyAndJournalTests` (config key), `test_mode.py` (key, command, rules), `test_fragments_integration.py` (instructions). Not played in Revit when written.
+
+## ADR-055 — The published tool list is lighter than the validation schema; an unknown argument is refused
+
+Status: accepted 2026-12-17 (pro-grade plan, phase 1).
+
+**Context.** `tools/list` weighed 608,025 bytes for 344 tools, about 150k to 170k tokens (estimate) before the first question. A third of it carried nothing: Pydantic `title` keys, `null` branches of optional arguments, two arguments without effect since ADR-037 (`allow_reference`, `policy`) on 176 tools each, and the same long explanation of `expected_document`, `dry_run` and `timeout_s` on every tool. Separately, a misspelt argument was dropped in silence and the tool ran with its default.
+
+**Decision.**
+1. **One function rewrites what a client is given** (`rift_mcp.publish`): no `title`, no `null` branch, the two dead arguments hidden. Validation is untouched: an explicit `null`, `allow_reference` and `policy` are still accepted by the server. The two hidden arguments stay accepted through the next minor version; removing them is a later decision.
+2. **Shared arguments are explained once**, in the server instructions.
+3. **An unknown argument key is refused** with `BAD_REQUEST`, naming the key, the closest known one and the keys the tool takes. Nothing is sent to the add-in. Only first-level keys are checked: the items of `batch` and `for_each_document` are not.
+4. **The weight is held by a test** (`test_weight.py`): the whole list, the always-served core and one tool each have a ceiling. Raising one is a decision made in the change that needs it. `rift-mcp tools --weight` measures it.
+
+**Consequences.** The list went from 608,025 to about 406,000 bytes with one tool more. A client that validates arguments itself against the published schema refuses an explicit `null` and the two hidden keys. An assistant that passed `expected_document` by habit to a tool that takes `document` now gets a named refusal. Every tool is still listed by default: serving only the core by default was not decided, because how each client refreshes its list after `enable_toolsets` has not been measured.
+
+## ADR-056 — Fewer confirmations: `client_allow`, the `loki` permission profile, serve profiles and `read_many`
+
+Status: accepted 2026-12-17 (pro-grade plan, phases 2 and 7). Complements ADR-012.
+
+**Context.** In fourteen days of the maintainer's sessions, 55 calls went to tools the generated client permission list sets to "ask", 23 of them to `close_background_document`, which closes only a document RIFT opened itself. The choice was between a list that asks for every write and one that asks for nothing.
+
+**Decision.**
+1. **`client_allow`.** A tool of risk `ask` may be placed in the "allow" list when it touches only what RIFT made itself. The registry refuses the flag on any other risk. One tool has it: `close_background_document`. Its risk does not change.
+2. **Permission profile `loki`**, between `ask` and `session`: the client asks only before deleting, purging, closing a document or drawing the user opened, synchronising and worksharing (12 tools). The list is written by hand; a test derives every deleting or document-level tool from the registry and fails when one has no decision. The default profile stays `ask`: a profile is the user's choice.
+3. **Serve profiles**: `rift-mcp serve --profile read|document|model|mep|structure|autocad`. `read` is the first surface that hides core tools: no write tool and no free code.
+4. **`read_many`** runs up to ten read-only tools in one call, each through the path of a direct call. It refuses a tool that writes, a read whose risk is not `auto`, a tool that is not listed, and itself.
+
+**Consequences.** `read_many` cannot become a way around the permission list for writes; a user who moved one *read* tool to "ask" by hand is bypassed for that read. A generic `call_tool` was not built: allowed once, it would carry every write past the client's list.
+
+## ADR-057 — A refusal says its kind; the server says when a call is worth repeating
+
+Status: accepted 2026-12-17 (pro-grade plan, phase 8).
+
+**Context.** 12.2 % of 2,804 calls failed over fourteen days. `SCRIPT_ERROR` covered four different things (a bad argument, a name not found or shared, a limit of Revit's API, a real failure), one failing script was sent 30 times, and busy answers gave no delay.
+
+**Decision.**
+1. **`kind` in the details of `SCRIPT_ERROR`**, not new error codes: `bad_argument` (with `argument`), `not_found` and `ambiguous` (with up to five `candidates`), `api_limit` (with `alternative`). No `kind` means a real failure. Additive: the protocol version does not change (`docs/PROTOCOL.md`).
+2. **`same_failure`**: the server remembers, per client and bounded, the calls that failed; an identical call that fails the same way carries the number of times and the note "change the approach, do not resend".
+3. **`retry_after_s`** on busy answers, and up to 6 s of waiting before `TARGET_BUSY`. Only a request that was never written to the pipe is sent again.
+4. **Lint by context**: warnings W012 (family loaded with a transaction open), W013 (document closed with one open), W014 (name never defined). One error, E019: a `run_query` script that builds and commits a transaction is refused with `READ_ONLY_MODE` before Revit is called. The new rules stay warnings until their false positives on real assistant scripts are known.
+5. **The failure rate is measured** by `field-report`, per tool and per code. The target is under 5 %.
+
+**Consequences.** About 1,300 refusals written directly in tool scripts still have no `kind`; the shared helpers, which carry most calls, have one. The read guard inside Revit is unchanged: E019 only saves a round trip. Not played in Revit when written.
+
+## ADR-058 — A release carries installable files
+
+Status: accepted 2026-12-17 (pro-grade plan, phase 3). Complements ADR-022.
+
+**Context.** The only release had no file: installing RIFT needed a clone, the .NET SDK and a build, although the CI already built and hashed the add-in for each Revit year.
+
+**Decision.**
+1. A tag `v<version>` runs `release.yml`: the tag must equal the version in the code, `CHANGELOG.md` must have a section for it, the CI jobs run, and the release receives one zip per Revit year, one for AutoCAD and one `SHA256SUMS.txt`.
+2. `setup.ps1 -FromRelease [version]` installs from those files without the .NET SDK. Every hash is checked before anything is unpacked; a mismatch installs nothing.
+3. The server is published on PyPI by trusted publishing only when the repository variable `PUBLISH_PYPI` is `true`.
+
+**Consequences.** The hash list comes from the same release as the zips: it proves that the download is intact, not who published it. Signing or build provenance (ADR-022) stays open. The workflow had never run when this was written: start it by hand once (a rehearsal that publishes nothing) before the first tag.

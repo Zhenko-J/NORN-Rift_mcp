@@ -189,7 +189,7 @@ async def test_a_typed_tool_that_refuses_says_why_beside_its_sentence() -> None:
         },
     )
     server = build_server(ClientPool(lambda _pid: _client(addin)))
-    result = await server.call_tool("get_view_settings", {"view": "Level 1"})
+    result = await server.call_tool("get_view_settings", {"views": ["Level 1"]})
     items = result if isinstance(result, list) else result[0]
     error = json.loads(items[0].text)["error"]
     assert error["code"] == "SCRIPT_ERROR" and error["message"].startswith(sentence)
