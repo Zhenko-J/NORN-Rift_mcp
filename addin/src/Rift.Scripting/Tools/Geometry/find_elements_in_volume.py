@@ -21,9 +21,10 @@ if room_ref is not None and room_ref != "":
         by_name = [r for r in rooms if (r.get_Parameter(BuiltInParameter.ROOM_NAME).AsString() if r.get_Parameter(BuiltInParameter.ROOM_NAME) else None) == text]
         found = by_number or by_name
         if len(found) > 1:
-            raise ValueError("room '%s' is ambiguous (%d rooms): pass the id" % (text, len(found)))
+            raise refusal("ambiguous", "room '%s' is ambiguous (%d rooms): pass the id" % (text, len(found)),
+                          candidates=candidate_rows(found))
         if not found:
-            raise ValueError("room '%s' not found (by number or name)" % text)
+            raise refusal("not_found", "room '%s' not found (by number or name)" % text)
         room = found[0]
     if room.Category is None or iid(room.Category.Id) != iid(Category.GetCategory(doc, BuiltInCategory.OST_Rooms).Id):
         raise ValueError("element %d is not a room" % iid(room.Id))

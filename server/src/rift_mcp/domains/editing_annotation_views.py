@@ -154,7 +154,8 @@ ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
             "kind",
             Literal["elevation", "coordinate", "slope"],
             "elevation",
-            "spot elevation or spot coordinate (slope is refused: Revit's API cannot create one)",
+            "spot elevation or spot coordinate (slope is always refused: Revit's API cannot "
+            "create one; place spot slopes in Revit)",
         ),
         ("element", Ref, REQUIRED, "element whose face is measured (floor, roof, wall, family...)"),
         ("at_mm", list[Any], REQUIRED, "a point [x, y, z] mm, or a list of points (<= 200)"),
@@ -568,7 +569,8 @@ FRAGMENT = Fragment(
         write(
             "create_spot_dimension",
             "annotation",
-            "Place spot elevations or spot coordinates on an element's faces in a view.",
+            "Place spot elevations or spot coordinates on an element's faces in a view. No spot "
+            "slope: Revit's API cannot create one, kind slope is always refused (kind api_limit).",
         ),
         write(
             "create_revision_cloud",

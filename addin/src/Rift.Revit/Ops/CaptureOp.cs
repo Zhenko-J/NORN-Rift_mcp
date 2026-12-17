@@ -500,15 +500,30 @@ internal sealed class CaptureOp : IToolHandler
         {
             return ResolveView(doc, JsonValue.Create(parsed));
         }
-        Autodesk.Revit.DB.View[] named = new FilteredElementCollector(doc).OfClass(typeof(Autodesk.Revit.DB.View)).Cast<Autodesk.Revit.DB.View>()
-            .Where(x => !x.IsTemplate && (string.Equals(x.Name, text, StringComparison.Ordinal)
-                || (x is ViewSheet sheet && string.Equals(sheet.SheetNumber, text, StringComparison.Ordinal))))
+        Autodesk.Revit.DB.View[] views = new FilteredElementCollector(doc).OfClass(typeof(Autodesk.Revit.DB.View)).Cast<Autodesk.Revit.DB.View>()
+            .Where(x => !x.IsTemplate)
             .ToArray();
-        return named.Length switch
+        Autodesk.Revit.DB.View[] named = views
+            .Where(x => string.Equals(x.Name, text, StringComparison.Ordinal)
+                || (x is ViewSheet sheet && string.Equals(sheet.SheetNumber, text, StringComparison.Ordinal)))
+            .ToArray();
+        if (named.Length == 1)
         {
-            1 => named[0],
-            0 => throw new OperationException(ErrorCodes.BadRequest, "view or sheet '" + Sanitizer.Sanitize(text, 120) + "' not found", refused: true),
-            _ => throw new OperationException(ErrorCodes.BadRequest, "view '" + Sanitizer.Sanitize(text, 120) + "' is ambiguous; pass its id", refused: true),
-        };
+            return named[0];
+        }
+        // The refusal says why, as a tool script does (ToolRefusal): the views whose name is close on a miss, the views
+        // that tie otherwise, at most five, in the details (the message reaches the activity card: no model data in it).
+        if (named.Length == 0)
+        {
+            IReadOnlyList<Autodesk.Revit.DB.View> close = ToolRefusal.Closest(views, x => x is ViewSheet s ? s.SheetNumber + " - " + s.Name : x.Name, text);
+            throw new OperationException(ErrorCodes.BadRequest, "view or sheet '" + Sanitizer.Sanitize(text, 120) + "' not found"
+                + (close.Count > 0 ? "; the details list " + close.Count.ToString(CultureInfo.InvariantCulture) + " close names with their ids (candidates)" : string.Empty),
+                ToolRefusal.Details(ToolRefusal.NotFound, close.Select(Candidate)), refused: true);
+        }
+        throw new OperationException(ErrorCodes.BadRequest, "view '" + Sanitizer.Sanitize(text, 120) + "' is ambiguous (" + named.Length.ToString(CultureInfo.InvariantCulture)
+            + " views share the name); pass its id (the details list them, five at most: candidates)",
+            ToolRefusal.Details(ToolRefusal.Ambiguous, named.Select(Candidate)), refused: true);
     }
+
+    private static (long Id, string? Name, string? Type) Candidate(Autodesk.Revit.DB.View view) => (view.Id.Value, view.Name, view.ViewType.ToString());
 }

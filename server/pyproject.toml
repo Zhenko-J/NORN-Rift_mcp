@@ -20,6 +20,13 @@ dependencies = [
   "parso>=0.8.4",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Zhenko-J/NORN-Rift_mcp"
+Documentation = "https://github.com/Zhenko-J/NORN-Rift_mcp/blob/main/INSTALL.md"
+Repository = "https://github.com/Zhenko-J/NORN-Rift_mcp"
+Issues = "https://github.com/Zhenko-J/NORN-Rift_mcp/issues"
+Changelog = "https://github.com/Zhenko-J/NORN-Rift_mcp/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.16", "anyio>=4"]
 

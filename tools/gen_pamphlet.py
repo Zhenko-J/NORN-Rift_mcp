@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs" / "pamphlet" / "tools.json"
 TARGET = ROOT / "docs" / "pamphlet" / "index.html"
 
-# The ribbon is designed in docs/plans/ui-ribbon/00-status.md; keep this list in step with it.
+# The ribbon is designed in docs/dev/plans/ui-ribbon/00-status.md; keep this list in step with it.
 RIBBON = (
     ("server", "on / off", "pause the server: the lease is revoked, calls get PAUSED", "M5"),
     ("server", "status", "client, pipe, log, activity card switch", "M1"),

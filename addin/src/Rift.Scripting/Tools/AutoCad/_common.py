@@ -146,10 +146,20 @@ def summary(space, layout, ent):
 # ---- M8 (ADR-044): arguments, pages and writes ------------------------------------------------------------------
 
 
+def bad_argument(message, argument=None):
+    """A refusal that says its kind, as in the Revit prelude: a ValueError carrying `rift_refusal`, which the add-in
+    copies into the details of SCRIPT_ERROR (kind bad_argument, with the argument when it is known)."""
+    e = ValueError(message)
+    e.rift_refusal = {"kind": "bad_argument"}
+    if argument is not None:
+        e.rift_refusal["argument"] = argument
+    return e
+
+
 def arg(key, default=None, required=False):
     v = inputs.get(key, default) if inputs is not None else default
     if required and (v is None or v == "" or v == []):
-        raise ValueError("argument '%s' is required" % key)
+        raise bad_argument("argument '%s' is required" % key, key)
     return v
 
 
@@ -158,7 +168,7 @@ def page(items, key=None, order="handle", name="items"):
     limit = max(1, min(int(arg("limit", 500) or 500), 5000))
     offset = int(arg("offset", 0) or 0)
     if offset < 0:
-        raise ValueError("offset must be 0 or more")
+        raise bad_argument("offset must be 0 or more", "offset")
     items = list(items)
     if key is not None:
         items = sorted(items, key=key)

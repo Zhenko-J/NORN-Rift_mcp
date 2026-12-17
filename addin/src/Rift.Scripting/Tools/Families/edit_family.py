@@ -24,7 +24,8 @@ family = None
 if ref:
     family = find_one(collect(Family), ref, "family")
     if family.IsInPlace:
-        raise ValueError("'%s' is an in-place family: Revit's API cannot edit it; build a loadable family with create_family" % family.Name)
+        raise refusal("api_limit", "'%s' is an in-place family: Revit's API cannot edit it; build a loadable family with create_family" % family.Name,
+                      alternative="build a loadable family with create_family")
     if not family.IsEditable:
         raise ValueError("'%s' is a system family: it has no family document; duplicate and set its types instead" % family.Name)
     fdoc = F.open_family(doc, family)

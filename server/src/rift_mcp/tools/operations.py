@@ -382,9 +382,7 @@ def signature(tool: str) -> inspect.Signature:
                 "expected_document",
                 inspect.Parameter.KEYWORD_ONLY,
                 default=inspect.Parameter.empty,
-                annotation=Annotated[
-                    str, Field(description="path or title of the document to change")
-                ],
+                annotation=Annotated[str, Field(description="document to change")],
             )
         )
     elif tool.startswith("export_") or tool == "run_baked_tool" or tool in DOCUMENT_OPTIONAL:
@@ -393,9 +391,7 @@ def signature(tool: str) -> inspect.Signature:
                 "expected_document",
                 inspect.Parameter.KEYWORD_ONLY,
                 default=None,
-                annotation=Annotated[
-                    str | None, Field(description="refuse unless this document is active")
-                ],
+                annotation=Annotated[str | None, Field(description="refused unless active")],
             )
         )
     params.append(

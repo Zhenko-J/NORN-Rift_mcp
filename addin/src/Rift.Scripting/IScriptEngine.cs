@@ -121,6 +121,10 @@ public sealed record ScriptError(string Type, string Message, string? Traceback,
 {
     /// <summary>Line of the script where the error was raised, when known.</summary>
     public int? Line { get; init; }
+
+    /// <summary>The typed refusal the script attached to its exception (<see cref="Runs.ToolRefusal"/>): <c>kind</c> and
+    /// what goes with it. Null for a real failure.</summary>
+    public JsonObject? Refusal { get; init; }
 }
 
 public sealed record RunResult(JsonNode? Value, string Stdout, string Stderr, ScriptError? Error, bool TimedOut, TimeSpan Elapsed)

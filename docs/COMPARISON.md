@@ -4,7 +4,7 @@ The [2026-10-16 benchmark](benchmark/2026-10-16-comparison.md) compared the thre
 
 | | RIFT | rvt-mcp (BIMWright) 1.1.0 | pyRevit MCP extension 0.1.0 |
 |---|---|---|---|
-| Tools / prompts / resources (at the benchmark; RIFT has 344 tools, 23 prompts and 1 resource at HEAD, none of M8's played in Revit yet) | 61 / 3 / 1 | 233 / 6 / 1 | 20 / 0 / 0 |
+| Tools / prompts / resources (at the benchmark; RIFT has <!--count:tools-->345<!--/count--> tools, <!--count:prompts-->23<!--/count--> prompts and <!--count:resources-->1<!--/count--> resource at HEAD, M8's AutoCAD writes not played yet) | 61 / 3 / 1 | 233 / 6 / 1 | 20 / 0 / 0 |
 | Transport | Named pipe with explicit ACL, HMAC per frame, lease | Named pipe, per-session token | HTTP on localhost, no authentication |
 | Free code | IronPython 3.4, import guard, timeout | C# (Roslyn), on by default | IronPython 2.7, no timeout |
 | Document policy in the server | Yes (SANDBOX / reference at the benchmark; working modes since ADR-037) | No | No |

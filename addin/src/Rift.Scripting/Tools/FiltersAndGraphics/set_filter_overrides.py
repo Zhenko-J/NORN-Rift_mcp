@@ -3,10 +3,7 @@
 # halftone, transparency 0-100, solid_fill (true: solid surface pattern in the colour)
 f = find_one(collect(FilterElement), arg("filter", required=True), "filter")
 ref = arg("view", required=True)
-try:
-    target = view(ref)
-except ValueError:
-    target = template(ref)
+target = view_or_template(ref)
 if f.Id not in list(target.GetFilters()):
     raise ValueError("filter '%s' is not applied to '%s' (apply_filter_to_view first)" % (name_of(f), target.Name))
 o = OverrideGraphicSettings()

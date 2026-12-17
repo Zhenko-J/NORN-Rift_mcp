@@ -166,8 +166,8 @@ FRAGMENT = Fragment(
             "add_schedule_calculated_field",
             "schedules",
             "Add a combined parameter column to a schedule (several parameters in one column). "
-            "Revit's API cannot create a calculated value: kinds formula and percentage are "
-            "refused with what to do instead.",
+            "No formula, no percentage: Revit's API cannot create a calculated value, so these "
+            "two kinds are always refused (kind api_limit) with what to do instead; do not retry.",
         ),
         write(
             "set_schedule_appearance",
@@ -414,7 +414,13 @@ FRAGMENT = Fragment(
         ],
         "add_schedule_calculated_field": [
             _SCHEDULE,
-            ("kind", Literal["percentage", "combined", "formula"], REQUIRED, "kind of column"),
+            (
+                "kind",
+                Literal["percentage", "combined", "formula"],
+                REQUIRED,
+                "combined only: formula and percentage are always refused (Revit's API cannot "
+                "create a calculated value; add it in Revit)",
+            ),
             ("heading", str | None, None, "column heading"),
             ("percentage_of", str | None, None, "percentage: the field to take a share of"),
             ("percentage_by", str | None, None, "percentage: the grouping field (default: total)"),

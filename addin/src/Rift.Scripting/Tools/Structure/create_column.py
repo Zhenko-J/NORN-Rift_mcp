@@ -15,7 +15,7 @@ except ValueError:
     try:
         type_of(type_ref, family=family, cat=other_cat, cls=FamilySymbol, what="column type")
     except ValueError:
-        raise ValueError("column type '%s' not found among %s columns" % (type_ref, "structural" if structural else "architectural"))
+        raise refusal("not_found", "column type '%s' not found among %s columns" % (type_ref, "structural" if structural else "architectural"))
     raise ValueError("column type '%s' is %s column: pass structural %s" % (
         type_ref, "an architectural" if structural else "a structural", "false" if structural else "true"))
 

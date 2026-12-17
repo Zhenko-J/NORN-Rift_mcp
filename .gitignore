@@ -52,8 +52,8 @@ TestResults/
 .vs/
 
 # --- prototype outputs ---
-prototypes/**/results/*.json
-prototypes/**/results/*.log
+tools/prototypes/**/results/*.json
+tools/prototypes/**/results/*.log
 
 # --- OS / editors ---
 Thumbs.db

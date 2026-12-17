@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs these same jobs before it packs anything: a release is built by what was tested.
+  workflow_call:
+    secrets:
+      PRIVATE_TERMS_REGEX:
+        required: false
 
 permissions:
   contents: read
