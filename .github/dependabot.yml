@@ -13,6 +13,11 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    ignore:
+      # pyproject.toml holds mcp below 2: FastMCP, which the server is built on, is renamed there. Moving to 2.x is
+      # a migration, not a bump.
+      - dependency-name: "mcp"
+        update-types: ["version-update:semver-major"]
 
   # The add-in: addin/Directory.Packages.props (central package versions).
   - package-ecosystem: nuget
