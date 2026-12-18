@@ -173,3 +173,54 @@ How much Claude Code asks before a RIFT tool runs (`rift-mcp permissions --insta
 | `session` | nothing: the working mode alone governs changes |
 
 The `loki` list is written by hand in `server/src/rift_mcp/settings.py` (`LOKI_ASK`), beside the list of the other destructive tools it allows and why (`LOKI_ALLOW`: scripts and `batch`, saving, links and xrefs, printing, `answer_dialog`, tools that remove through an argument). A test derives from the registry every tool that deletes, is annotated destructive beyond a typed overwrite, or needs the user's agreement in Heimdall, and fails when one is in neither list. A rule is per tool: `run_modify` and `batch` are allowed whole, so a script that deletes is not asked about by the client in this profile.
+
+## Tools by domain
+
+Moved here from the README. The generated, complete catalogue is [TOOLS.md](TOOLS.md).
+
+| Domain (toolsets) | Tools | What for |
+|---|---|---|
+| Session, context, targets, jobs | 13 | Working mode, agreements, toolsets on demand, Revit/AutoCAD instances, long calls |
+| Free code, baked commands | 8 | `run_query`, `run_modify` (IronPython or C#), `describe_api`; reviewed scripts kept as commands |
+| Safety and history | 10 | `survey`, `batch`, `result_ref`, change records, snapshots, compare, revert, user activity |
+| Checks, audits, geometry | 13 | Warnings, untagged elements, model and template audits, rules, purge, clashes, distances |
+| Elements, parameters, materials | 29 | Find, read and set elements and parameters; shared/project parameters; materials |
+| Families | 12 | Load, create, edit, duplicate and replace families and types |
+| Modelling, rooms | 48 | Levels, grids, walls, floors, roofs, stairs, openings, curtain grids, toposolids, rooms, areas |
+| Views, sheets, templates, filters | 40 | Views, crops, callouts, sheets, viewports, view templates, filters, graphic overrides |
+| Annotation | 19 | Tags, dimensions, text, keynotes, filled regions, revision clouds |
+| Schedules | 15 | Create, read, format, sort, split and export schedules |
+| Settings, organisation | 27 | Units, styles, patterns, phases, revisions, project info and location, standards transfer |
+| Documents, worksharing, links, exports | 32 | Open, save, close, sync, print, worksets, links, PDF/DWG/IFC/NWC/image exports |
+| In-Revit UI | 6 | Select, show, activate, capture a view, read and answer a dialog |
+| MEP | 25 | Systems, segments, fittings, circuits, panel schedules, routing, sizes |
+| Structure | 22 | Beams, columns, foundations, rebar, loads, analytical model |
+| AutoCAD | 26 | `acad_*`: layers, blocks, entities, text, layouts, xrefs, drawings, PDF |
+
+## Architecture diagram
+
+Moved here from the README; the prose is in [How it works in detail](#how-it-works-in-detail).
+
+```text
+ MCP client (Claude Code, Claude Desktop, Cursor, ...)
+      |
+      |  stdio, MCP (JSON-RPC)
+      v
+ rift-mcp  -- CPython 3.13, launched by the client, no network listener
+      |       tool registry -> MCP tools, schemas, annotations, permission list
+      |       lint of free code, discovery of Revit instances, lease, retries
+      |
+      |  named pipe \\.\pipe\rift-revit-<pid>
+      |  ACL: current user only, network logons denied
+      |  request: HMAC-SHA256 over timestamp, single-use nonce and body hash
+      |  response: HMAC proof bound to the request
+      v
+ RIFT add-in, inside Revit.exe  -- .NET 8, isolated AssemblyLoadContext "rift"
+      |       listener -> authenticator -> lease -> router -> job table
+      |       ExternalEvent onto the Revit API thread
+      |       working mode -> read guard | write guard
+      |       IronPython 3.4 engine: import guard, cooperative timeout, bounded output
+      |       run journal (redacted), change receipts, per-document history
+      v
+ Revit API  -- active document; transaction group rolled back, or kept as one undo entry
+```
