@@ -1,6 +1,5 @@
 // Copyright 2026 Zhenko-J. Licensed under the Apache License, Version 2.0.
 using System;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -43,7 +42,7 @@ public sealed partial class ActivityCard : IDisposable
         _log = log;
         _owner = revitMainWindow;
         _mark = new Border { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
-        _label = Lu.Text(string.Empty, Lu.Text3, Lu.FsLabel, display: true, wrap: false);
+        _label = Lu.Text(string.Empty, Lu.Text2, Lu.FsLabel, display: true, bold: true, wrap: false);
         _label.Margin = new Thickness(10, 0, 0, 0);
         _label.VerticalAlignment = VerticalAlignment.Center;
         var head = new StackPanel { Orientation = Orientation.Horizontal };
@@ -52,9 +51,11 @@ public sealed partial class ActivityCard : IDisposable
 
         _aside = Lu.Text(string.Empty, Lu.Text1, 14);
         _aside.Margin = new Thickness(0, 10, 0, 0);
-        _code = Lu.Text(string.Empty, Lu.Text3, Lu.FsLabel, display: true, wrap: false);
+        _code = Lu.Code(string.Empty);
+        _code.SetResourceReference(TextBlock.ForegroundProperty, Lu.Text3);
+        _code.TextTrimming = TextTrimming.CharacterEllipsis;
         _code.Margin = new Thickness(0, 10, 0, 0);
-        _message = Lu.Text(string.Empty, Lu.Text2, 12);
+        _message = Lu.Text(string.Empty, Lu.Text2, 13);
         _message.Margin = new Thickness(0, 4, 0, 0);
 
         var stack = new StackPanel();
@@ -95,7 +96,7 @@ public sealed partial class ActivityCard : IDisposable
     /// <summary>The status form now shown (circle, square, cross or triangle).</summary>
     internal Shape Pastille => (Shape)_mark.Child;
 
-    /// <summary>Room left around the block inside the transparent window (no shadow to keep: design I has none).</summary>
+    /// <summary>Room left around the block inside the transparent window (no shadow to keep: design J has none).</summary>
     public const double CardMargin = 6;
 
     internal string Shown => _label.Text + "\n" + _aside.Text + "\n" + _code.Text + "\n" + _message.Text;
@@ -160,7 +161,8 @@ public sealed partial class ActivityCard : IDisposable
     internal void Fill(CardContent content)
     {
         _mark.Child = Lu.Status(content.State, 14);
-        _label.Text = (Brand.Product + " · " + content.Label).ToUpper(CultureInfo.InvariantCulture);
+        // Design J: sentence case, no capitals.
+        _label.Text = Brand.Product + " · " + Lu.Sentence(content.Label);
         _aside.Text = content.Aside;
         bool failed = content.Code is not null;
         _code.Text = content.Code ?? string.Empty;

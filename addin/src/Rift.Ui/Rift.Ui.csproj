@@ -24,6 +24,12 @@
     <EmbeddedResource Include="Design\Icons\*.png" LogicalName="Rift.Ui.Icons.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Design J: Urbanist and Space Mono (SIL OFL 1.1, licences beside them) shipped as files in Fonts\ beside the assembly and
+         read by Look through a file URI (no pack:// in the isolated load context, ADR-023). They flow to Rift.Revit's output and
+         are staged with it. -->
+    <Content Include="Design\Fonts\*.ttf;Design\Fonts\OFL-*.txt" Link="Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Rift.Tests" />
   </ItemGroup>
 </Project>

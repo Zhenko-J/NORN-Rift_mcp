@@ -713,3 +713,17 @@ Status: accepted 2026-12-17 (pro-grade plan, phase 3). Complements ADR-022.
 3. The server is published on PyPI by trusted publishing only when the repository variable `PUBLISH_PYPI` is `true`.
 
 **Consequences.** The hash list comes from the same release as the zips: it proves that the download is intact, not who published it. Signing or build provenance (ADR-022) stays open. The workflow had never run when this was written: start it by hand once (a rehearsal that publishes nothing) before the first tag.
+
+## ADR-059 — Design J for the add-in windows
+
+Status: accepted 2026-12-18. Follows design I of ADR-029 (revision 2026-12-10), which it replaces for the windows.
+
+**Context.** Design I drew each window as one translucent rounded box with resin blocks, yellow as the only action, Space Mono everywhere, upper-case captions and the close cross floating in the content. Text sat on gradients and the windows did not say what they were for.
+
+**Decision.**
+1. Every RIFT window has a black frame whose 56 px title bar carries a neutral mark, the name RIFT, the icon and name of the screen, the opacity control and the close cross; nothing else is placed there. Inside, a rounded canvas in Revit's theme (Noir or Sable, switched live) holds a page title and one line of help, flat opaque cards with a title in sentence case, and a footer: quiet information on the left, Close and at most one action on the right.
+2. One accent, orange #FE7147, with one meaning: active, chosen, focused, or to be done next. Text on it is dark. Status keeps form + word.
+3. Urbanist (interface) and Space Mono (paths, codes) ship beside `Rift.Ui.dll` under `Fonts/` with their SIL OFL licences and are read through a file URI (ADR-023: no `pack://`); Segoe UI and Consolas when the files are missing.
+4. The opacity preference shared with the NORN plugins stays; its default when nothing is stored becomes 100 %.
+
+**Consequences.** The staged add-in gains a `Fonts/` folder (covered by `SHA256SUMS.txt`). The ribbon icons and the kit images of design I are unchanged: no tool of this repository draws them; redrawing them in the new palette is open. Not played in Revit when this was written: off-Revit renderings only.

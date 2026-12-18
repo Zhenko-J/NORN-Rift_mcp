@@ -10,7 +10,7 @@ using System.Windows.Media.Imaging;
 
 namespace Rift.Ui;
 
-/// <summary>The two themes of design I: Sable under Revit's light theme, Noir under its dark theme.</summary>
+/// <summary>The two themes of design J: Sable under Revit's light theme, Noir under its dark theme.</summary>
 public enum LookTheme
 {
     Sable,
@@ -18,13 +18,13 @@ public enum LookTheme
 }
 
 /// <summary>
-/// Design I (ADR-029 revision 2026-12-10): the theme dictionaries <c>Design/tokens.xaml</c>, <c>Design/Theme.Noir.xaml</c> and
+/// Design J (December 2026, after design I of ADR-029 revision 2026-12-10): the theme dictionaries <c>Design/tokens.xaml</c>, <c>Design/Theme.Noir.xaml</c> and
 /// <c>Design/Theme.Sable.xaml</c> (same keys in both themes), embedded and read with <see cref="XamlReader.Parse(string)"/>:
 /// no BAML and no <c>pack://</c> URI, both unsafe in the isolated load context (ADR-023). Every RIFT window merges the tokens
 /// and one theme into its own resources and reads the roles by <c>DynamicResource</c>; <see cref="Set"/> swaps the theme of
 /// every open window at once (Revit's <c>ThemeChanged</c>). Replaces <see cref="Theme"/> (Z_D01), which stays for reference.
 /// A fourth dictionary carries the opacity preference shared with the NORN plugins (<see cref="Glass"/>,
-/// <c>%LOCALAPPDATA%\NORN\design.json</c>): the window body and the resin blocks, with their opacity set.
+/// <c>%LOCALAPPDATA%\NORN\design.json</c>): the window canvas and the cards, with their opacity set.
 /// </summary>
 public static class Look
 {
@@ -57,8 +57,54 @@ public static class Look
         }
     }
 
-    /// <summary>Space Mono everywhere, digits included; Consolas when the font is not installed.</summary>
-    public static readonly FontFamily Font = new("Space Mono, Consolas");
+    /// <summary>Folder of the fonts shipped beside Rift.Ui.dll (OFL, see THIRD_PARTY.md).</summary>
+    public const string FontsFolder = "Fonts";
+
+    private static FontFamily? s_ui;
+    private static FontFamily? s_mono;
+
+    /// <summary>
+    /// Urbanist (design J), read from <c>Fonts/</c> beside Rift.Ui.dll through a file URI (no <c>pack://</c> in the isolated
+    /// load context, ADR-023); Segoe UI when the files are missing.
+    /// </summary>
+    public static FontFamily Font => s_ui ??= Family("Urbanist-Medium.ttf", "Urbanist", "Segoe UI");
+
+    /// <summary>Space Mono for paths and codes, from the same folder; Consolas when missing.</summary>
+    public static FontFamily MonoFont => s_mono ??= Family("SpaceMono-Regular.ttf", "Space Mono", "Consolas");
+
+    /// <summary>The font folder beside the assembly, or null (tests from another folder, a stripped install).</summary>
+    internal static string? FontDirectory()
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(typeof(Look).Assembly.Location);
+            return string.IsNullOrEmpty(dir) ? null : Path.Combine(dir, FontsFolder);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static FontFamily Family(string probe, string name, string fallback)
+    {
+        string? dir = FontDirectory();
+        if (dir is not null && File.Exists(Path.Combine(dir, probe)))
+        {
+            return new FontFamily(new Uri(dir + Path.DirectorySeparatorChar), "./#" + name + ", " + fallback);
+        }
+        return new FontFamily(name + ", " + fallback);
+    }
+
+    /// <summary>The shared dictionary with the shipped fonts in place of the fallbacks of the file.</summary>
+    public static ResourceDictionary Tokens()
+    {
+        ResourceDictionary tokens = Parse(TokensFile);
+        tokens["Font.Ui"] = Font;
+        tokens["Font.Display"] = Font;
+        tokens["Font.Mono"] = MonoFont;
+        return tokens;
+    }
 
     /// <summary>The text of an embedded design file.</summary>
     public static string Xaml(string file)
@@ -81,7 +127,7 @@ public static class Look
     public static void Attach(FrameworkElement root, LookTheme? fixedTheme = null)
     {
         ArgumentNullException.ThrowIfNull(root);
-        root.Resources.MergedDictionaries.Add(Parse(TokensFile));
+        root.Resources.MergedDictionaries.Add(Tokens());
         root.Resources.MergedDictionaries.Add(Palette(fixedTheme ?? Current));
         root.Resources.MergedDictionaries.Add(Parse(ControlsFile));
         // Fourth: the opacity preference (Glass), body and resin copies with their opacity set; rebuilt by Swap and GlassAll.
