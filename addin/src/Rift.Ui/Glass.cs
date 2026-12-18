@@ -36,8 +36,8 @@ namespace Rift.Ui;
 /// </summary>
 public static class Glass
 {
-    /// <summary>Opacity when nothing is stored: 72 %, the body of proposal D.</summary>
-    public const int Default = 72;
+    /// <summary>Opacity when nothing is stored: 100 %, opaque (design J, as NORN Core).</summary>
+    public const int Default = 100;
 
     /// <summary>Lowest body opacity (proposal D's slider runs 30..100 %).</summary>
     public const int Floor = 30;

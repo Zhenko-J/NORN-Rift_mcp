@@ -5,18 +5,17 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Documents;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace Rift.Ui.Kit;
 
 /// <summary>
-/// The primitives of design I, built in code: resin block, texts in three voices, status shape (form + colour), LED band,
-/// the single yellow action, secondary button, two-way switch, link, close cross. Every colour is a role of the theme read
-/// by <c>DynamicResource</c> (<see cref="Look"/>), so that a theme change repaints an open window. No <c>Effect</c>.
+/// The primitives of design J, built in code over the styles of <c>Design/tokens.xaml</c>: card, page title and its line
+/// of help, card title, label above a value, help text, figures, status shape (form + colour), LED band, the single orange
+/// action, secondary and small buttons, link, segments, notice, the buttons of the black title bar. Every colour is a role
+/// of the theme read by <c>DynamicResource</c> (<see cref="Look"/>), so that a theme change repaints an open window. No
+/// <c>Effect</c>. Sentence case everywhere (<see cref="Sentence"/>).
 /// </summary>
 public static class Lu
 {
@@ -24,102 +23,126 @@ public static class Lu
     public const string Surface1 = "Brush.Surface1";
     public const string Surface2 = "Brush.Surface2";
     public const string Surface3 = "Brush.Surface3";
+    public const string Bed = "Brush.Bed";
     public const string Glass1 = "Brush.Glass1";
-    public const string Glass3 = "Brush.Glass3";
-    public const string GlassEdge = "Brush.GlassEdge";
-    public const string GlassSpecular = "Brush.GlassSpecular";
-    public const string GlassSheen = "Brush.GlassSheen";
     public const string ResinFill = "Brush.Resin";
+    public const string ResinRim = "Brush.ResinRim";
     public const string Text1 = "Brush.Text1";
     public const string Text2 = "Brush.Text2";
     public const string Text3 = "Brush.Text3";
     public const string Line1 = "Brush.Line1";
     public const string Line2 = "Brush.Line2";
+    public const string FieldLine = "Brush.FieldLine";
     public const string Accent = "Brush.Accent";
     public const string AccentInk = "Brush.AccentInk";
     public const string AccentHover = "Brush.AccentHover";
+    public const string AccentText = "Brush.AccentText";
+    public const string AccentEdge = "Brush.AccentEdge";
     public const string StatusOk = "Brush.StatusOk";
     public const string StatusWarn = "Brush.StatusWarn";
     public const string StatusDanger = "Brush.StatusDanger";
     public const string StatusInfo = "Brush.StatusInfo";
     public const string LedOff = "Brush.LedOff";
+    public const string Shell = "Brush.Shell";
+    public const string ShellText1 = "Brush.ShellText1";
+    public const string ShellText2 = "Brush.ShellText2";
+    public const string ShellText3 = "Brush.ShellText3";
+    public const string ShellLine = "Brush.ShellLine";
 
     /// <summary>Every role key the kit reads (the tests check both themes define them).</summary>
     public static readonly IReadOnlyList<string> Roles = new[]
     {
-        Surface1, Surface2, Surface3, Glass1, Glass3, GlassEdge, GlassSpecular, GlassSheen, ResinFill, Text1, Text2, Text3, Line1, Line2,
-        Accent, AccentInk, AccentHover, StatusOk, StatusWarn, StatusDanger, StatusInfo, LedOff,
+        Surface1, Surface2, Surface3, Bed, Glass1, ResinFill, ResinRim, Text1, Text2, Text3, Line1, Line2, FieldLine,
+        Accent, AccentInk, AccentHover, AccentText, AccentEdge, StatusOk, StatusWarn, StatusDanger, StatusInfo, LedOff,
+        Shell, ShellText1, ShellText2, ShellText3, ShellLine, "Brush.WindowBody", "Brush.SegOn", "Brush.SegOnInk",
+        "Brush.StatusOkSoft", "Brush.StatusWarnSoft", "Brush.StatusDangerSoft", "Brush.StatusInfoSoft",
     };
 
-    public const double RadiusLg = 20;
+    public const double RadiusLg = 14;
     public const double RadiusSm = 6;
-    public const double FsUi = 13;
-    public const double FsLabel = 11;
-    public const double Gap = 14;
+    public const double FsUi = 14;
+    public const double FsLabel = 13;
 
-    /// <summary>
-    /// A resin block (style <c>Lu.Resin</c>): vertical gradient, 1 px rim, a sheen over the top and a 1 px specular line;
-    /// one piece of information per block.
-    /// </summary>
-    public static Border Resin(UIElement child, Thickness? padding = null, double radius = RadiusLg)
+    /// <summary>Space between two cards.</summary>
+    public const double Gap = 16;
+
+    /// <summary>"history" → "History": sentence case for a label written in lower case in the code.</summary>
+    public static string Sentence(string text) =>
+        string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], CultureInfo.InvariantCulture) + text[1..];
+
+    /// <summary>A card (style <c>Lu.Card</c>): flat, 1 px rim, radius 14; one group of information per card.</summary>
+    public static Border Card(UIElement child, string? title = null, Thickness? padding = null)
     {
-        var sheen = new Border { CornerRadius = new CornerRadius(Math.Max(0, radius - 1)), IsHitTestVisible = false };
-        sheen.SetResourceReference(Border.BackgroundProperty, GlassSheen);
-        var specular = new Border
+        UIElement content = child;
+        if (title is not null)
         {
-            Height = 1,
-            Margin = new Thickness(radius, 0, radius, 0),
-            VerticalAlignment = VerticalAlignment.Top,
-            IsHitTestVisible = false,
-        };
-        specular.SetResourceReference(Border.BackgroundProperty, GlassSpecular);
-        var grid = new Grid();
-        grid.Children.Add(sheen);
-        grid.Children.Add(specular);
-        grid.Children.Add(new Border { Padding = padding ?? new Thickness(20, 18, 20, 18), Child = child });
-        var block = new Border { Child = grid };
-        block.SetResourceReference(FrameworkElement.StyleProperty, "Lu.Resin");
-        // Local values over the style: the padding is inside, under the sheen.
-        block.Padding = new Thickness(0);
-        block.CornerRadius = new CornerRadius(radius);
-        block.Margin = new Thickness(0, 0, 0, Gap);
-        return block;
+            var stack = new StackPanel();
+            stack.Children.Add(CardTitle(title));
+            stack.Children.Add(child);
+            content = stack;
+        }
+        var card = new Border { Child = content };
+        card.SetResourceReference(FrameworkElement.StyleProperty, "Lu.Card");
+        if (padding is { } p)
+        {
+            card.Padding = p;
+        }
+        card.Margin = new Thickness(0, 0, 0, Gap);
+        return card;
     }
 
-    /// <summary>Text in one of the three voices (<see cref="Text1"/>, <see cref="Text2"/>, <see cref="Text3"/>) or a status colour.</summary>
+    /// <summary>The card of design I's name, kept for the callers: same as <see cref="Card"/>.</summary>
+    public static Border Resin(UIElement child, Thickness? padding = null) => Card(child, null, padding);
+
+    /// <summary>Text in one of the voices (<see cref="Text1"/>, <see cref="Text2"/>, <see cref="Text3"/>) or a status colour.</summary>
     public static TextBlock Text(string text, string brush = Text1, double size = FsUi, bool display = false, bool bold = false, bool wrap = true)
     {
         var t = new TextBlock
         {
             Text = text,
             FontSize = size,
-            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            FontWeight = bold ? FontWeights.SemiBold : FontWeights.Medium,
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
         };
         t.SetResourceReference(TextBlock.ForegroundProperty, brush);
-        if (display)
-        {
-            t.SetResourceReference(TextBlock.FontFamilyProperty, "Font.Display");
-        }
+        t.SetResourceReference(TextBlock.FontFamilyProperty, display ? "Font.Display" : "Font.Ui");
         return t;
     }
 
-    /// <summary>The caption of a block: upper case, small, the quietest voice.</summary>
-    public static TextBlock Label(string text)
+    private static TextBlock Styled(string text, string style)
     {
-        TextBlock t = Text(text.ToUpper(CultureInfo.InvariantCulture), Text3, FsLabel, display: true, wrap: false);
-        t.Margin = new Thickness(0, 0, 0, 8);
+        var t = new TextBlock { Text = text };
+        t.SetResourceReference(FrameworkElement.StyleProperty, style);
         return t;
     }
 
-    /// <summary>The key figure of a view: Space Mono bold, the main ink.</summary>
-    public static TextBlock Counter(string digits, double size = 72)
-    {
-        TextBlock t = Text(digits, Text1, size, display: true, bold: true, wrap: false);
-        t.Margin = new Thickness(-3, -8, 0, 0);
-        return t;
-    }
+    /// <summary>The title of a screen (24 semi-bold), first thing of the content.</summary>
+    public static TextBlock PageTitle(string text) => Styled(text, "Lu.PageTitle");
+
+    /// <summary>The line under the title that says what the screen is for.</summary>
+    public static TextBlock PageSubtitle(string text) => Styled(text, "Lu.PageSubtitle");
+
+    /// <summary>The title of a card (16 semi-bold), sentence case.</summary>
+    public static TextBlock CardTitle(string text) => Styled(Sentence(text), "Lu.CardTitle");
+
+    /// <summary>The caption of a block: the card title of design J (no capitals any more).</summary>
+    public static TextBlock Label(string text) => CardTitle(text);
+
+    /// <summary>A label above a value (13 semi-bold, text-2).</summary>
+    public static TextBlock FieldLabel(string text) => Styled(Sentence(text), "Lu.FieldLabel");
+
+    /// <summary>Help, remark, unit (13, text-3).</summary>
+    public static TextBlock Aside(string text) => Styled(text, "Lu.Aside");
+
+    /// <summary>A path or a code in the fixed-width font.</summary>
+    public static TextBlock Code(string text) => Styled(text, "Lu.Code");
+
+    /// <summary>A figure (30 semi-bold).</summary>
+    public static TextBlock Counter(string digits) => Styled(digits, "Lu.Counter");
+
+    /// <summary>The one key figure of a view (56 semi-bold).</summary>
+    public static TextBlock Numeral(string digits) => Styled(digits, "Lu.Numeral");
 
     /// <summary>The brush key of a state: ● ok, ■ information (running), ✕ danger (failed or refused), ▲ warning (paused).</summary>
     public static string StatusKey(PastilleState state) => state switch
@@ -136,7 +159,7 @@ public static class Lu
         string key = StatusKey(state);
         Shape shape = state switch
         {
-            PastilleState.Running => new Rectangle { Width = size * 0.82, Height = size * 0.82, RadiusX = size * 0.08, RadiusY = size * 0.08 },
+            PastilleState.Running => new Rectangle { Width = size * 0.82, Height = size * 0.82, RadiusX = size * 0.12, RadiusY = size * 0.12 },
             PastilleState.Failed => new Path
             {
                 Data = Geometry.Parse("M 0,0 L 10,10 M 10,0 L 0,10"),
@@ -192,193 +215,124 @@ public static class Lu
         return band;
     }
 
-    /// <summary>The single yellow action of a view (text #1F1F1F on #F2C200), a full-width pill.</summary>
-    public static Button Primary(string verb, Action onClick, double height = 52)
+    /// <summary>The content of a button: an optional stroke icon (before the text, or after it), then the label.</summary>
+    private static object Content(string verb, string? icon, bool iconAfter)
+    {
+        if (icon is null)
+        {
+            return new TextBlock { Text = verb, VerticalAlignment = VerticalAlignment.Center };
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var glyph = new Glyph(icon, 16) { Margin = iconAfter ? new Thickness(8, 0, 0, 0) : new Thickness(0, 0, 8, 0) };
+        var label = new TextBlock { Text = verb, VerticalAlignment = VerticalAlignment.Center };
+        if (iconAfter)
+        {
+            row.Children.Add(label);
+            row.Children.Add(glyph);
+        }
+        else
+        {
+            row.Children.Add(glyph);
+            row.Children.Add(label);
+        }
+        return row;
+    }
+
+    private static Button Styled(string verb, Action onClick, string style, string? icon, bool iconAfter)
     {
         ArgumentNullException.ThrowIfNull(onClick);
-        // D glossy (2026-12-11): the flat yellow, then a candy gloss over it (Brush.AccentGloss / AccentGlossRim of
-        // Rift.Controls.xaml), then the label. No Effect, no drop shadow.
-        var root = new FrameworkElementFactory(typeof(Grid));
-        var bd = new FrameworkElementFactory(typeof(Border), "Bd");
-        bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(height / 2));
-        bd.SetResourceReference(Border.BackgroundProperty, Accent);
-        root.AppendChild(bd);
-        var gloss = new FrameworkElementFactory(typeof(Border), "Gloss");
-        gloss.SetValue(Border.CornerRadiusProperty, new CornerRadius(height / 2));
-        gloss.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
-        gloss.SetValue(UIElement.IsHitTestVisibleProperty, false);
-        gloss.SetResourceReference(Border.BackgroundProperty, "Brush.AccentGloss");
-        gloss.SetResourceReference(Border.BorderBrushProperty, "Brush.AccentGlossRim");
-        root.AppendChild(gloss);
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
-        content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        root.AppendChild(content);
-        var template = new ControlTemplate(typeof(Button)) { VisualTree = root };
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(AccentHover), "Bd"));
-        template.Triggers.Add(hover);
-        TextBlock label = Text(verb, AccentInk, 16, display: true, bold: true, wrap: false);
-        var button = new Button { Template = template, Content = label, Height = height, Cursor = Cursors.Hand };
+        var button = new Button { Content = Content(verb, icon, iconAfter) };
+        button.SetResourceReference(FrameworkElement.StyleProperty, style);
         button.Click += (_, _) => onClick();
         System.Windows.Automation.AutomationProperties.SetName(button, verb);
         return button;
     }
 
-    /// <summary>
-    /// A neutral button (glass plate, 1 px edge). <paramref name="selected"/> inverts it (main ink, background text): the
-    /// chosen filter. Never yellow.
-    /// </summary>
-    public static Button Secondary(string verb, Action onClick, bool selected = false)
-    {
-        ArgumentNullException.ThrowIfNull(onClick);
-        var bd = new FrameworkElementFactory(typeof(Border), "Bd");
-        bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(RadiusSm));
-        bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        bd.SetValue(Border.PaddingProperty, new Thickness(12, 8, 12, 8));
-        bd.SetResourceReference(Border.BackgroundProperty, selected ? Text1 : Glass3);
-        bd.SetResourceReference(Border.BorderBrushProperty, selected ? Text1 : GlassEdge);
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
-        content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        bd.AppendChild(content);
-        var template = new ControlTemplate(typeof(Button)) { VisualTree = bd };
-        if (!selected)
-        {
-            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-            hover.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension(Line2), "Bd"));
-            template.Triggers.Add(hover);
-        }
-        TextBlock label = Text(verb, selected ? Surface1 : Text1, FsUi, display: true, bold: selected, wrap: false);
-        var button = new Button
-        {
-            Template = template,
-            Content = label,
-            Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 0, 8, 8),
-        };
-        button.Click += (_, _) => onClick();
-        System.Windows.Automation.AutomationProperties.SetName(button, selected ? verb + " (selected)" : verb);
-        return button;
-    }
+    /// <summary>The single orange action of a screen (style <c>Lu.ButtonPrimary</c>, 40 px), at the right of the footer.</summary>
+    public static Button Primary(string verb, Action onClick, string? icon = null) => Styled(verb, onClick, "Lu.ButtonPrimary", icon, false);
 
-    /// <summary>One control for a choice between options (Heimdall | Loki); <paramref name="selected"/> -1 = none chosen yet.</summary>
-    public static UniformGrid Switch(IReadOnlyList<string> options, int selected, Action<int> onSelect)
+    /// <summary>Any other action (style <c>Lu.ButtonSecondary</c>, 40 px): card surface with an outline. Never orange.</summary>
+    public static Button Secondary(string verb, Action onClick, string? icon = null) => Styled(verb, onClick, "Lu.ButtonSecondary", icon, false);
+
+    /// <summary>A small action inside a card (style <c>Lu.ButtonSmall</c>, 32 px).</summary>
+    public static Button Small(string verb, Action onClick, string? icon = null) => Styled(verb, onClick, "Lu.ButtonSmall", icon, false);
+
+    /// <summary>A text link in the accent text colour, underlined on hover; <paramref name="icon"/> after the text.</summary>
+    public static Button Link(string text, Action onClick, string? icon = null) => Styled(text, onClick, "Lu.Link", icon, true);
+
+    /// <summary>
+    /// One choice among a few options as segments (Heimdall | Loki, a filter): the chosen one in orange.
+    /// <paramref name="selected"/> -1 = none chosen yet. The name of each segment is its option, with " (selected)" when chosen.
+    /// </summary>
+    public static Border Segments(IReadOnlyList<string> options, int selected, Action<int> onSelect, bool fill = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(onSelect);
-        var grid = new UniformGrid { Rows = 1, Columns = options.Count };
+        Panel row = fill ? new UniformGrid { Rows = 1, Columns = options.Count } : new StackPanel { Orientation = Orientation.Horizontal };
+        string group = "seg-" + Guid.NewGuid().ToString("N");
         for (int i = 0; i < options.Count; i++)
         {
             int index = i;
             bool on = i == selected;
-            var bd = new FrameworkElementFactory(typeof(Border), "Bd");
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(18));
-            bd.SetValue(Border.PaddingProperty, new Thickness(0, 9, 0, 9));
-            bd.SetValue(FrameworkElement.MarginProperty, new Thickness(2, 0, 2, 0));
-            if (on)
+            var segment = new RadioButton { Content = options[i], GroupName = group, IsChecked = on };
+            segment.SetResourceReference(FrameworkElement.StyleProperty, "Lu.Segment");
+            segment.Checked += (_, _) =>
             {
-                bd.SetResourceReference(Border.BackgroundProperty, Text1);
-            }
-            else
-            {
-                bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-            }
-            var content = new FrameworkElementFactory(typeof(ContentPresenter));
-            content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            bd.AppendChild(content);
-            var template = new ControlTemplate(typeof(Button)) { VisualTree = bd };
-            if (!on)
-            {
-                var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-                hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(Glass1), "Bd"));
-                template.Triggers.Add(hover);
-            }
-            var b = new Button
-            {
-                Template = template,
-                Content = Text(options[i], on ? Surface1 : Text2, FsUi, display: true, bold: on, wrap: false),
-                Cursor = on ? Cursors.Arrow : Cursors.Hand,
+                if (!on)
+                {
+                    onSelect(index);
+                }
             };
-            b.Click += (_, _) => onSelect(index);
-            System.Windows.Automation.AutomationProperties.SetName(b, on ? options[i] + " (selected)" : options[i]);
-            grid.Children.Add(b);
+            System.Windows.Automation.AutomationProperties.SetName(segment, on ? options[i] + " (selected)" : options[i]);
+            row.Children.Add(segment);
         }
-        return grid;
+        var bar = new Border { Child = row };
+        bar.SetResourceReference(FrameworkElement.StyleProperty, "Lu.SegmentBar");
+        if (fill)
+        {
+            bar.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
+        return bar;
     }
 
-    /// <summary>A text link ("history →"): the second voice, the main ink under the pointer.</summary>
-    public static Button Link(string text, Action onClick)
+    /// <summary>A message inside a screen: <c>Lu.NoticeWarn</c> with the warning icon, <c>Lu.Notice</c> with the info icon.</summary>
+    public static Border Notice(string text, bool warn = false)
+    {
+        var row = new DockPanel();
+        var glyph = new Glyph(warn ? "Icon.Warning" : "Icon.Info", 18) { Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top };
+        glyph.SetResourceReference(Glyph.ForegroundProperty, warn ? StatusWarn : StatusInfo);
+        DockPanel.SetDock(glyph, Dock.Left);
+        row.Children.Add(glyph);
+        row.Children.Add(Text(text, Text1, 13));
+        var notice = new Border { Child = row };
+        notice.SetResourceReference(FrameworkElement.StyleProperty, warn ? "Lu.NoticeWarn" : "Lu.Notice");
+        return notice;
+    }
+
+    /// <summary>A 32 px button of the black title bar (the close cross), a stroke icon in the frame's text colour.</summary>
+    public static Button BarButton(string icon, string name, string tip, Action onClick)
     {
         ArgumentNullException.ThrowIfNull(onClick);
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
-        var template = new ControlTemplate(typeof(Button)) { VisualTree = content };
-        // The label is the button's logical child: it inherits from the button, not from the presenter, so the voice is
-        // set on the label itself and swapped under the pointer.
-        TextBlock label = Text(text, Text2, 12, display: true, wrap: false);
-        var button = new Button
-        {
-            Template = template,
-            Content = label,
-            Cursor = Cursors.Hand,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Brushes.Transparent,
-        };
-        button.MouseEnter += (_, _) => label.SetResourceReference(TextBlock.ForegroundProperty, Text1);
-        button.MouseLeave += (_, _) => label.SetResourceReference(TextBlock.ForegroundProperty, Text2);
+        var button = new Button { Content = new Glyph(icon, 16), ToolTip = tip };
+        button.SetResourceReference(FrameworkElement.StyleProperty, "Lu.Close");
         button.Click += (_, _) => onClick();
-        System.Windows.Automation.AutomationProperties.SetName(button, text);
+        System.Windows.Automation.AutomationProperties.SetName(button, name);
         return button;
     }
 
-    /// <summary>The small close cross of a plain window, in its top-right corner.</summary>
-    public static Button Close(Action onClick)
+    /// <summary>A label above a value, and an optional line of help: one entry of a details card.</summary>
+    public static StackPanel Field(string label, string value, string? aside = null, bool code = false)
     {
-        ArgumentNullException.ThrowIfNull(onClick);
-        var bd = new FrameworkElementFactory(typeof(Border), "Bd");
-        bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
-        bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        var cross = new FrameworkElementFactory(typeof(Path), "X");
-        cross.SetValue(Path.DataProperty, Geometry.Parse("M 0,0 L 8,8 M 8,0 L 0,8"));
-        cross.SetValue(Shape.StrokeThicknessProperty, 1.4);
-        cross.SetValue(Shape.StrokeStartLineCapProperty, PenLineCap.Round);
-        cross.SetValue(Shape.StrokeEndLineCapProperty, PenLineCap.Round);
-        cross.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        cross.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        cross.SetResourceReference(Shape.StrokeProperty, Text3);
-        bd.AppendChild(cross);
-        var template = new ControlTemplate(typeof(Button)) { VisualTree = bd };
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(Glass1), "Bd"));
-        hover.Setters.Add(new Setter(Shape.StrokeProperty, new DynamicResourceExtension(Text1), "X"));
-        template.Triggers.Add(hover);
-        var button = new Button
-        {
-            Template = template,
-            Width = 24,
-            Height = 24,
-            Cursor = Cursors.Hand,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Focusable = false,
-            ToolTip = "close (Esc)",
-        };
-        button.Click += (_, _) => onClick();
-        System.Windows.Automation.AutomationProperties.SetName(button, "close");
-        return button;
-    }
-
-    /// <summary>A caption above a value in the second voice: one line of a details block.</summary>
-    public static StackPanel Field(string label, string value, string? aside = null)
-    {
-        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        TextBlock l = Label(label);
-        l.Margin = new Thickness(0, 0, 0, 3);
-        stack.Children.Add(l);
-        stack.Children.Add(Text(value, Text1, 12));
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+        stack.Children.Add(FieldLabel(label));
+        TextBlock v = code ? Code(value) : Text(value, Text1, FsUi);
+        v.TextWrapping = TextWrapping.Wrap;
+        stack.Children.Add(v);
         if (!string.IsNullOrEmpty(aside))
         {
-            stack.Children.Add(Text(aside, Text2, FsLabel));
+            TextBlock a = Aside(aside);
+            a.Margin = new Thickness(0, 2, 0, 0);
+            stack.Children.Add(a);
         }
         return stack;
     }

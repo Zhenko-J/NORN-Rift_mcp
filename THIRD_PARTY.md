@@ -10,6 +10,8 @@
 | [DynamicLanguageRuntime](https://github.com/IronLanguages/dlr) (`Microsoft.Scripting`, `Microsoft.Dynamic`) | Apache-2.0 | Transitive dependency of IronPython | No (redistributed binaries) | `addin/` |
 | [Nice3point.Revit.Api.RevitAPI / RevitAPIUI](https://github.com/Nice3point/RevitApi) | MIT (package); the referenced API is Autodesk's | Reference assemblies to build the add-in without Revit installed; **build-time only**, never redistributed | No | `addin/` |
 | [Lucide](https://lucide.dev) | ISC | Ribbon icons `gauge`, `flask-conical`, `power`, `pause`: outline path data rendered at start-up (ADR-029 §4) | Path data copied and rewritten with explicit separators; ISC notice at the top of the file | `addin/src/Rift.Revit/Ui/Icons.cs` |
+| [Urbanist](https://github.com/coreyhu/Urbanist) | SIL OFL 1.1 | Interface font of the add-in windows (design J), four static weights | No (font files redistributed unmodified, licence beside them: `OFL-Urbanist.txt`) | `addin/src/Rift.Ui/Design/Fonts/` |
+| [Space Mono](https://github.com/googlefonts/spacemono) | SIL OFL 1.1 | Fixed-width font for paths, pipe names and tool names in the add-in windows | No (font files redistributed unmodified, licence beside them: `OFL-SpaceMono.txt`) | `addin/src/Rift.Ui/Design/Fonts/` |
 | [Microsoft.CodeAnalysis.BannedApiAnalyzers](https://github.com/dotnet/roslyn-analyzers) | MIT | Build-time analyzer that forbids process spawning, networking and console use in the add-in | No | `addin/` |
 | [mcp](https://github.com/modelcontextprotocol/python-sdk) (Python SDK) | MIT | MCP server framework | No (dependency) | `server/` |
 | [pydantic](https://github.com/pydantic/pydantic) | MIT | Tool schemas, message models | No (dependency) | `server/` |

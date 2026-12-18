@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -14,26 +15,34 @@ using Rift.Ui.Kit;
 namespace Rift.Ui.Windows;
 
 /// <summary>
-/// Base of the RIFT windows (UI gate 3, design I): modeless, owned by Revit's main window, "plain" — no Windows title bar
-/// and no heading repeating the tool's name, one rounded box with a small close cross inside its top-right corner, moved
-/// by dragging its background, resizable from the grip. Space Mono, the theme of Revit's interface (<see cref="Look"/>,
-/// switched live), Esc closes. A refresh timer redraws the body only when <see cref="Fingerprint"/> changes; it stops
-/// with the window.
+/// Base of the RIFT windows (UI gate 3, design J): modeless, owned by Revit's main window. A black frame
+/// (<see cref="WindowFrame"/>) whose 56 px title bar carries a neutral mark, the name RIFT, the icon of the screen and its
+/// name, the opacity control and the close cross; inside, the rounded canvas in the theme of Revit's interface
+/// (<see cref="Look"/>, switched live) with the page title and its line of help, the body (scrolled), and a footer — quiet
+/// information on the left, Close and at most one orange action on the right. Moved by dragging the bar or the background,
+/// resizable from the grip, Esc closes. A refresh timer redraws the body and the footer only when <see cref="Fingerprint"/>
+/// changes; it stops with the window.
 /// </summary>
 public abstract class RiftWindow : Window
 {
+    /// <summary>Content inside the canvas: 28 px from its edges (frame rim 8, title bar 56).</summary>
+    public static readonly Thickness ContentPadding = new(36, 82, 36, 34);
+
     private readonly DispatcherTimer _timer;
     private readonly ScrollViewer _scroll;
+    private readonly Grid _footer;
     private object? _last;
 
-    protected RiftWindow(string title, IntPtr owner, double width, double height, TimeSpan refresh)
+    protected RiftWindow(string screen, string kit, string subtitle, IntPtr owner, double width, double height, TimeSpan refresh)
     {
-        // Kept for Alt+Tab and the accessibility tree; never drawn (no title bar).
-        Title = Brand.Product + " · " + title;
+        ArgumentException.ThrowIfNullOrEmpty(screen);
+        Screen = Lu.Sentence(screen);
+        // « RIFT — Status »: read by Alt+Tab and the accessibility tree; the bar shows the same two parts.
+        Title = Brand.Product + " — " + Screen;
         Width = width;
         Height = height;
-        MinWidth = 340;
-        MinHeight = 320;
+        MinWidth = 420;
+        MinHeight = 480;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         ResizeMode = ResizeMode.CanResizeWithGrip;
@@ -41,53 +50,61 @@ public abstract class RiftWindow : Window
         ShowInTaskbar = false;
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         Look.Attach(this);
+        SetResourceReference(ForegroundProperty, Lu.Text1);
+        FontSize = Lu.FsUi;
+        FontWeight = FontWeights.Medium;
         WindowStartupLocation = owner == IntPtr.Zero ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         if (owner != IntPtr.Zero)
         {
             _ = new WindowInteropHelper(this) { Owner = owner };
         }
-        // Top 44 (was 30): the opacity icon and the close cross (24 px from y = 8) sit in a band above the content.
+
+        var root = new Grid();
+        root.Children.Add(new WindowFrame());
+        // Soft plates of the canvas colour behind text left straight on a translucent canvas (TextVeil); none at 100 %.
+        var veil = new VeilLayer();
+        root.Children.Add(veil);
+        TextVeil.Attach(this, veil);
+        TextVeil.MarkBody(root);
+
+        // Content: title and help, the body (scrolled, the scroll bar in the right margin), the footer.
+        var content = new Grid { Margin = ContentPadding };
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 22) };
+        head.Children.Add(Lu.PageTitle(Screen));
+        head.Children.Add(Lu.PageSubtitle(subtitle));
+        content.Children.Add(head);
         _scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Margin = new Thickness(18, 44, 18, 16),
+            Margin = new Thickness(0, 0, -22, 0),
+            Padding = new Thickness(0, 0, 22, 0),
+            Focusable = false,
         };
-        var inside = new Grid();
-        // Denser band under the opacity icon and the cross (Glass: at least 82 % with the body), fading out below their
-        // line. Not hit-testable: dragging it moves the window.
-        var band = new Border
+        Grid.SetRow(_scroll, 1);
+        content.Children.Add(_scroll);
+        _footer = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        Grid.SetRow(_footer, 2);
+        content.Children.Add(_footer);
+        root.Children.Add(content);
+
+        root.Children.Add(Bar(kit));
+        var grip = new ResizeGrip
         {
-            Height = 44,
-            VerticalAlignment = VerticalAlignment.Top,
-            CornerRadius = new CornerRadius(Lu.RadiusLg - 1, Lu.RadiusLg - 1, 0, 0),
-            IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 11, 11),
+            IsTabStop = false,
         };
-        band.SetResourceReference(Border.BackgroundProperty, "Brush.WindowBand");
-        inside.Children.Add(band);
-        // Soft plates of the body's colour behind text left straight on the translucent body (TextVeil, as NORN Core).
-        var veil = new VeilLayer();
-        inside.Children.Add(veil);
-        TextVeil.Attach(this, veil);
-        inside.Children.Add(_scroll);
-        Button close = Lu.Close(Close);
-        close.Margin = new Thickness(0, 8, 10, 0);
-        inside.Children.Add(close);
-        // The opacity icon, left of the cross (2026-12-11): one value for every NORN window and RIFT (Glass).
-        GlassControl = new GlassButton { Margin = new Thickness(0, 8, 40, 0) };
-        inside.Children.Add(GlassControl);
-        var box = new Border
-        {
-            CornerRadius = new CornerRadius(Lu.RadiusLg),
-            BorderThickness = new Thickness(1),
-            Child = inside,
-        };
-        // The translucent body (Glass sets its opacity; text sits in resin blocks, which stay as opaque as it needs).
-        box.SetResourceReference(Border.BackgroundProperty, "Brush.WindowBody");
-        TextVeil.MarkBody(box);
-        box.SetResourceReference(Border.BorderBrushProperty, Lu.Line2);
-        box.MouseLeftButtonDown += (_, e) =>
+        root.Children.Add(grip);
+
+        // Raised only when no control handled the press (buttons, segments, scroll bars handle it): the bar or the background.
+        root.MouseLeftButtonDown += (_, e) =>
         {
             if (e.ButtonState == MouseButtonState.Pressed)
             {
@@ -100,10 +117,10 @@ public abstract class RiftWindow : Window
                 }
             }
         };
-        Content = box;
+        Content = root;
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape)
+            if (e.Key == Key.Escape && !GlassControl.IsOpen)
             {
                 Close();
             }
@@ -128,14 +145,87 @@ public abstract class RiftWindow : Window
         Closed += (_, _) => _timer.Stop();
     }
 
-    /// <summary>The opacity icon of the top band (tests, off-Revit renderings).</summary>
-    internal GlassButton GlassControl { get; }
+    /// <summary>The name of the screen, sentence case (« Status »).</summary>
+    public string Screen { get; }
+
+    /// <summary>The opacity control of the title bar (tests, off-Revit renderings).</summary>
+    internal GlassButton GlassControl { get; private set; } = null!;
+
+    /// <summary>
+    /// The black title bar: neutral mark and « RIFT », a separator, the kit icon of the screen and its name; the opacity
+    /// control and the close cross on the right. Not part of the content: nothing else is ever placed there.
+    /// </summary>
+    private DockPanel Bar(string kit)
+    {
+        var bar = new DockPanel
+        {
+            Height = 54,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(20, 1, 14, 0),
+            LastChildFill = true,
+        };
+        bar.SetResourceReference(Panel.BackgroundProperty, Lu.Shell);
+
+        var mark = new Glyph("Icon.Rift", 20) { Margin = new Thickness(0, 0, 10, 0) };
+        mark.SetResourceReference(Glyph.ForegroundProperty, Lu.ShellText1);
+        DockPanel.SetDock(mark, Dock.Left);
+        bar.Children.Add(mark);
+        TextBlock name = Lu.Text(Brand.Product, Lu.ShellText1, 15, display: true, bold: true, wrap: false);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(name, Dock.Left);
+        bar.Children.Add(name);
+        var separator = new Border { Width = 1, Height = 20, Margin = new Thickness(16, 0, 16, 0) };
+        separator.SetResourceReference(Border.BackgroundProperty, Lu.ShellLine);
+        DockPanel.SetDock(separator, Dock.Left);
+        bar.Children.Add(separator);
+        try
+        {
+            var icon = new Image
+            {
+                Source = Look.Icon(kit, 24, 2.0),
+                Width = 24,
+                Height = 24,
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+            };
+            RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+            DockPanel.SetDock(icon, Dock.Left);
+            bar.Children.Add(icon);
+        }
+        catch (Exception ex) when (UiGuard.IsIconFailure(ex, kit))
+        {
+            // The screen name alone if the icon cannot be decoded.
+        }
+
+        Button close = Lu.BarButton("Icon.Close", "close", "Close (Esc)", Close);
+        close.Margin = new Thickness(8, 0, 0, 0);
+        close.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(close, Dock.Right);
+        bar.Children.Add(close);
+        // The opacity control, left of the cross: one value for every NORN window and RIFT (Glass).
+        GlassControl = new GlassButton { VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(GlassControl, Dock.Right);
+        bar.Children.Add(GlassControl);
+
+        TextBlock screen = Lu.Text(Screen, Lu.ShellText1, 14, bold: true, wrap: false);
+        screen.VerticalAlignment = VerticalAlignment.Center;
+        screen.IsHitTestVisible = false;
+        bar.Children.Add(screen);
+        return bar;
+    }
 
     /// <summary>A value equal between two refreshes when nothing visible changed.</summary>
     protected abstract object Fingerprint();
 
-    /// <summary>The body of the card, rebuilt when <see cref="Fingerprint"/> changes.</summary>
+    /// <summary>The body of the screen (under the title, scrolled), rebuilt when <see cref="Fingerprint"/> changes.</summary>
     protected abstract UIElement Build();
+
+    /// <summary>The quiet information at the left of the footer; null for none.</summary>
+    protected virtual UIElement? FooterAside() => null;
+
+    /// <summary>The orange action of the screen, right of Close; null for none (one at most).</summary>
+    protected virtual Button? FooterAction() => null;
 
     /// <summary>Redraws now (after a button), keeping the scroll position.</summary>
     protected void Refresh(bool force)
@@ -157,54 +247,53 @@ public abstract class RiftWindow : Window
         double offset = _scroll.VerticalOffset;
         _scroll.Content = Build();
         _scroll.ScrollToVerticalOffset(offset);
+        BuildFooter();
     }
 
-    /// <summary>
-    /// A heading block: the caption, the key figure, one line in the second voice; <paramref name="kit"/> puts that kit
-    /// icon (design I, 40 px resin face) at the top right of the block, as the RIFT icon heads the Status panel.
-    /// </summary>
-    protected StackPanel Heading(string label, string numeral, string aside, string? kit = null)
+    private void BuildFooter()
     {
-        var stack = new StackPanel();
-        if (kit is null)
+        _footer.Children.Clear();
+        _footer.ColumnDefinitions.Clear();
+        _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (FooterAside() is { } aside)
         {
-            stack.Children.Add(Lu.Label(label));
+            if (aside is FrameworkElement fe)
+            {
+                fe.VerticalAlignment = VerticalAlignment.Center;
+                fe.Margin = new Thickness(0, 0, 16, 0);
+            }
+            _footer.Children.Add(aside);
         }
-        else
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        Button close = Lu.Secondary("Close", Close);
+        close.IsCancel = true;
+        actions.Children.Add(close);
+        if (FooterAction() is { } action)
         {
-            var top = new Grid();
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            top.Children.Add(Lu.Label(label));
-            try
-            {
-                var icon = new Image
-                {
-                    Source = Look.Icon(kit, 40, VisualTreeHelper.GetDpi(this).DpiScaleX),
-                    Width = 40,
-                    Height = 40,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    // Beside the key figure, without pushing it down.
-                    Margin = new Thickness(12, 0, 0, -26),
-                };
-                Grid.SetColumn(icon, 1);
-                top.Children.Add(icon);
-            }
-            catch (Exception ex) when (UiGuard.IsIconFailure(ex, kit))
-            {
-                // The caption alone if the icon cannot be decoded.
-            }
-            stack.Children.Add(top);
+            action.Margin = new Thickness(12, 0, 0, 0);
+            action.IsDefault = true;
+            actions.Children.Add(action);
         }
-        stack.Children.Add(Lu.Counter(numeral));
-        TextBlock a = Lu.Text(aside, Lu.Text2, 12);
-        a.Margin = new Thickness(0, 4, 0, 0);
-        stack.Children.Add(a);
-        return stack;
+        Grid.SetColumn(actions, 1);
+        _footer.Children.Add(actions);
     }
 
     /// <summary>Builds the body now (the off-Revit renderings and the tests, which never show the window).</summary>
     internal void RenderNow() => Refresh(true);
+
+    /// <summary>A kit icon at <paramref name="px"/> and this window's scale; null if it cannot be decoded (the text stays).</summary>
+    protected Image? KitImage(string id, int px, bool flat = false)
+    {
+        try
+        {
+            return new Image { Source = Look.Icon(id, px, VisualTreeHelper.GetDpi(this).DpiScaleX, flat), Width = px, Height = px };
+        }
+        catch (Exception ex) when (UiGuard.IsIconFailure(ex, id))
+        {
+            return null;
+        }
+    }
 
     /// <summary>Copies <paramref name="text"/>, with one retry when another process holds the clipboard.</summary>
     protected static bool Copy(string text)

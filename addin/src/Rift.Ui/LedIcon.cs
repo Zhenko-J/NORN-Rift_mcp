@@ -20,7 +20,7 @@ public enum LedState
 }
 
 /// <summary>
-/// The 3-LED image of the ribbon's state button (design I, "Bouton d'état RIFT"), drawn on the 16 px grid of the design —
+/// The 3-LED image of the ribbon's state button (design I, "Bouton d'état RIFT"), drawn on the 16 px grid of the design (colours of design J) —
 /// LEDs of 4 × 4 at x = 1, 6, 11, y = 6, hollow ones 3 × 3 with a 1 px outline — and scaled to 16 or 32 px at the
 /// monitor's scale. Colours: the status roles of Sable on Revit's light ribbon, of Noir on its dark ribbon; the hollow
 /// neutral LED takes the design's grey for each ribbon. Pure WPF, no Revit API.
@@ -28,12 +28,12 @@ public enum LedState
 public static class LedIcon
 {
     /// <summary>Status ok of Sable / Noir (<c>Color.StatusOk</c>).</summary>
-    public static readonly Color OkLight = Color.FromRgb(0x0E, 0x65, 0x77);
-    public static readonly Color OkDark = Color.FromRgb(0x5D, 0xBB, 0xD6);
+    public static readonly Color OkLight = Color.FromRgb(0x1F, 0x6B, 0x3F);
+    public static readonly Color OkDark = Color.FromRgb(0x6F, 0xCF, 0x97);
 
     /// <summary>Status warning of Sable / Noir (<c>Color.StatusWarn</c>).</summary>
-    public static readonly Color WarnLight = Color.FromRgb(0x8A, 0x43, 0x00);
-    public static readonly Color WarnDark = Color.FromRgb(0xF2, 0x99, 0x4A);
+    public static readonly Color WarnLight = Color.FromRgb(0x75, 0x52, 0x00);
+    public static readonly Color WarnDark = Color.FromRgb(0xF2, 0xC9, 0x5B);
 
     /// <summary>The design's neutral grey of a disconnected button, on the light and the dark ribbon.</summary>
     public static readonly Color OffLight = Color.FromRgb(0x8F, 0x86, 0x76);

@@ -5,23 +5,19 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
-using Rift.Core;
 using Rift.Core.Activity;
 using Rift.Ui.Kit;
 
 namespace Rift.Ui.Windows;
 
 /// <summary>
-/// The RIFT panel (UI gate 3 tranche 3, redrawn for design I): five resin blocks, one piece of information each — who
-/// (icon and name), the state (LED band, one word, the document), the working mode (one Heimdall | Loki switch), the last
-/// three calls with a link to History, and the single yellow action, pause or resume. Everything the Status window showed
-/// before is kept behind the "details" fold: client and lease, server and add-in version, calls served, pipe and secret
-/// generation, script engine, last refusal, other agents, the mode's source, the log path, the activity card switch, the
-/// tool catalogue and copying the log path.
+/// The RIFT panel (UI gate 3 tranche 3, redrawn for design J): one card per piece of information — the connection (LED band,
+/// one word, the document), the working mode (Heimdall | Loki segments), the last three calls with a link to History — and
+/// the single orange action, pause or resume, at the right of the footer. Everything the Status window showed before is kept
+/// behind the "Details" fold: client and lease, server and add-in version, calls served, pipe and secret generation, script
+/// engine, last refusal, other agents, the mode's source, the log path, the activity card switch, the tool catalogue and
+/// copying the log path.
 /// </summary>
 public sealed class StatusWindow : RiftWindow
 {
@@ -32,12 +28,13 @@ public sealed class StatusWindow : RiftWindow
     private readonly IUiHost _host;
     private string? _copied;
     private bool _details;
-    private BitmapSource? _icon;
 
     public StatusWindow(IUiHost host, IntPtr owner)
-        : base("status", owner, 380, 640, TimeSpan.FromSeconds(1))
+        : base("status", Look.KitRift, "What RIFT is doing in this Revit session, and which assistant is connected.", owner, 520, 780,
+            TimeSpan.FromSeconds(1))
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
+        MinWidth = 460;
     }
 
     /// <summary>What the panel's state block says: one word and its form, the lit LEDs and their colour.</summary>
@@ -78,23 +75,15 @@ public sealed class StatusWindow : RiftWindow
     {
         StatusSnapshot s = _host.Status();
         var body = new StackPanel();
-        body.Children.Add(Header());
         body.Children.Add(State(s));
         body.Children.Add(Mode(s));
         body.Children.Add(Recent());
-        Button pause = Lu.Primary(s.Paused ? "resume" : "pause", () =>
-        {
-            _host.TogglePause();
-            Refresh(true);
-        });
-        pause.Margin = new Thickness(0, 2, 0, 12);
-        body.Children.Add(pause);
-        Button fold = Lu.Link(_details ? "details ↑" : "details ↓", () =>
+        Button fold = Lu.Link("Details", () =>
         {
             _details = !_details;
             Refresh(true);
-        });
-        fold.Margin = new Thickness(4, 0, 0, 12);
+        }, _details ? "Icon.ChevronUp" : "Icon.ChevronDown");
+        fold.Margin = new Thickness(0, 0, 0, 12);
         body.Children.Add(fold);
         if (_details)
         {
@@ -103,22 +92,16 @@ public sealed class StatusWindow : RiftWindow
         return body;
     }
 
-    private Border Header()
+    protected override UIElement? FooterAside() => Lu.Aside("Add-in " + _host.Status().Version);
+
+    protected override Button? FooterAction()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        try
+        bool paused = _host.Status().Paused;
+        return Lu.Primary(paused ? "Resume" : "Pause", () =>
         {
-            _icon ??= Look.Icon(40, VisualTreeHelper.GetDpi(this).DpiScaleX);
-            row.Children.Add(new Image { Source = _icon, Width = 40, Height = 40, Margin = new Thickness(0, 0, 14, 0) });
-        }
-        catch (Exception ex) when (UiGuard.IsIconFailure(ex, "rift header"))
-        {
-            // The name alone if the icon cannot be decoded.
-        }
-        TextBlock name = Lu.Text(Brand.Product, Lu.Text1, 20, display: true, bold: true, wrap: false);
-        name.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(name);
-        return Lu.Resin(row, new Thickness(16, 12, 18, 12), radius: 34);
+            _host.TogglePause();
+            Refresh(true);
+        }, paused ? "Icon.Play" : "Icon.Pause");
     }
 
     private static Border State(StatusSnapshot s)
@@ -126,9 +109,9 @@ public sealed class StatusWindow : RiftWindow
         PanelState state = StateOf(s);
         (int lit, string key, PastilleState shape, string word) = state switch
         {
-            PanelState.Paused => (10, Lu.StatusWarn, PastilleState.Paused, "paused"),
-            PanelState.Waiting => (0, Lu.StatusInfo, PastilleState.Running, "waiting for an assistant"),
-            _ => (30, Lu.StatusOk, PastilleState.Done, "connected"),
+            PanelState.Paused => (10, Lu.StatusWarn, PastilleState.Paused, "Paused"),
+            PanelState.Waiting => (0, Lu.StatusInfo, PastilleState.Running, "Waiting for an assistant"),
+            _ => (30, Lu.StatusOk, PastilleState.Done, "Connected"),
         };
         var stack = new StackPanel();
         stack.Children.Add(Lu.LedBand(lit, key));
@@ -140,47 +123,45 @@ public sealed class StatusWindow : RiftWindow
         w.VerticalAlignment = VerticalAlignment.Center;
         line.Children.Add(w);
         stack.Children.Add(line);
-        TextBlock doc = Lu.Text(s.Document ?? "no document open", Lu.Text2, 12, wrap: false);
+        TextBlock doc = Lu.Text(s.Document ?? "No document open", Lu.Text2, 14, wrap: false);
         doc.Margin = new Thickness(0, 6, 0, 0);
         stack.Children.Add(doc);
         if (state == PanelState.Paused)
         {
-            TextBlock since = Lu.Text("by you at " + Local(s.PausedSinceUtc) + " · every call gets PAUSED until you resume", Lu.Text3, 11);
-            since.Margin = new Thickness(0, 4, 0, 0);
+            Border since = Lu.Notice("By you at " + Local(s.PausedSinceUtc) + " · every call gets PAUSED until you resume", warn: true);
+            since.Margin = new Thickness(0, 14, 0, 0);
             stack.Children.Add(since);
         }
-        return Lu.Resin(stack);
+        return Lu.Card(stack, "Connection");
     }
 
     private Border Mode(StatusSnapshot s)
     {
         var stack = new StackPanel();
-        // The kit image of the mode (the same as the ribbon's mode button), then the Heimdall | Loki switch.
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // The kit image of the mode (the same as the ribbon's mode button), then the Heimdall | Loki segments.
+        var row = new DockPanel();
         Image? icon = KitImage(ModeKit(ModeIndex(s.Mode)), 32);
         if (icon is not null)
         {
-            icon.Margin = new Thickness(6, 0, 8, 0);
+            icon.Margin = new Thickness(0, 0, 14, 0);
             icon.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(icon, Dock.Left);
             row.Children.Add(icon);
         }
-        UniformGrid modes = Lu.Switch(s_modes, ModeIndex(s.Mode), i =>
+        Border modes = Lu.Segments(s_modes, ModeIndex(s.Mode), i =>
         {
             _host.SetMode(i == 0 ? "heimdall" : "loki");
             Refresh(true);
-        });
-        Grid.SetColumn(modes, 1);
+        }, fill: true);
         row.Children.Add(modes);
         stack.Children.Add(row);
         if (ModeIndex(s.Mode) < 0)
         {
-            TextBlock hint = Lu.Text("no mode · chosen in the chat: reads only until then", Lu.Text3, 11);
-            hint.Margin = new Thickness(8, 8, 8, 2);
+            TextBlock hint = Lu.Aside("No mode · chosen in the chat: reads only until then");
+            hint.Margin = new Thickness(0, 10, 0, 0);
             stack.Children.Add(hint);
         }
-        return Lu.Resin(stack, new Thickness(6), radius: 26);
+        return Lu.Card(stack, "Working mode");
     }
 
     private Border Recent()
@@ -190,86 +171,101 @@ public sealed class StatusWindow : RiftWindow
         var stack = new StackPanel();
         if (rows.Count == 0)
         {
-            TextBlock none = Lu.Text("no call yet", Lu.Text3, 12);
-            none.Margin = new Thickness(0, 4, 0, 8);
+            TextBlock none = Lu.Aside("No call yet");
+            none.Margin = new Thickness(0, 0, 0, 6);
             stack.Children.Add(none);
         }
         foreach (HistoryRow r in rows)
         {
-            var grid = new Grid { Height = 32 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
+            var grid = new Grid { Height = 36 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            TextBlock time = Lu.Text(r.Time.Length >= 5 ? r.Time[..5] : r.Time, Lu.Text3, 11.5, wrap: false);
+            TextBlock time = Lu.Text(r.Time.Length >= 5 ? r.Time[..5] : r.Time, Lu.Text3, 13, wrap: false);
             time.VerticalAlignment = VerticalAlignment.Center;
             time.ToolTip = r.Time;
             grid.Children.Add(time);
-            TextBlock tool = Lu.Text(r.Tool, Lu.Text1, 12, wrap: false);
+            TextBlock tool = Lu.Text(r.Tool, Lu.Text1, 14, wrap: false);
             tool.VerticalAlignment = VerticalAlignment.Center;
             tool.ToolTip = r.Result + (r.Code is null ? "" : " · " + r.Code) + " · " + r.Duration;
             Grid.SetColumn(tool, 1);
             grid.Children.Add(tool);
-            // Status = form + word (design I): the shape, then the result in the status colour.
+            // Status = form + word: the shape, then the result in the status colour.
             var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
             FrameworkElement mark = Lu.Status(r.State, 11);
             mark.Margin = new Thickness(0, 0, 6, 0);
             status.Children.Add(mark);
-            TextBlock word = Lu.Text(r.Result, Lu.StatusKey(r.State), 11.5, wrap: false);
+            TextBlock word = Lu.Text(Lu.Sentence(r.Result), Lu.StatusKey(r.State), 13, wrap: false);
             word.VerticalAlignment = VerticalAlignment.Center;
             status.Children.Add(word);
             Grid.SetColumn(status, 2);
             grid.Children.Add(status);
             stack.Children.Add(grid);
         }
-        // The history link carries the history icon of the kit (flat 16 px, as on the ribbon's small image).
-        var link = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        Image? history = KitImage(Look.KitHistory, 16, flat: true);
-        if (history is not null)
-        {
-            history.Margin = new Thickness(0, 0, 8, 0);
-            history.VerticalAlignment = VerticalAlignment.Center;
-            link.Children.Add(history);
-        }
-        Button more = Lu.Link("history →", _host.OpenHistory);
-        more.VerticalAlignment = VerticalAlignment.Center;
-        link.Children.Add(more);
-        stack.Children.Add(link);
-        return Lu.Resin(stack, new Thickness(20, 14, 20, 16));
+        Button more = Lu.Link("History", _host.OpenHistory, "Icon.ArrowRight");
+        more.Margin = new Thickness(0, 8, 0, 0);
+        stack.Children.Add(more);
+        return Lu.Card(stack, "Recent calls");
     }
 
     private Border Details(StatusSnapshot s)
     {
+        // Two columns: label above its value, left edges aligned.
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var fields = new List<StackPanel>
+        {
+            Lu.Field("client", s.Client ?? "None",
+                s.Client is null ? "No assistant holds the lease" : "Since " + Local(s.ClientSinceUtc) + " · lease until " + Local(s.LeaseUntilUtc)),
+            Lu.Field("server", s.Paused ? "Paused" : "On", "Add-in " + s.Version),
+            Lu.Field("calls served", s.Served.ToString(CultureInfo.InvariantCulture)),
+            Lu.Field("pipe", s.PipeName ?? "-", "Secret generation " + s.SecretGeneration.ToString(CultureInfo.InvariantCulture), code: true),
+            Lu.Field("script engine", s.Engine),
+            Lu.Field("last refusal", s.LastRefusal ?? "None"),
+            Lu.Field("other agents", s.Coexistence ?? "None detected"),
+            Lu.Field("mode", s.Mode ?? "No mode",
+                s.Mode is null && s.Client is not null ? "Chosen in the chat: reads only until then" : null),
+        };
+        for (int i = 0; i < fields.Count; i++)
+        {
+            if (i % 2 == 0)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            Grid.SetRow(fields[i], i / 2);
+            Grid.SetColumn(fields[i], i % 2 == 0 ? 0 : 2);
+            grid.Children.Add(fields[i]);
+        }
         var stack = new StackPanel();
-        stack.Children.Add(Lu.Field("client", s.Client ?? "none",
-            s.Client is null ? "no assistant holds the lease" : "since " + Local(s.ClientSinceUtc) + " · lease until " + Local(s.LeaseUntilUtc)));
-        stack.Children.Add(Lu.Field("server", s.Paused ? "paused" : "on", "add-in " + s.Version));
-        stack.Children.Add(Lu.Field("calls served", s.Served.ToString(CultureInfo.InvariantCulture)));
-        stack.Children.Add(Lu.Field("pipe", s.PipeName ?? "-", "secret generation " + s.SecretGeneration.ToString(CultureInfo.InvariantCulture)));
-        stack.Children.Add(Lu.Field("script engine", s.Engine));
-        stack.Children.Add(Lu.Field("last refusal", s.LastRefusal ?? "none"));
-        stack.Children.Add(Lu.Field("other agents", s.Coexistence ?? "none detected"));
-        stack.Children.Add(Lu.Field("mode", s.Mode ?? "no mode",
-            s.Mode is null && s.Client is not null ? "chosen in the chat: reads only until then" : null));
-        stack.Children.Add(Lu.Field("log", s.LogPath ?? "-", _copied));
+        stack.Children.Add(grid);
+        stack.Children.Add(Lu.Field("log", s.LogPath ?? "-", _copied, code: true));
 
         var verbs = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-        verbs.Children.Add(Lu.Secondary(s.CardOn ? "activity card off" : "activity card on", () =>
+        Button card = Lu.Small(s.CardOn ? "Activity card off" : "Activity card on", () =>
         {
             _host.SetActivityCard(!s.CardOn);
             Refresh(true);
-        }));
-        verbs.Children.Add(Lu.Secondary("tools", _host.OpenTools));
+        });
+        card.Margin = new Thickness(0, 0, 8, 8);
+        verbs.Children.Add(card);
+        Button tools = Lu.Small("Tools", _host.OpenTools, "Icon.Layers");
+        tools.Margin = new Thickness(0, 0, 8, 8);
+        verbs.Children.Add(tools);
         if (s.LogPath is not null)
         {
             string path = s.LogPath;
-            verbs.Children.Add(Lu.Secondary("copy log path", () =>
+            Button copy = Lu.Small("Copy log path", () =>
             {
-                _copied = Copy(path) ? "path copied" : "clipboard busy, copy it from here";
+                _copied = Copy(path) ? "Path copied" : "Clipboard busy, copy it from here";
                 Refresh(true);
-            }));
+            }, "Icon.Copy");
+            copy.Margin = new Thickness(0, 0, 8, 8);
+            verbs.Children.Add(copy);
         }
         stack.Children.Add(verbs);
-        return Lu.Resin(stack);
+        return Lu.Card(stack, "Session and server");
     }
 
     /// <summary>Kit id of a mode index (<see cref="ModeIndex"/>): the same images as the ribbon's mode button.</summary>
@@ -279,19 +275,6 @@ public sealed class StatusWindow : RiftWindow
         1 => Look.KitModeLoki,
         _ => Look.KitModeNone,
     };
-
-    /// <summary>A kit icon at <paramref name="px"/> and this window's scale; null if it cannot be decoded (the text stays).</summary>
-    private Image? KitImage(string id, int px, bool flat = false)
-    {
-        try
-        {
-            return new Image { Source = Look.Icon(id, px, VisualTreeHelper.GetDpi(this).DpiScaleX, flat), Width = px, Height = px };
-        }
-        catch (Exception ex) when (UiGuard.IsIconFailure(ex, id))
-        {
-            return null;
-        }
-    }
 
     private static string Local(DateTimeOffset? utc) =>
         utc?.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) ?? "?";

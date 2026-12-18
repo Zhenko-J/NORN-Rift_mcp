@@ -15,7 +15,7 @@ using Rift.Ui.Windows;
 
 namespace Rift.Tests;
 
-/// <summary>Design I (2026-12-10): the embedded theme dictionaries, the live theme switch, the kit icon, the ribbon LEDs, the panel.</summary>
+/// <summary>Design J (December 2026): the embedded theme dictionaries, the live theme switch, the kit icon, the ribbon LEDs, the panel.</summary>
 public sealed class DesignTests
 {
     private static void OnSta(Action action) => Sta.Run(action);
@@ -40,14 +40,19 @@ public sealed class DesignTests
             {
                 Assert.IsType<Style>(tokens[style]);
             }
-            Assert.Equal("Space Mono, Consolas", ((FontFamily)tokens["Font.Ui"]).Source);
-            Assert.StartsWith("Space Mono", ((FontFamily)tokens["Font.Display"]).Source, StringComparison.Ordinal);
-            // The single action colour of design I, the same in both themes, with its ink.
-            Assert.Equal(Color.FromRgb(0xF2, 0xC2, 0x00), ((SolidColorBrush)noir["Brush.Accent"]).Color);
-            Assert.Equal(Color.FromRgb(0xF2, 0xC2, 0x00), ((SolidColorBrush)sable["Brush.Accent"]).Color);
-            Assert.Equal(Color.FromRgb(0x1F, 0x1F, 0x1F), ((SolidColorBrush)sable["Brush.AccentInk"]).Color);
-            Assert.Equal(Color.FromRgb(0x1F, 0x1F, 0x1F), ((SolidColorBrush)noir["Brush.Surface1"]).Color);
-            Assert.Equal(Color.FromRgb(0xFA, 0xF7, 0xF0), ((SolidColorBrush)sable["Brush.Surface1"]).Color);
+            // Fallbacks of the file; Look.Tokens puts the fonts shipped beside the assembly in their place.
+            Assert.Equal("Urbanist, Segoe UI", ((FontFamily)tokens["Font.Ui"]).Source);
+            Assert.StartsWith("Space Mono", ((FontFamily)tokens["Font.Mono"]).Source, StringComparison.Ordinal);
+            Assert.Contains("Urbanist", ((FontFamily)Look.Tokens()["Font.Ui"]).Source, StringComparison.Ordinal);
+            Assert.Contains("Space Mono", ((FontFamily)Look.Tokens()["Font.Mono"]).Source, StringComparison.Ordinal);
+            // The single accent of design J, the same in both themes, with its dark ink.
+            Assert.Equal(Color.FromRgb(0xFE, 0x71, 0x47), ((SolidColorBrush)noir["Brush.Accent"]).Color);
+            Assert.Equal(Color.FromRgb(0xFE, 0x71, 0x47), ((SolidColorBrush)sable["Brush.Accent"]).Color);
+            Assert.Equal(Color.FromRgb(0x1A, 0x13, 0x10), ((SolidColorBrush)sable["Brush.AccentInk"]).Color);
+            Assert.Equal(Color.FromRgb(0x10, 0x0F, 0x0E), ((SolidColorBrush)noir["Brush.Shell"]).Color);
+            Assert.Equal(Color.FromRgb(0x10, 0x0F, 0x0E), ((SolidColorBrush)sable["Brush.Shell"]).Color);
+            Assert.Equal(Color.FromRgb(0x1A, 0x19, 0x18), ((SolidColorBrush)noir["Brush.WindowBody"]).Color);
+            Assert.Equal(Color.FromRgb(0xF0, 0xEE, 0xE9), ((SolidColorBrush)sable["Brush.WindowBody"]).Color);
         });
     }
 
@@ -76,8 +81,8 @@ public sealed class DesignTests
             Look.Set(LookTheme.Noir);
             Color noir = ((SolidColorBrush)text.Foreground).Color;
             Look.Set(LookTheme.Sable);
-            Assert.Equal(Color.FromRgb(0x1F, 0x1F, 0x1F), sable);
-            Assert.Equal(Color.FromRgb(0xF8, 0xF6, 0xF0), noir);
+            Assert.Equal(Color.FromRgb(0x1A, 0x19, 0x18), sable);
+            Assert.Equal(Color.FromRgb(0xF8, 0xF6, 0xF2), noir);
             Assert.Equal(sable, ((SolidColorBrush)text.Foreground).Color);
         });
     }
@@ -170,7 +175,7 @@ public sealed class DesignTests
     }
 
     [Fact]
-    public void Every_window_is_plain_and_has_exactly_one_yellow_action_at_most()
+    public void Every_window_is_plain_and_has_exactly_one_orange_action_at_most()
     {
         OnSta(() =>
         {
@@ -180,8 +185,9 @@ public sealed class DesignTests
                 Assert.Equal(WindowStyle.None, w.WindowStyle);
                 Assert.True(w.AllowsTransparency);
                 w.RenderNow();
-                int yellow = Count(w, d => d is Border b && b.Background is SolidColorBrush s && s.Color == Color.FromRgb(0xF2, 0xC2, 0x00));
-                Assert.True(yellow <= 1, w.Title + ": " + yellow + " yellow actions");
+                int orange = Count(w, d => d is Button && d is Control c && c.Background is SolidColorBrush s && s.Color == Color.FromRgb(0xFE, 0x71, 0x47));
+                Assert.True(orange <= 1, w.Title + ": " + orange + " orange actions");
+                Assert.StartsWith("RIFT — ", w.Title, StringComparison.Ordinal);
                 Assert.Equal(0, Count(w, d => d is UIElement u && u.Effect is not null));
                 w.Close();
             }
@@ -197,7 +203,7 @@ public sealed class DesignTests
             var w = new StatusWindow(host, IntPtr.Zero) { DetailsOpen = true };
             w.RenderNow();
             string[] names = Names(w);
-            foreach (string verb in new[] { "pause", "history →", "Heimdall", "Loki", "activity card off", "tools", "copy log path", "close" })
+            foreach (string verb in new[] { "Pause", "History", "Heimdall", "Loki", "Activity card off", "Tools", "Copy log path", "close", "Close" })
             {
                 Assert.Contains(names, n => n.StartsWith(verb, StringComparison.Ordinal));
             }
@@ -232,7 +238,7 @@ public sealed class DesignTests
         void Walk(DependencyObject d)
         {
             string name = System.Windows.Automation.AutomationProperties.GetName(d);
-            if (d is Button && !string.IsNullOrEmpty(name))
+            if (d is System.Windows.Controls.Primitives.ButtonBase && !string.IsNullOrEmpty(name))
             {
                 list.Add(name);
             }

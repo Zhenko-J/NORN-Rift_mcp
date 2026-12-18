@@ -245,7 +245,7 @@ public sealed class ActivityTests
                 new RiftWindowProbe(new ToolsWindow(ToolCatalog.Load(), IntPtr.Zero)),
             })
             {
-                Assert.StartsWith("RIFT · ", w.Window.Title, StringComparison.Ordinal);
+                Assert.StartsWith("RIFT — ", w.Window.Title, StringComparison.Ordinal);
                 Assert.NotNull(w.Body());
                 w.Window.Close();
             }

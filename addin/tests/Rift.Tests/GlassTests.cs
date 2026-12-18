@@ -38,7 +38,7 @@ public sealed class GlassTests
     public void The_preference_is_the_norn_file_and_survives_a_round_trip()
     {
         Assert.Equal("windowOpacity", Glass.JsonKey);
-        Assert.Equal((72, 30, 100), (Glass.Default, Glass.Floor, Glass.Maximum));
+        Assert.Equal((100, 30, 100), (Glass.Default, Glass.Floor, Glass.Maximum));
         string path = TempFile();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "{\"other\": \"kept\"}");
@@ -141,7 +141,7 @@ public sealed class GlassTests
                 status.Show();
                 status.UpdateLayout();
                 GlassButton icon = status.GlassControl;
-                Assert.Equal("opacity", ToolTipService.GetToolTip((DependencyObject)icon.Children[0]));
+                Assert.Equal("Window opacity", ToolTipService.GetToolTip((DependencyObject)icon.Children[0]));
                 icon.IsOpen = true;
                 Assert.True(icon.Flyout.IsOpen);
                 Assert.Equal(Glass.Floor, icon.Slider.Minimum);

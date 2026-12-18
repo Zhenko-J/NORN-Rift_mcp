@@ -10,11 +10,11 @@ using System.Windows.Threading;
 namespace Rift.Ui.Kit;
 
 /// <summary>
-/// The opacity icon of a RIFT window's top band, by the close cross (2026-12-11, same control as NORN Core's
-/// NornGlassControl): a small drop; a click (or Enter / Space) opens a glossy resin flyout under it with a thin slider
-/// (<see cref="Glass.Floor"/>..100 %) and its value in Space Mono; a click elsewhere or Escape closes it. Arrows ±1,
-/// Page Up / Down ±10. The value is <see cref="Glass.Opacity"/>, shared with every NORN plugin through
-/// <c>%LOCALAPPDATA%\NORN\design.json</c>: set here, it applies at once to every open window. No yellow, no other text.
+/// The opacity control of a RIFT window's black title bar, by the close cross (design J, same control as NORN Core's
+/// NornGlassControl): a drop on a 32 px disc; a click (or Enter / Space) opens a flyout under it with the slider
+/// (<see cref="Glass.Floor"/>..100 %) and its value; a click elsewhere or Escape closes it. Arrows ±1, Page Up / Down ±10.
+/// The value is <see cref="Glass.Opacity"/>, shared with every NORN plugin through <c>%LOCALAPPDATA%\NORN\design.json</c>:
+/// set here, it applies at once to every open window.
 /// </summary>
 public sealed class GlassButton : Grid
 {
@@ -28,16 +28,16 @@ public sealed class GlassButton : Grid
     {
         HorizontalAlignment = HorizontalAlignment.Right;
         VerticalAlignment = VerticalAlignment.Top;
-        _toggle = new ToggleButton { Width = 24, Height = 24, ToolTip = "opacity" };
+        _toggle = new ToggleButton { ToolTip = "Window opacity", Content = new Glyph("Icon.Drop", 16) };
         _toggle.SetResourceReference(StyleProperty, "Lu.GlassToggle");
         System.Windows.Automation.AutomationProperties.SetName(_toggle, "opacity");
         Children.Add(_toggle);
 
-        _slider = new Slider { Width = 112, Minimum = Glass.Floor, Maximum = Glass.Maximum, Value = Glass.Opacity };
+        _slider = new Slider { Width = 140, Minimum = Glass.Floor, Maximum = Glass.Maximum, Value = Glass.Opacity };
         _slider.SetResourceReference(StyleProperty, "Lu.GlassSlider");
         System.Windows.Automation.AutomationProperties.SetName(_slider, "opacity");
-        _value = Lu.Text(Format(Glass.Opacity), Lu.Text1, 12, display: true, wrap: false);
-        _value.Width = 44;
+        _value = Lu.Text(Format(Glass.Opacity), Lu.Text1, 13, display: true, bold: true, wrap: false);
+        _value.Width = 48;
         _value.TextAlignment = TextAlignment.Right;
         _value.VerticalAlignment = VerticalAlignment.Center;
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -45,15 +45,15 @@ public sealed class GlassButton : Grid
         row.Children.Add(_value);
         var flyout = new Border
         {
-            Width = 188,
-            Height = 40,
-            CornerRadius = new CornerRadius(20),
-            Padding = new Thickness(14, 0, 14, 0),
-            BorderThickness = new Thickness(1.5),
+            Width = 220,
+            Height = 52,
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(16, 0, 16, 0),
+            BorderThickness = new Thickness(1),
             Child = row,
         };
-        flyout.SetResourceReference(Border.BackgroundProperty, Lu.ResinFill);
-        flyout.SetResourceReference(Border.BorderBrushProperty, "Brush.ResinRim");
+        flyout.SetResourceReference(Border.BackgroundProperty, Lu.Surface2);
+        flyout.SetResourceReference(Border.BorderBrushProperty, Lu.FieldLine);
         flyout.PreviewKeyDown += (_, e) =>
         {
             if (e.Key is Key.Escape or Key.Enter or Key.Tab)
@@ -66,8 +66,8 @@ public sealed class GlassButton : Grid
         {
             PlacementTarget = _toggle,
             Placement = PlacementMode.Bottom,
-            HorizontalOffset = 24 - 188,
-            VerticalOffset = 8,
+            HorizontalOffset = 32 - 220,
+            VerticalOffset = 10,
             AllowsTransparency = true,
             StaysOpen = false,
             PopupAnimation = PopupAnimation.None,
