@@ -174,6 +174,17 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
 
         return wrapped
 
+    def heimdall_only(fn: Callable[[], Awaitable[str]]) -> Callable[[], Awaitable[str]]:
+        """Checks of the script guard: Loki trusts assistant scripts (ADR-054), so a script that
+        Heimdall refuses runs there and the check does not apply."""
+
+        async def wrapped() -> str:
+            if held == "loki":
+                raise _Skip("Loki trusts scripts: this guard is Heimdall's")
+            return await fn()
+
+        return wrapped
+
     async def query_ok() -> str:
         out = await _run_query.run_query(
             client, _run_query.RunQueryInput(script="result = doc.Title", title="selftest")
@@ -244,9 +255,9 @@ async def selftest(client: Caller, *, write: bool = False, keep: bool = False) -
     for name, fn in (
         ("run_query", query_ok),
         ("read_guard_write_in_query", guarded_check(query_write_is_rolled_back)),
-        ("import_guard", import_guard),
-        ("deferred_code_refused", deferred_code_refused),
-        ("system_facade", system_facade),
+        ("import_guard", heimdall_only(import_guard)),
+        ("deferred_code_refused", heimdall_only(deferred_code_refused)),
+        ("system_facade", heimdall_only(system_facade)),
         ("cooperative_timeout", guarded_check(timeout)),
         ("audit_template_all", audit_all),
     ):
