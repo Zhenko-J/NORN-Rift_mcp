@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- **`rift-mcp selftest` in Loki** (2026-12-22): the three script-guard checks (`import_guard`, `deferred_code_refused`, `system_facade`) assert Heimdall's refusals, which Loki does not make (ADR-054), so they failed on every run in the default mode. They are now skipped in Loki with the reason; Heimdall runs them as before.
+
 ### Changed
 - **Design J for the windows** (2026-12-18, ADR-059; not played in Revit): Status, History and Tools get a black frame with the RIFT name and the screen in the title bar, a page title and a line of help, flat cards with sentence-case titles, Heimdall | Loki and the risk filter as segments, and a footer with Close and the single orange action (Pause or Resume in Status). Orange #FE7147 replaces yellow as the one accent; Urbanist and Space Mono (SIL OFL) ship in `Fonts/` beside `Rift.Ui.dll`. The activity card follows the same palette and type. The opacity preference defaults to 100 %. No function, value or behaviour removed.
 

@@ -111,6 +111,26 @@ async def test_reads_only_by_default_and_writes_are_skipped() -> None:
     assert not any(args.get("dry_run") is False for _op, args in addin.calls)
 
 
+async def test_in_loki_the_heimdall_script_guards_are_skipped_not_failed() -> None:
+    class InLoki(Scripted):
+        async def call(
+            self, op: str, args: dict[str, Any] | None = None, **kw: Any
+        ) -> dict[str, Any]:
+            response = await super().call(op, args, **kw)
+            if op == "context":
+                response["result"]["mode"] = {"mode": "loki"}
+            if op == "run" and "ctypes" in (args or {}).get("script", ""):
+                return {"result": {"outcome": "ok"}}  # Loki runs what Heimdall refuses
+            return response
+
+    report = await selftest(InLoki())
+    status = _status(report)
+    assert report.failed == []
+    for name in ("import_guard", "deferred_code_refused", "system_facade"):
+        assert status[name] == "skipped"
+    assert status["run_query"] == "ok"
+
+
 async def test_write_runs_dry_runs_only_and_keep_keeps_one() -> None:
     addin = Scripted()
     report = await selftest(addin, write=True)
