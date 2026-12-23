@@ -10,7 +10,7 @@ RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio
 
 Inside Revit, RIFT shows up as the `RIFT` panel of a ribbon tab named `NORN`. RIFT creates the tab when it is missing and needs no other add-in: the tab name only lets other plugins by the same author share it when they happen to be installed.
 
-> **Status: pre-alpha.** Milestones M1 (read-only), M2 (guarded writes) and M3 (typed library) are implemented and were accepted inside Revit 2026.3 on a SANDBOX copy on 2026-10-16. The 2026-10-16 benchmark found open security issues in the read-only path. Read [Security status and known limitations](SAFETY.md#security-status-and-known-limitations) before you connect RIFT to a model you care about. M4 (C#, baked commands, exports, document life cycle, several instances) and M5 (in-Revit windows) were accepted the same day; the working modes of ADR-037 were accepted on 2026-10-27. M7 (every rvt-mcp tool covered) had a first pass in Revit on 2026-11-05 that is not finished, and M8 (<!--count:tools-->345<!--/count--> tools, AutoCAD writes) had two acceptance sessions in Revit 2026 on throw-away projects (2026-11-13 and 2026-12-06: `selftest --tools` passes 207 tools, some faults stay open); its AutoCAD writes are not yet played in AutoCAD. Tested only on Revit 2026, AutoCAD 2026, Windows 11 and Claude Code.
+> **Status: released (1.1.0).** Tested in Revit 2026 on Windows 11 with Claude Code; the add-in also builds for Revit 2025 and 2027. Progress by milestone: [Roadmap](ROADMAP.md). Limits: [Security status and known limitations](SAFETY.md#security-status-and-known-limitations).
 
 ## What it is, and what it is not
 
