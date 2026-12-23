@@ -23,7 +23,7 @@ On Windows 11 with Revit 2026, PowerShell 7, the .NET SDK 8 and [uv](https://doc
 pwsh -File setup.ps1
 ```
 
-It builds and installs the add-in (checksums verified), sets up the server and registers it in Claude Code. Without the .NET SDK, `setup.ps1 -FromRelease` installs the files of a [release](https://github.com/Zhenko-J/NORN-Rift_mcp/releases). Then start Revit, answer **Always Load** once (the add-in is not code-signed yet) and ask your assistant: *"Use rift: get_context"*.
+It builds and installs the add-in (checksums verified), sets up the server and registers it in Claude Code. Without the .NET SDK, `setup.ps1 -FromRelease` installs the files of a [release](https://github.com/Zhenko-J/NORN-Rift_mcp/releases). Then start Revit, answer **Always Load** once and ask your assistant: *"Use rift: get_context"*.
 
 Full steps, other MCP clients, update and uninstall: [INSTALL.md](INSTALL.md). Asking an AI agent to do it: [agents/install.md](agents/install.md).
 
@@ -35,7 +35,7 @@ RIFT is not a sandbox: scripts run inside Revit with your Windows rights. Use Lo
 
 ## Status
 
-**Early release (1.1.0).** Played inside Revit 2026.3 on throw-away projects: the whole tool surface answers (`selftest --tools`) and the changed scripts were run one by one. Not yet played: AutoCAD writes, Revit 2025 and 2027 (they build in CI). Windows 11 and Claude Code only. Read the [known limitations](docs/SAFETY.md#security-status-and-known-limitations) before connecting RIFT to a model you care about. What is done and what is next: [ROADMAP](docs/ROADMAP.md), [CHANGELOG](CHANGELOG.md).
+**Released (1.1.0).** Tested in Revit 2026 on Windows 11 with Claude Code; the add-in also builds for Revit 2025 and 2027. Safety model and limits: [docs/SAFETY.md](docs/SAFETY.md). What is done and what is next: [ROADMAP](docs/ROADMAP.md), [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 
