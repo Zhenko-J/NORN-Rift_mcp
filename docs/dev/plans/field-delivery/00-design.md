@@ -22,7 +22,7 @@ Two expectations:
 
 ## Starting point
 
-- The maintainer's machine has the RIFT add-in `1.0.3+e7d15dc` (head of `main`): all tools (344 in the README) are
+- The maintainer's machine has the RIFT add-in `1.0.3+e7d15dc` (commit `2850bea`, head of `main`): all tools (344 in the README) are
   delivered and served. What is missing is the **acceptance in Revit** of the M8 wave (`m8-everything/00-status.md`,
   slice 11).
 - RIFT: the `design/identite-i` branch carries the visual identity of the interface, uncommitted. It ships with the

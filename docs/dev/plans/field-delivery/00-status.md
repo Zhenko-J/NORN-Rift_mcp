@@ -1,12 +1,12 @@
 # field-delivery — current status
 
-Updated on 2026-12-14. Branch `field-delivery` (nothing pushed). Add-in installed and played: `1.1.0+fb25d22` (all fixes T-5 to T-16 replayed in Revit on 2026-12-14) (Revit 2026.3, Loki mode, blank acceptance project). The fixes after `cce7a0e` (T-5, T-7, T-8, T-10, T-11, T-12, T-14, T-15, T-16) are merged (`47bb27b`) and **replayed in Revit 2026.3 on add-in `fb25d22`** (see the table below).
+Updated on 2026-12-14. Branch `field-delivery` (nothing pushed). Add-in installed and played: `1.1.0+fb25d22` (commit `b411b1e`, all fixes T-5 to T-16 replayed in Revit on 2026-12-14) (Revit 2026.3, Loki mode, blank acceptance project). The fixes after `90e878c` (T-5, T-7, T-8, T-10, T-11, T-12, T-14, T-15, T-16) are merged (`c6e5f3f`) and **replayed in Revit 2026.3 on add-in `fb25d22`** (see the table below).
 
 ## T6 acceptance — played in Revit 2026.3 on 2026-12-14
 
 | Point | Result | Remark |
 |---|---|---|
-| T-6 stairs, wall profile | passed | `EditScope.Commit` returns `void` in 2026; fixed `277f2ae` |
+| T-6 stairs, wall profile | passed | `EditScope.Commit` returns `void` in 2026; fixed `2e725d8` |
 | §10.2 impossible stairs | inconclusive | Revit only emits warnings, carried into `failure_messages` |
 | §10.3 self-intersecting profile | passed with reservation | cleanly cancelled; generic message fixed (T-12, replayed) |
 | T-9 dimensioning | passed | stacked wall and curtain wall refused up front; `create_dimension` returns the values |

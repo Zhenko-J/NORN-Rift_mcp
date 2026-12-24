@@ -64,7 +64,7 @@ from workshop scripts written before the current script contract (already noted 
 
 ### Phase 6: Loki by default, Heimdall on request
 
-**Status (2026-12-17): implemented, ADR-054. Played in Revit 2026.3 on 2026-12-17 (add-in 1.1.0+3edb4f0): a session starts in Loki, nothing is asked.** What was built differs from the table below on four points, after the maintainer's decision on point 1 of section 5:
+**Status (2026-12-17): implemented, ADR-054. Played in Revit 2026.3 on 2026-12-17 (add-in 1.1.0+3edb4f0, commit f14373c): a session starts in Loki, nothing is asked.** What was built differs from the table below on four points, after the maintainer's decision on point 1 of section 5:
 
 | Row | Planned | Built |
 |---|---|---|
