@@ -11,7 +11,7 @@ Inputs reused: `docs/benchmark/2026-12-17-github-survey.md` (field survey),
 
 ## 0. Status (2026-12-17)
 
-Carried out outside Revit only, merged into `main` on 2026-12-17 (b07a6b9). Decisions: ADR-055 to ADR-058.
+Carried out outside Revit only, merged into `main` on 2026-12-17 (3d5f934). Decisions: ADR-055 to ADR-058.
 
 | Rows | State |
 |---|---|
@@ -36,7 +36,7 @@ scripts changed on 2026-12-17.
 
 ## 1. Measurements
 
-Taken on 2026-12-17. Branch read: `origin/main` (1e46fef) unless stated. Token figures are estimates
+Taken on 2026-12-17. Branch read: `origin/main` (ad526ab) unless stated. Token figures are estimates
 (3.5 to 4 bytes per token), not tokenizer counts.
 
 | Measure | Value | Method |
