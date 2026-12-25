@@ -296,6 +296,13 @@ M7_ARGS: dict[str, list[tuple[str, Any, Any, str]]] = {
         ("scheme", Ref | None, None, "area scheme id or name"),
         ("level", Ref | None, None, "only this level"),
         ("include_parameters", bool, False, "also return every parameter of each area"),
+        ("names", list[str] | None, None, "with include_parameters: only these parameter names"),
+        (
+            "include_boundaries",
+            bool,
+            False,
+            "also return the boundary loops of each area, as get_room_boundaries gives them",
+        ),
     ]
     + PAGE,
     "create_area": [

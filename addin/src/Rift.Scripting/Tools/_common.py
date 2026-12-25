@@ -738,6 +738,72 @@ def page(items, key=None, order="id", name="items"):
             "truncated": more, "next_offset": offset + len(rows) if more else None, "order": order}
 
 
+# Boundary loops of a room or an area, shared by get_room_boundaries and list_areas so that both answer the same rows.
+
+def thin(points, most):
+    """At most `most` points, evenly picked, the first and the last kept."""
+    if len(points) <= most:
+        return points
+    step = float(len(points) - 1) / (most - 1)
+    return [points[int(round(i * step))] for i in range(most)]
+
+
+def curve_shape(c, d, most):
+    """A segment that is not a line: its points in the segment's direction, and the circle of an arc."""
+    if isinstance(c, Line):
+        return
+    points = [pt_mm(p) for p in c.Tessellate()]
+    if len(points) < 3:
+        points = [pt_mm(c.Evaluate(t, True)) for t in (0.0, 0.25, 0.5, 0.75, 1.0)]
+    points = thin(points, most)
+    # The ends are those of the segment exactly.
+    points[0] = pt_mm(c.GetEndPoint(0))
+    points[-1] = pt_mm(c.GetEndPoint(1))
+    d["points_mm"] = points
+    if isinstance(c, Arc):
+        d["center_mm"] = pt_mm(c.Center)
+        d["radius_mm"] = round(c.Radius * MM, 1)
+        d["mid_mm"] = pt_mm(c.Evaluate(0.5, True))
+
+
+def segment_row(seg, most=64):
+    """A boundary segment in mm with the element it follows: a wall, a separation or area boundary line, another one."""
+    c = seg.GetCurve()
+    d = {"start_mm": pt_mm(c.GetEndPoint(0)), "end_mm": pt_mm(c.GetEndPoint(1)), "length_mm": round(c.Length * MM, 1),
+         "curve": c.GetType().Name, "element_id": None, "element_category": None, "kind": "none"}
+    curve_shape(c, d, most)
+    eid = seg.ElementId
+    if eid is not None and iid(eid) > 0:
+        el = doc.GetElement(eid)
+        d["element_id"] = iid(eid)
+        d["element_unique_id"] = el.UniqueId if el is not None else None
+        d["element_category"] = cat_name(el) if el is not None else None
+        if isinstance(el, Wall):
+            d["kind"] = "wall"
+        elif el is not None and el.Category is not None and iid(el.Category.Id) in (
+                int(BuiltInCategory.OST_RoomSeparationLines), int(BuiltInCategory.OST_AreaSchemeLines)):
+            d["kind"] = "separator"
+        else:
+            d["kind"] = "element"
+    try:
+        link = seg.LinkElementId
+        if link is not None and iid(link) > 0:
+            d["link_element_id"] = iid(link)
+            d["kind"] = "linked"
+    except Exception:
+        pass
+    return d
+
+
+def boundary_loops(el, options, most=64):
+    """The boundary loops of a placed room or area: the first one is the outer one, the others are its holes."""
+    out = []
+    for i, loop in enumerate(el.GetBoundarySegments(options) or []):
+        segs = [segment_row(s, most) for s in loop]
+        out.append({"index": i, "outer": i == 0, "segments": segs, "length_mm": round(sum(s["length_mm"] for s in segs), 1)})
+    return out
+
+
 class Budget(object):
     """budget_s of a costly read: exhausted() once the time is spent; state() for the answer."""
 

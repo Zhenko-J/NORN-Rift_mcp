@@ -4,10 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- **Boundary loops of areas** (2026-12-25, RIFT-JOR-06): `list_areas` takes `include_boundaries` (false by default); each row then carries `loops`, the same rows as `get_room_boundaries` (outer loop first, holes after, points of the curved segments); an area that is not placed or not enclosed has an empty list. Both scripts share the helpers of `_common.py`; a segment that follows an area boundary line is of `kind` `separator`, like a room separation line. Played in Revit 2026.3 on a throw-away project, the script run through `run_query` and `run_modify`: seven areas, one with a hole, one with an arc, one not enclosed; the polygons have the areas Revit shows to 0.1 m2, and the boundary is the same for the four boundary locations, so the tool takes none. Not played yet as the embedded script of an installed add-in.
+- **`names` on `list_areas`** (2026-12-25, RIFT-JOR-08): with `include_parameters`, only these parameter names, as on `list_rooms`.
+
 ### Fixed
 - **`rift-mcp selftest` in Loki** (2026-12-22): the three script-guard checks (`import_guard`, `deferred_code_refused`, `system_facade`) assert Heimdall's refusals, which Loki does not make (ADR-054), so they failed on every run in the default mode. They are now skipped in Loki with the reason; Heimdall runs them as before.
 
 ### Changed
+- **`list_rooms` and `list_areas` cut the page first** (2026-12-25, RIFT-JOR-07): the parameters and the other fields are read for the rows of the page only, no longer for every room or area at every page. Same rows, same order, same totals; the gain was not measured on a large model.
 - **Commit references in the plans** (2026-12-24): the `field-delivery` and `pro-grade` plans cite the current commit numbers; the history of `main` since 2026-12-09 was renumbered on 2026-12-24, with the same files, dates and messages. A clone made before that date needs a fresh `git clone`; the files of release 1.1.0 did not change.
 - **Status: released** (2026-12-23): the README, the overview and the Python package classifier say released (`5 - Production/Stable`) instead of early release and pre-alpha. The overview no longer announces as open the two read-only issues fixed on 2026-10-19 (ADR-036), and `docs/SAFETY.md` lists only the limits that remain.
 - **Design J for the windows** (2026-12-18, ADR-059; not played in Revit): Status, History and Tools get a black frame with the RIFT name and the screen in the title bar, a page title and a line of help, flat cards with sentence-case titles, Heimdall | Loki and the risk filter as segments, and a footer with Close and the single orange action (Pause or Resume in Status). Orange #FE7147 replaces yellow as the one accent; Urbanist and Space Mono (SIL OFL) ship in `Fonts/` beside `Rift.Ui.dll`. The activity card follows the same palette and type. The opacity preference defaults to 100 %. No function, value or behaviour removed.
