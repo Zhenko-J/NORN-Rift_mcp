@@ -84,59 +84,6 @@ def side_rooms(fi, ph):
     return out
 
 
-def thin(points, most):
-    """At most `most` points, evenly picked, the first and the last kept."""
-    if len(points) <= most:
-        return points
-    step = float(len(points) - 1) / (most - 1)
-    return [points[int(round(i * step))] for i in range(most)]
-
-
-def curve_shape(c, d):
-    """A segment that is not a line: its points in the segment's direction, and the circle of an arc."""
-    if isinstance(c, Line):
-        return
-    pts = [pt_mm(p) for p in c.Tessellate()]
-    if len(pts) < 3:
-        pts = [pt_mm(c.Evaluate(t, True)) for t in (0.0, 0.25, 0.5, 0.75, 1.0)]
-    pts = thin(pts, max_points)
-    # The ends are those of the segment exactly.
-    pts[0] = pt_mm(c.GetEndPoint(0))
-    pts[-1] = pt_mm(c.GetEndPoint(1))
-    d["points_mm"] = pts
-    if isinstance(c, Arc):
-        d["center_mm"] = pt_mm(c.Center)
-        d["radius_mm"] = round(c.Radius * MM, 1)
-        d["mid_mm"] = pt_mm(c.Evaluate(0.5, True))
-
-
-def segment_row(seg):
-    c = seg.GetCurve()
-    d = {"start_mm": pt_mm(c.GetEndPoint(0)), "end_mm": pt_mm(c.GetEndPoint(1)), "length_mm": round(c.Length * MM, 1),
-         "curve": c.GetType().Name, "element_id": None, "element_category": None, "kind": "none"}
-    curve_shape(c, d)
-    eid = seg.ElementId
-    if eid is not None and iid(eid) > 0:
-        el = doc.GetElement(eid)
-        d["element_id"] = iid(eid)
-        d["element_unique_id"] = el.UniqueId if el is not None else None
-        d["element_category"] = cat_name(el) if el is not None else None
-        if isinstance(el, Wall):
-            d["kind"] = "wall"
-        elif el is not None and el.Category is not None and iid(el.Category.Id) == int(BuiltInCategory.OST_RoomSeparationLines):
-            d["kind"] = "separator"
-        else:
-            d["kind"] = "element"
-    try:
-        link = seg.LinkElementId
-        if link is not None and iid(link) > 0:
-            d["link_element_id"] = iid(link)
-            d["kind"] = "linked"
-    except Exception:
-        pass
-    return d
-
-
 out = []
 for r in rooms:
     pid = r.get_Parameter(BuiltInParameter.ROOM_PHASE).AsElementId()
@@ -149,16 +96,10 @@ for r in rooms:
         row["status"] = "not_enclosed"
     else:
         row["status"] = "placed"
-    loops = r.GetBoundarySegments(opts) if row["status"] == "placed" else None
-    walls = set()
-    for i, loop in enumerate(loops or []):
-        segs = [segment_row(s) for s in loop]
-        for s in segs:
-            if s["kind"] == "wall":
-                walls.add(s["element_id"])
-        row["loops"].append({"index": i, "outer": i == 0, "segments": segs,
-                             "length_mm": round(sum(s["length_mm"] for s in segs), 1)})
+    if row["status"] == "placed":
+        row["loops"] = boundary_loops(r, opts, max_points)
     if with_openings:
+        walls = set(s["element_id"] for loop in row["loops"] for s in loop["segments"] if s["kind"] == "wall")
         ops = []
         for fi in inserts:
             fr, to = side_rooms(fi, ph)

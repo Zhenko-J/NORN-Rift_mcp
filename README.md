@@ -35,7 +35,7 @@ RIFT is not a sandbox: scripts run inside Revit with your Windows rights. Use Lo
 
 ## Status
 
-**Released (1.1.0).** Tested in Revit 2026 on Windows 11 with Claude Code; the add-in also builds for Revit 2025 and 2027. Safety model and limits: [docs/SAFETY.md](docs/SAFETY.md). What is done and what is next: [ROADMAP](docs/ROADMAP.md), [CHANGELOG](CHANGELOG.md).
+**Released (1.2.0).** Tested in Revit 2026 on Windows 11 with Claude Code; the add-in also builds for Revit 2025 and 2027. Safety model and limits: [docs/SAFETY.md](docs/SAFETY.md). What is done and what is next: [ROADMAP](docs/ROADMAP.md), [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 

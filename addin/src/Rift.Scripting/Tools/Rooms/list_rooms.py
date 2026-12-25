@@ -68,21 +68,12 @@ def room_phase_id(r):
         return None
 
 
-rows = []
-for r in FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Rooms).WhereElementIsNotElementType():
-    if not isinstance(r, Room):
-        continue
-    if lv is not None and iid(r.LevelId) != iid(lv.Id):
-        continue
+def room_row(r):
     pid = room_phase_id(r)
-    if ph is not None and (pid is None or iid(pid) != iid(ph.Id)):
-        continue
-    st = room_status(r)
-    if status != "all" and st != status:
-        continue
     lev = doc.GetElement(r.LevelId) if iid(r.LevelId) > 0 else None
     pel = doc.GetElement(pid) if pid is not None and iid(pid) > 0 else None
-    row = {"id": iid(r.Id), "unique_id": r.UniqueId, "number": r.Number, "name": text_param(r, BuiltInParameter.ROOM_NAME), "status": st,
+    row = {"id": iid(r.Id), "unique_id": r.UniqueId, "number": r.Number, "name": text_param(r, BuiltInParameter.ROOM_NAME),
+           "status": room_status(r),
            "level": name_of(lev) if lev is not None else None, "level_id": iid(lev.Id) if lev is not None else None,
            "phase": name_of(pel) if pel is not None else None,
            "area_m2": round(r.Area * SQM, 3), "perimeter_mm": round(r.Perimeter * MM, 1),
@@ -92,5 +83,22 @@ for r in FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Rooms).Whe
     if include:
         ps = parameters(r)
         row["parameters"] = [p for p in ps if p["name"] in names] if names else ps
-    rows.append(row)
-result = page(rows, name="rooms")
+    return row
+
+
+found = []
+for r in FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Rooms).WhereElementIsNotElementType():
+    if not isinstance(r, Room):
+        continue
+    if lv is not None and iid(r.LevelId) != iid(lv.Id):
+        continue
+    if ph is not None:
+        pid = room_phase_id(r)
+        if pid is None or iid(pid) != iid(ph.Id):
+            continue
+    if status != "all" and room_status(r) != status:
+        continue
+    found.append(r)
+# The page is cut first: only its rooms are read in full.
+result = page(found, key=lambda r: iid(r.Id), name="rooms")
+result["rooms"] = [room_row(r) for r in result["rooms"]]

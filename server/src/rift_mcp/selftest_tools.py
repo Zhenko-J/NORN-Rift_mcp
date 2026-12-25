@@ -56,6 +56,7 @@ SELFTEST_ARGS: dict[str, dict[str, Any]] = {
     "find_untagged_elements": {"category": "Walls"},
     "survey": {"element_ids": ["$wall"]},
     "get_room_boundaries": {"rooms": ["$room"]},
+    "list_areas": {"include_boundaries": True},
     "find_undimensioned_elements": {"category": "Walls"},
     "cast_ray": {"origin_mm": [0.0, 0.0, 1000.0], "direction": [1.0, 0.0, 0.0]},
     "find_clashes": {"category_a": "Walls", "category_b": "Floors", "view": "$plan"},

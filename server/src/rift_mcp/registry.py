@@ -1302,7 +1302,7 @@ M7_TOOLS: tuple[ToolSpec, ...] = (
         "list_areas",
         "M7",
         "rooms",
-        "Areas by scheme and level with number, name and area.",
+        "Areas by scheme and level with number, name, area and, on request, boundary loops.",
         "rvt-mcp:revit_list_areas",
     ),
     _read(

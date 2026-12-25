@@ -10,7 +10,7 @@ RIFT connects an MCP client (Claude Code, Claude Desktop, Cursor and other stdio
 
 Inside Revit, RIFT shows up as the `RIFT` panel of a ribbon tab named `NORN`. RIFT creates the tab when it is missing and needs no other add-in: the tab name only lets other plugins by the same author share it when they happen to be installed.
 
-> **Status: released (1.1.0).** Tested in Revit 2026 on Windows 11 with Claude Code; the add-in also builds for Revit 2025 and 2027. Progress by milestone: [Roadmap](ROADMAP.md). Limits: [Security status and known limitations](SAFETY.md#security-status-and-known-limitations).
+> **Status: released (1.2.0).** Tested in Revit 2026 on Windows 11 with Claude Code; the add-in also builds for Revit 2025 and 2027. Progress by milestone: [Roadmap](ROADMAP.md). Limits: [Security status and known limitations](SAFETY.md#security-status-and-known-limitations).
 
 ## What it is, and what it is not
 
@@ -64,4 +64,4 @@ RIFT is **not**:
 | M7: everything a user does in Revit | 90 tools so that each of rvt-mcp's 233 tools has a counterpart, a prompt or a written exclusion; links, server-side files, bounded reads | Code complete; first pass in Revit on 2026-11-05 (21 of 24 steps), acceptance not finished. Plan in `docs/dev/plans/m7-coverage/`. |
 | M8: beyond parity | 148 tools in ten domains: reliability, every Revit year, see, know the API, modelling, editing/annotation/views, settings/schedules/worksharing/documents, MEP and structure, AutoCAD writes (ADR-044), snapshots, rules and several files | Code complete on 2026-11-13; had two acceptance sessions in Revit 2026 on throw-away projects (2026-11-13 and 2026-12-06: `selftest --tools` passes 207 tools, some faults stay open); its AutoCAD writes are not yet played in AutoCAD (acceptance list: `docs/dev/plans/m8-everything/05-acceptance.md`). |
 
-Versions at HEAD: `rift-mcp` 1.1.0, add-in 1.1.0, wire protocol 2.2 (latest tagged release: v1.0.0). Acceptance records are in the `00-status.md` of each plan under `docs/dev/plans/`. Progress is in [CHANGELOG.md](../CHANGELOG.md).
+Versions at HEAD: `rift-mcp` 1.2.0, add-in 1.2.0, wire protocol 2.2 (latest tagged release: v1.2.0). Acceptance records are in the `00-status.md` of each plan under `docs/dev/plans/`. Progress is in [CHANGELOG.md](../CHANGELOG.md).

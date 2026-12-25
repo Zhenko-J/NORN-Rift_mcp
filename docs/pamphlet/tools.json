@@ -1,6 +1,6 @@
 {
   "server": "rift",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "protocol": "2.2",
   "current_wave": "M8",
   "waves": [
@@ -2285,7 +2285,7 @@
       "origin": [
         "rvt-mcp:revit_list_areas"
       ],
-      "description": "Areas by scheme and level with number, name and area."
+      "description": "Areas by scheme and level with number, name, area and, on request, boundary loops."
     },
     {
       "name": "list_rooms",
