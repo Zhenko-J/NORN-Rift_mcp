@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
 ### Added
 - **Boundary loops of areas** (2026-12-25, RIFT-JOR-06): `list_areas` takes `include_boundaries` (false by default); each row then carries `loops`, the same rows as `get_room_boundaries` (outer loop first, holes after, points of the curved segments); an area that is not placed or not enclosed has an empty list. Both scripts share the helpers of `_common.py`; a segment that follows an area boundary line is of `kind` `separator`, like a room separation line. Played in Revit 2026.3 on a throw-away project, the script run through `run_query` and `run_modify`: seven areas, one with a hole, one with an arc, one not enclosed; the polygons have the areas Revit shows to 0.1 m2, and the boundary is the same for the four boundary locations, so the tool takes none. Not played yet as the embedded script of an installed add-in.
 - **`names` on `list_areas`** (2026-12-25, RIFT-JOR-08): with `include_parameters`, only these parameter names, as on `list_rooms`.
